@@ -49,9 +49,13 @@ Deshalb gibt es hier **einen** Ort und keine dritte Variante.
   Effizienz liegt um ein Vielfaches höher. Ihre **eigene** Kennzahl bleibt
   richtig und wird weiter angezeigt.
 
-⛔ **Gesperrt ist immer nur die KENNZAHL, nie die MENGE** (eedc E1 — Mengen
-summiert, Kennzahlen getrennt). Strom-, Heiz- und Warmwassersummen bleiben
-additiv richtig und fließen unverändert in alle Mengen-Auswertungen.
+⛔ **Die Prädikate hier sperren nur die KENNZAHL, nie die MENGE** (eedc E1 —
+Mengen summiert, Kennzahlen getrennt). Strom-, Heiz- und Warmwassersummen
+bleiben additiv und fließen in alle Mengen-Auswertungen — **außer** der Monat ist
+unmöglich (N-832, 3.12.2026): dann sperrt ``core/mengen_plausibel.py`` die Mengen
+selbst (Regel W: Wärme über ``MONATS_ARBEITSZAHL_MAX`` × Strom; Regel V: Strom über
+``MONATS_VERBRAUCHER_FAKTOR_MAX`` × Hauszähler), und ein solcher Monat trägt auch
+keine Kennzahl (Filter in :func:`anlagen_jaz`).
 """
 
 from sqlalchemy import func, select
@@ -92,6 +96,24 @@ MONATS_ARBEITSZAHL_MAX: float = 10.0
 #: Wert gehört NICHT hierher, sondern in den Daten-Checker des Add-ons, der das
 #: Gerät kennt. Er steht hier nur als benannter Bezugspunkt.
 MONATS_ARBEITSZAHL_AUFFAELLIG: float = 7.0
+
+#: Abstand der Regel V (N-832, Entscheid Gernot 3.12.2026): ein Verbraucher-Feld
+#: eines Monats (Wärmepumpen-Strom, Wallbox, E-Auto-Heimladung, Sonstiges) zählt
+#: erst dann nicht, wenn es **mehr als das Zehnfache** dessen ist, was der
+#: Hauszähler hergibt (Erzeugung + Netzbezug + Batterieentladung + V2H; SoT
+#: ``core/mengen_plausibel.py``).
+#:
+#: **Warum nicht das Einfache.** Verbraucher mit **eigenem Netzzähler**
+#: (Wärmepumpentarif, Wallbox nach §14a) stehen nicht im Netzbezug des
+#: Hauszählers — ihr Monat darf die Hausbilanz übersteigen. Gemessen am
+#: 3.12.2026 an der Server-Datenbank: mit dem Faktor 1 träfe die Regel 23 Felder
+#: in 21 Zeilen, darunter Wärmepumpen-Monate mit Arbeitszahl 2,72 (echte Werte);
+#: der größte Faktor nach dem Einheitenfehler (84 085) lag bei 4,5.
+#: ⇒ Gesperrt wird das **Unmögliche** (Einheit, Zählerstand statt Monatswert),
+#: nicht das Ungewöhnliche — dieselbe Haltung wie bei ``MONATS_ARBEITSZAHL_MAX``,
+#: aber eine **eigene** Größe: wer den einen Faktor ändert, ändert nicht still
+#: den anderen.
+MONATS_VERBRAUCHER_FAKTOR_MAX: float = 10.0
 
 
 def funktionsfremd_abzug_sql():
@@ -185,10 +207,13 @@ async def anlagen_jaz(
       Gesamtstrom; s. :func:`funktionsfremd_abzug_sql`).
 
     ⛔ **Alle Prädikate sperren die KENNZAHL, nie die MENGE** (E1). Strom-,
-    Heiz- und Warmwassersummen laufen über eigene Queries und bleiben
-    vollständig — eine Zeile, die hier ausgeschlossen wird, zählt in jeder
-    Mengen-Auswertung unverändert mit.
+    Heiz- und Warmwassersummen laufen über eigene Queries — eine Zeile, die hier
+    ausgeschlossen wird, zählt in jeder Mengen-Auswertung mit, sofern sie nicht
+    selbst unmöglich ist (N-832, ``core/mengen_plausibel.py``).
     """
+    # Lokal importiert: `mengen_plausibel` liest die Konstanten dieses Moduls.
+    from core.mengen_plausibel import wp_strom_zaehlt_sql
+
     result = await db.execute(
         select(
             func.sum(Monatswert.wp_stromverbrauch_kwh),
@@ -258,6 +283,11 @@ async def anlagen_jaz(
             )
             > 0
         )
+        # (3) N-832 (3.12.2026): ein Monat, dessen Strom selbst unmöglich ist
+        #     (Regel V: über das Zehnfache des Hauszählers, z. B. 226 Mio. kWh
+        #     bei 709 kWh Wärme), trägt keine Arbeitszahl — er zöge die Anlage
+        #     sonst gegen 0. Regel W ist durch (1) schon abgedeckt.
+        .where(wp_strom_zaehlt_sql())
     )
     row = result.first()
     if not row or not row[0]:

@@ -17,6 +17,14 @@ from core.spez_ertrag import (
     nur_abgeschlossene_monate,
     werte as spez_ertrag_werte,
 )
+from core.mengen_plausibel import (
+    eauto_ladung_zaehlt_sql,
+    nur_wenn,
+    wallbox_zaehlt_sql,
+    wp_strom_zaehlt_sql,
+    wp_waerme_sql,
+    wp_waerme_zaehlt_sql,
+)
 from core.wp_jaz import (
     MONATS_ARBEITSZAHL_MAX,
     anlagen_jaz,
@@ -228,16 +236,28 @@ async def get_global_totals(db: AsyncSession = Depends(get_db)):
             func.sum(func.coalesce(Monatswert.netzbezug_kwh, 0)).label("sum_netzbezug"),
             func.sum(func.coalesce(Monatswert.speicher_ladung_kwh, 0)).label("sum_sp_lad"),
             func.sum(func.coalesce(Monatswert.speicher_entladung_kwh, 0)).label("sum_sp_entl"),
-            func.sum(func.coalesce(Monatswert.wp_stromverbrauch_kwh, 0)).label("sum_wp_strom"),
-            func.sum(
-                func.coalesce(Monatswert.wp_heizwaerme_kwh, 0)
-                + func.coalesce(Monatswert.wp_warmwasser_kwh, 0)
-            ).label("sum_wp_waerme"),
+            # N-832 (3.12.2026): ein unmöglicher Monat zählt in den Summen der
+            # Verbraucher nicht (Regel W/V, `core/mengen_plausibel.py`) — die
+            # Zeile bleibt gespeichert, ihre übrigen Felder zählen.
+            func.sum(func.coalesce(
+                nur_wenn(wp_strom_zaehlt_sql(), Monatswert.wp_stromverbrauch_kwh), 0
+            )).label("sum_wp_strom"),
+            func.sum(func.coalesce(
+                nur_wenn(wp_waerme_zaehlt_sql(), wp_waerme_sql()), 0
+            )).label("sum_wp_waerme"),
             func.sum(func.coalesce(Monatswert.eauto_km, 0)).label("sum_eauto_km"),
-            func.sum(func.coalesce(Monatswert.eauto_ladung_gesamt_kwh, 0)).label("sum_eauto_lad"),
-            func.sum(func.coalesce(Monatswert.eauto_ladung_pv_kwh, 0)).label("sum_eauto_pv"),
-            func.sum(func.coalesce(Monatswert.wallbox_ladung_kwh, 0)).label("sum_wb_lad"),
-            func.sum(func.coalesce(Monatswert.wallbox_ladung_pv_kwh, 0)).label("sum_wb_pv"),
+            func.sum(func.coalesce(
+                nur_wenn(eauto_ladung_zaehlt_sql(), Monatswert.eauto_ladung_gesamt_kwh), 0
+            )).label("sum_eauto_lad"),
+            func.sum(func.coalesce(
+                nur_wenn(eauto_ladung_zaehlt_sql(), Monatswert.eauto_ladung_pv_kwh), 0
+            )).label("sum_eauto_pv"),
+            func.sum(func.coalesce(
+                nur_wenn(wallbox_zaehlt_sql(), Monatswert.wallbox_ladung_kwh), 0
+            )).label("sum_wb_lad"),
+            func.sum(func.coalesce(
+                nur_wenn(wallbox_zaehlt_sql(), Monatswert.wallbox_ladung_pv_kwh), 0
+            )).label("sum_wb_pv"),
             func.sum(func.coalesce(Monatswert.bkw_erzeugung_kwh, 0)).label("sum_bkw"),
             # N-660: CO₂ je Zeile — geliefert, wo der Client es trägt; die zwei
             # Rückfall-Summen nur über die Zeilen OHNE Wert (s. u.).
@@ -301,9 +321,10 @@ async def get_global_totals(db: AsyncSession = Depends(get_db)):
     # Nenner ohne ihre Kaeltemenge im Zaehler, und der Name behauptete eine
     # Arbeitszahl je Anlage, wo ein Summenquotient stand.
     #
-    # ⚠ **Die MENGEN oben bleiben ungefiltert** (E1 — Mengen summiert,
+    # ⚠ **Die MENGEN oben tragen nur die Mengen-Regel** (E1 — Mengen summiert,
     # Kennzahlen getrennt): „Waerme erzeugt" und „Strom eingesetzt" sind
-    # additiv und richtig, und der Impact-Tab ist eine Mengen-Sicht.
+    # additiv, und der Impact-Tab ist eine Mengen-Sicht. Seit N-832 fehlt in
+    # ihnen allein der unmögliche Monat (Regel W/V), nicht der unbelastbare.
     # ⇒ Wer die zwei sichtbaren Zahlen teilt, bekommt deshalb NICHT diesen
     # Quotienten. Das ist kein Widerspruch, sondern der Unterschied zwischen
     # einer Menge und einer Kennzahl — und genau deshalb traegt die Anzeige
@@ -334,6 +355,8 @@ async def get_global_totals(db: AsyncSession = Depends(get_db)):
         .where(_wp_waerme_f > 0)
         .where(Monatswert.wp_jaz_belastbar.isnot(False))
         .where(_wp_waerme_f <= MONATS_ARBEITSZAHL_MAX * _wp_strom_f)
+        # N-832: ein Monat mit unmöglichem Strom trägt keine Kennzahl.
+        .where(wp_strom_zaehlt_sql())
     )
     _q = _wp_q.one()
     _wp_quotient = (
@@ -810,6 +833,8 @@ async def _berechne_ranking_wert(db: AsyncSession, anlage, category: str) -> flo
             )
             .where(Monatswert.anlage_id == anlage.id)
             .where(Monatswert.eauto_ladung_gesamt_kwh.isnot(None))
+            # N-832: ein Monat mit unmöglicher Ladung (Regel V) zählt nicht.
+            .where(eauto_ladung_zaehlt_sql())
         )
         row = result.one()
         if row[0] and row[0] > 0:

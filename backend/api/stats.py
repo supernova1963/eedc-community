@@ -22,6 +22,13 @@ from schemas import (
     VerfuegbareMonate,
     VerfuegbarerMonat,
 )
+from core.mengen_plausibel import (
+    eauto_heimladung_sql,
+    eauto_ladung_zaehlt_sql,
+    nur_wenn,
+    wallbox_zaehlt_sql,
+    wp_strom_zaehlt_sql,
+)
 from core.wp_jaz import MONATS_ARBEITSZAHL_MAX, funktionsfremd_abzug_sql
 from .aggregations import compute_speicher_stats
 
@@ -231,6 +238,8 @@ async def get_regionen_statistiken(db: AsyncSession) -> list[RegionStatistik]:
             .where(_wp_waerme > 0)
             .where(Monatswert.wp_jaz_belastbar.isnot(False))
             .where(_wp_waerme <= MONATS_ARBEITSZAHL_MAX * _wp_strom_waerme)
+            # N-832: ein Monat mit unmöglichem Strom (Regel V) trägt keinen Wert.
+            .where(wp_strom_zaehlt_sql())
         )
         wp_row = wp_result.one()
         avg_wp_jaz = round(wp_row[0] / wp_row[1], 2) if wp_row[0] and wp_row[1] and wp_row[1] > 0 else None
@@ -239,13 +248,12 @@ async def get_regionen_statistiken(db: AsyncSession) -> list[RegionStatistik]:
         wp_jaz_anzahl = int(wp_row[2] or 0) if avg_wp_jaz is not None else None
 
         # Performance: E-Auto km + kWh zuhause geladen (gesamt − extern)
+        # N-832: die Heimladung eines unmöglichen Monats (Regel V) zählt im
+        # Schnitt nicht; seine Kilometer bleiben.
         eauto_result = await db.execute(
             select(
                 func.avg(Monatswert.eauto_km),
-                func.avg(
-                    Monatswert.eauto_ladung_gesamt_kwh
-                    - func.coalesce(Monatswert.eauto_ladung_extern_kwh, 0)
-                ),
+                func.avg(nur_wenn(eauto_ladung_zaehlt_sql(), eauto_heimladung_sql())),
             )
             .join(Anlage)
             .where(Anlage.region == row.region)
@@ -257,6 +265,7 @@ async def get_regionen_statistiken(db: AsyncSession) -> list[RegionStatistik]:
         avg_eauto_ladung = round(ea[1], 1) if ea[1] and ea[1] > 0 else None
 
         # Performance: Wallbox kWh + PV-Anteil (Σ PV / Σ Gesamt)
+        # N-832: ein Monat mit unmöglicher Ladung (Regel V) zählt nicht.
         wallbox_result = await db.execute(
             select(
                 func.avg(Monatswert.wallbox_ladung_kwh),
@@ -267,6 +276,7 @@ async def get_regionen_statistiken(db: AsyncSession) -> list[RegionStatistik]:
             .where(Anlage.region == row.region)
             .where(Monatswert.wallbox_ladung_kwh.isnot(None))
             .where(Monatswert.wallbox_ladung_kwh > 0)
+            .where(wallbox_zaehlt_sql())
         )
         wb = wallbox_result.one()
         avg_wallbox_kwh = round(wb[0], 1) if wb[0] else None

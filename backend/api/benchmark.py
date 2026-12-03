@@ -17,6 +17,17 @@ from core.spez_ertrag import (
     lade_spez_jahresertraege,
     nur_abgeschlossene_monate,
 )
+from core.mengen_plausibel import (
+    eauto_ladung_zaehlt_sql,
+    eauto_ladung_zaehlt_zeile,
+    nur_wenn,
+    wallbox_zaehlt_sql,
+    wallbox_zaehlt_zeile,
+    wp_strom_zaehlt_sql,
+    wp_strom_zaehlt_zeile,
+    wp_waerme_zaehlt_sql,
+    wp_waerme_zaehlt_zeile,
+)
 from core.wp_jaz import (
     MONATS_ARBEITSZAHL_MAX,
     anlagen_filter,
@@ -194,9 +205,11 @@ async def berechne_wp_kpis(
     """
     result = await db.execute(
         select(
-            func.sum(Monatswert.wp_stromverbrauch_kwh),
-            func.sum(Monatswert.wp_heizwaerme_kwh),
-            func.sum(Monatswert.wp_warmwasser_kwh),
+            # N-832: ein unmöglicher Monat zählt nicht (Regel W/V,
+            # `core/mengen_plausibel.py`) — Strom und Wärme je eigenes Prädikat.
+            func.sum(nur_wenn(wp_strom_zaehlt_sql(), Monatswert.wp_stromverbrauch_kwh)),
+            func.sum(nur_wenn(wp_waerme_zaehlt_sql(), Monatswert.wp_heizwaerme_kwh)),
+            func.sum(nur_wenn(wp_waerme_zaehlt_sql(), Monatswert.wp_warmwasser_kwh)),
         )
         .where(Monatswert.anlage_id == anlage_id)
         .where(
@@ -251,13 +264,20 @@ async def berechne_eauto_kpis(
     von_jahr: int, von_monat: int,
     bis_jahr: int, bis_monat: int,
 ) -> dict | None:
-    """Berechnet E-Auto-KPIs für einen Zeitraum."""
+    """Berechnet E-Auto-KPIs für einen Zeitraum.
+
+    N-832: die Ladung eines unmöglichen Monats (Regel V) zählt nicht, mit ihr
+    ihr PV-Teil; die Kilometer bleiben als Menge, gehen aber in den Verbrauch je
+    100 km nur aus den Monaten ein, deren Ladung zählt.
+    """
+    zaehlt = eauto_ladung_zaehlt_sql()
     result = await db.execute(
         select(
-            func.sum(Monatswert.eauto_ladung_gesamt_kwh),
-            func.sum(Monatswert.eauto_ladung_pv_kwh),
+            func.sum(nur_wenn(zaehlt, Monatswert.eauto_ladung_gesamt_kwh)),
+            func.sum(nur_wenn(zaehlt, Monatswert.eauto_ladung_pv_kwh)),
             func.sum(Monatswert.eauto_km),
             func.sum(Monatswert.eauto_v2h_kwh),
+            func.sum(nur_wenn(zaehlt, Monatswert.eauto_km)),
         )
         .where(Monatswert.anlage_id == anlage_id)
         .where(
@@ -276,17 +296,18 @@ async def berechne_eauto_kpis(
     if not row or not row[0]:
         return None
 
-    ladung, pv, km, v2h = row
+    ladung, pv, km, v2h, km_mit_ladung = row
     ladung = ladung or 0
     pv = pv or 0
     km = km or 0
     v2h = v2h or 0
+    km_mit_ladung = km_mit_ladung or 0
 
     if ladung == 0:
         return None
 
     pv_anteil = (pv / ladung * 100) if ladung > 0 else None
-    verbrauch_100km = (ladung / km * 100) if km > 0 else None
+    verbrauch_100km = (ladung / km_mit_ladung * 100) if km_mit_ladung > 0 else None
 
     return {
         "ladung_gesamt": round(ladung, 1),
@@ -363,11 +384,15 @@ async def berechne_wallbox_kpis(
     von_jahr: int, von_monat: int,
     bis_jahr: int, bis_monat: int,
 ) -> dict | None:
-    """Berechnet Wallbox-KPIs für einen Zeitraum."""
+    """Berechnet Wallbox-KPIs für einen Zeitraum.
+
+    N-832: die Ladung eines unmöglichen Monats (Regel V) zählt nicht, mit ihr ihr PV-Teil.
+    """
+    zaehlt = wallbox_zaehlt_sql()
     result = await db.execute(
         select(
-            func.sum(Monatswert.wallbox_ladung_kwh),
-            func.sum(Monatswert.wallbox_ladung_pv_kwh),
+            func.sum(nur_wenn(zaehlt, Monatswert.wallbox_ladung_kwh)),
+            func.sum(nur_wenn(zaehlt, Monatswert.wallbox_ladung_pv_kwh)),
             func.sum(Monatswert.wallbox_ladevorgaenge),
             func.count(Monatswert.id),
         )
@@ -954,13 +979,26 @@ async def get_monats_benchmark(
             )
 
         # Wärmepumpe
-        if mw.wp_stromverbrauch_kwh is not None and mw.wp_stromverbrauch_kwh > 0:
+        # N-832 (3.12.2026): ein unmöglicher Monat zählt in Schnitt, Median,
+        # Kleinst- und Höchstwert nicht (`core/mengen_plausibel.py`). Regel W
+        # (Wärme über 10 × Strom) nimmt Strom UND Wärme heraus, Regel V (Strom
+        # über 10 × Hauszähler) nur den Strom — die Wärme der Zeile bleibt.
+        # Deshalb steht die Wärme nicht mehr unter dem Strom-Zweig: bis dahin
+        # zählte sie nur mit Strom > 0, was Regel W jetzt selbst sichert
+        # (Wärme > 0 ≤ 10 × Strom setzt Strom > 0 voraus).
+        waerme = (mw.wp_heizwaerme_kwh or 0) + (mw.wp_warmwasser_kwh or 0)
+        if waerme > 0 and wp_waerme_zaehlt_zeile(mw):
+            wp_waerme_werte.append(waerme)
+        if (
+            mw.wp_stromverbrauch_kwh is not None
+            and mw.wp_stromverbrauch_kwh > 0
+            and wp_strom_zaehlt_zeile(mw, anlage)
+        ):
             wp_strom_werte.append(mw.wp_stromverbrauch_kwh)
-            waerme = (mw.wp_heizwaerme_kwh or 0) + (mw.wp_warmwasser_kwh or 0)
             if waerme > 0:
-                wp_waerme_werte.append(waerme)
-                # eedc ADR-002/P12: Die MENGEN oben zählen immer — sie sind
-                # additiv und richtig. Der QUOTIENT entsteht nur, wenn Zähler
+                # eedc ADR-002/P12: Die MENGEN oben zählen, sofern der Monat
+                # möglich ist (N-832) — sie sind additiv. Der QUOTIENT entsteht
+                # nur, wenn Zähler
                 # und Nenner dieselbe Abgrenzung tragen; das weiß der Client,
                 # nicht der Server. `is not False` heißt: NULL (Altbestand)
                 # zählt mit, unbekannt ist nicht unbelastbar.
@@ -1005,8 +1043,12 @@ async def get_monats_benchmark(
                 ):
                     wp_jaz_werte.append(waerme / strom_waerme)
 
-        # E-Auto
-        if mw.eauto_ladung_gesamt_kwh is not None and mw.eauto_ladung_gesamt_kwh > 0:
+        # E-Auto — N-832: Ladung samt PV-Anteil nur, wenn sie zählt (Regel V)
+        if (
+            mw.eauto_ladung_gesamt_kwh is not None
+            and mw.eauto_ladung_gesamt_kwh > 0
+            and eauto_ladung_zaehlt_zeile(mw, anlage)
+        ):
             eauto_ladung_werte.append(mw.eauto_ladung_gesamt_kwh)
             if mw.eauto_ladung_pv_kwh is not None:
                 eauto_pv_anteil_werte.append(
@@ -1015,8 +1057,12 @@ async def get_monats_benchmark(
         if mw.eauto_km is not None and mw.eauto_km > 0:
             eauto_km_werte.append(mw.eauto_km)
 
-        # Wallbox
-        if mw.wallbox_ladung_kwh is not None and mw.wallbox_ladung_kwh > 0:
+        # Wallbox — N-832: Ladung samt PV-Anteil nur, wenn sie zählt (Regel V)
+        if (
+            mw.wallbox_ladung_kwh is not None
+            and mw.wallbox_ladung_kwh > 0
+            and wallbox_zaehlt_zeile(mw, anlage)
+        ):
             wb_ladung_werte.append(mw.wallbox_ladung_kwh)
             if mw.wallbox_ladung_pv_kwh is not None:
                 wb_pv_anteil_werte.append(

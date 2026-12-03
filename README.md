@@ -15,6 +15,9 @@ Anonymer Datensammel-Server für PV-Anlagen Vergleichsstatistiken.
   - ⚠ **„Wärme je kWh Strom" ist keine Arbeitszahl je Anlage** (bis 07.09.2026 „Ø JAZ" genannt): Der Wert ist energiegewichtet über alle Monatszeilen der Region, Zähler und Nenner stammen also aus verschiedenen Anlagen. Die Arbeitszahl der **typischen Anlage** ist eine andere Größe und steht unter `/api/components/waermepumpe/by-region`. **Beide bleiben bestehen** — sie beantworten verschiedene Fragen; jede nennt die Zahl der Anlagen, aus denen sie entstanden ist.
 - **Dark Mode** mit System-Präferenz-Erkennung
 - **Rate-Limiting** und Plausibilitätsprüfung — ein unplausibler Monat (Ertrag 0, Zukunftsmonat, über 180 kWh/kWp) wird übersprungen und in `hinweise` genannt, die übrigen Monate werden angenommen; erst ohne einen plausiblen Monat antwortet der Server mit 400 (seit 19.09.2026, eedc N-523)
+- **Unmögliche Mengen zählen in keiner Auswertung** (seit 3.12.2026, eedc N-832; SoT `backend/core/mengen_plausibel.py`) — gespeichert bleibt alles, geprüft wird bei jeder Auswertung:
+  - **Regel W:** Wärme eines Monats über 10 × Wärmepumpen-Strom (auch Wärme ohne Strom) ⇒ Strom, Heizwärme und Warmwasser dieses Monats zählen nicht.
+  - **Regel V:** ein Verbraucher (Wärmepumpen-Strom, Wallbox, E-Auto-Heimladung, Sonstiges) über dem **Zehnfachen** von Erzeugung + Netzbezug + Batterieentladung + V2H ⇒ dieses Feld (mit seinem PV-Teil) zählt nicht. Der Abstand, weil Verbraucher mit eigenem Netzzähler (Wärmepumpentarif, §14a) nicht im Netzbezug des Hauszählers stehen.
 - **Dashboard** mit Recharts-Visualisierungen
 
 ## Projektstruktur

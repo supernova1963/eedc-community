@@ -164,6 +164,17 @@ class Monatswert(Base):
 > ⛔ Wer eine Menge als Entscheidung verwendet, baut den Fehler von **WK-06b**
 > nach: Der Server zog `wp_strom_kuehlen_kwh` selbst vom JAZ-Nenner ab und stand
 > für dieselbe Anlage bei 4,24, wo eedc 3,79 zeigte.
+>
+> ⚠ **Eine Ausnahme vom „jede Mengen-Auswertung": die unmögliche Menge** (N-832,
+> 3.12.2026). `backend/core/mengen_plausibel.py` ist das eine Prädikat, das jede
+> Auswertung benutzt, die Mengen faltet (Schnitt, Median, Kleinst-/Höchstwert,
+> Summe, Kennzahl). Regel W: Wärme > `MONATS_ARBEITSZAHL_MAX` × WP-Strom ⇒ Strom,
+> Heizung, Warmwasser des Monats zählen nicht. Regel V: ein Verbraucher-Feld >
+> `MONATS_VERBRAUCHER_FAKTOR_MAX` × (Erzeugung + Netzbezug + Entladung + V2H) ⇒ dieses
+> Feld samt PV-Teil zählt nicht. Gespeichert bleibt alles; die Monatsliste der
+> eigenen Anlage zeigt den Rohwert. **Wer eine neue Mengen-Auswertung baut, filtert
+> mit `nur_wenn(…_zaehlt_sql(), feld)` bzw. `…_zaehlt_zeile`** und trägt sich in
+> die Stellenliste im Docstring des Moduls ein.
 
 ## API Endpoints (19 Endpoints, 6 Router)
 
