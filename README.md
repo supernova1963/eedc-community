@@ -227,7 +227,10 @@ monatliche Charts) sind im EEDC Add-on unter *Auswertungen → Community* verfü
   zufällige) als maßgeblich, dazu Version und Herkunft (Add-on oder Standalone) — nur
   gespeichert, nicht ausgewertet. Das Installationsjahr ist freiwillig: ohne
   Installationsdatum soll eedc keins senden statt eines erfundenen Jahres
-- Nutzer können ihre Daten jederzeit löschen
+- Nutzer können ihre Daten jederzeit löschen. Zurück bleibt nur eine Zeile in
+  `anlagen_abgaenge` (erstes Senden, Löschen, Herkunft, Version, Grund) ohne Kennung, Region,
+  kWp oder Monatswerte — für die Zählung von Neuzugängen und Abgängen; Beispiel-Abfrage je
+  Monat in `CLAUDE.md` («Abgänge»)
 
 ## Tech Stack
 

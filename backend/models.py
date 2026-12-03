@@ -121,6 +121,42 @@ class AnlageAlias(Base):
     anlage: Mapped["Anlage"] = relationship(back_populates="aliase")
 
 
+class AnlageAbgang(Base):
+    """Die Tatsache, dass es eine geteilte Anlage gab, nachdem ihr Besitzer sie gelöscht hat (3.12.2026).
+
+    Zweck: Neuzugänge und Abgänge zählen (wie viele Anlagen wurden je geteilt,
+    wie viele haben wieder gelöscht). Geschrieben nur von ``DELETE
+    /api/submit/{hash}`` (`api/submit.py::delete_anlage`), in derselben
+    Transaktion wie das Löschen. Das Bereinigungs-Werkzeug
+    (`tools/doppelte_bereinigen.py`) schreibt hier nichts: ein zusammengeführtes
+    Doppel war nie eine eigene Anlage.
+
+    ⛔ **Bewusst ohne alles, woran die Anlage wiedererkennbar wäre** — keine
+    Kennung, kein Alias, kein Verweis auf `anlagen.id`, keine Region, kein kWp,
+    keine Ausstattung, keine Monatswerte. Der Anwender hat seine Daten gelöscht;
+    es bleibt nur «es gab eine Anlage von … bis …», dazu Herkunft und Version
+    des letzten Senders (beide unspezifisch für einen Haushalt). Wer hier eine
+    Spalte ergänzt, prüft sie gegen diesen Satz und gegen die Datenschutz-Seite.
+
+    Keine öffentliche Zahl liest diese Tabelle; `anzahl_anlagen` u. a. bleiben
+    die Zahl der heute geteilten Anlagen. Die Tabelle entsteht beim Start über
+    `create_all` (`core/database.py::init_db`).
+    """
+    __tablename__ = "anlagen_abgaenge"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # `anlagen.erstellt_am` der gelöschten Anlage (erstes Senden; nach einer
+    # Doppel-Bereinigung das früheste der Gruppe).
+    erstmals_geteilt_am: Mapped[datetime] = mapped_column(DateTime)
+    geloescht_am: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    # Wie `anlagen.herkunft` / `anlagen.eedc_version`; NULL = nie gesendet
+    # (Clients bis 4.3.4).
+    herkunft: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    eedc_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # `anwender` (DELETE /api/submit/{hash}); andere Gründe gibt es heute nicht.
+    grund: Mapped[str] = mapped_column(String(20))
+
+
 class Monatswert(Base):
     """
     Monatliche Ertragsdaten einer Anlage.

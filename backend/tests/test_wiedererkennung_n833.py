@@ -13,6 +13,10 @@ Jahr und gleicher Region bleiben getrennt); dazu Version und Herkunft der
 Sendung (gespeichert, ein fehlender Wert überschreibt nicht) und ein
 freiwilliges Installationsjahr.
 
+**Abgänge (3.12.2026):** Löschen hinterlässt eine Zeile in ``anlagen_abgaenge``
+(erstes Senden, Löschen, Herkunft, Version, Grund) ohne Kennung; das
+Bereinigungs-Werkzeug schreibt dort nichts.
+
 Die Proben rufen die Endpunkte direkt, mit der In-Memory-DB der ``conftest.py``.
 Gegenproben stehen im selben Test auf derselben Datenlage (CLAUDE.md
 «Testkosten»).
@@ -30,7 +34,7 @@ from api.benchmark import get_anlage_benchmark
 from api.statistics import get_ranking
 from api.submit import delete_anlage, generate_anlage_hash, submit_anlage
 from core.anlage_wiedererkennung import MIN_ANTEIL_GLEICH, MIN_GLEICHE_MONATE
-from models import Anlage, AnlageAlias, Monatswert
+from models import Anlage, AnlageAbgang, AnlageAlias, Monatswert
 from schemas import AnlageSubmitInput
 from tools import doppelte_bereinigen as werkzeug
 
@@ -65,6 +69,22 @@ async def _monate_von(db, anlage_id: int) -> int:
     return (await db.execute(
         select(func.count(Monatswert.id)).where(Monatswert.anlage_id == anlage_id)
     )).scalar_one()
+
+
+#: Die Spalten von ``anlagen_abgaenge`` — nichts, woran die Anlage wiedererkennbar wäre.
+ABGANG_SPALTEN = {"id", "erstmals_geteilt_am", "geloescht_am", "herkunft", "eedc_version",
+                  "grund"}
+
+
+async def _abgaenge(db, kennungen=()) -> list[tuple]:
+    """Alle Abgänge als (erstmals_geteilt_am, herkunft, eedc_version, grund); prüft
+    nebenbei, dass keine Kennung darin steht."""
+    zeilen = (await db.execute(select(AnlageAbgang).order_by(AnlageAbgang.id))).scalars().all()
+    for z in zeilen:
+        werte = {str(getattr(z, s)) for s in ABGANG_SPALTEN}
+        assert not werte & set(kennungen), "keine Kennung im Abgang"
+        assert z.geloescht_am >= z.erstmals_geteilt_am
+    return [(z.erstmals_geteilt_am, z.herkunft, z.eedc_version, z.grund) for z in zeilen]
 
 
 async def _vergleich(db, kennung: str) -> dict:
@@ -119,10 +139,21 @@ async def test_geaenderte_stammdaten_fuehren_den_eintrag_weiter(db):
     fremd_antwort = await submit_anlage(_payload(fremd, kwp=7.0, region="BY"), ANFRAGE, db)
     assert await _anzahl(db, Anlage) == 2, "2 von 12 wortgleich (< 50 %) fällt nicht zusammen"
 
-    # Löschen über die NEUE Kennung nimmt Eintrag, Monate und Alias mit
+    # Löschen über die NEUE Kennung (Alias) nimmt Eintrag, Monate und Alias mit
+    # und hinterlässt genau einen Abgang ohne Kennung (alter Client: ohne Herkunft/Version)
+    erstellt = anlage.erstellt_am
+    assert await _abgaenge(db) == []
     geloescht = await delete_anlage(neu, ANFRAGE, db)
     assert geloescht.anzahl_geloeschte_monate == 24
     assert (await _anzahl(db, Anlage), await _anzahl(db, AnlageAlias)) == (1, 0)
+    assert await _monate_von(db, anlage.id) == 0
+    assert await _abgaenge(db, (alt, neu)) == [(erstellt, None, None, "anwender")]
+    # Gegenprobe: dieselbe Kennung noch einmal und eine unbekannte ⇒ 404, kein weiterer Abgang
+    for kennung in (neu, alt, "e" * 64):
+        with pytest.raises(HTTPException) as fehler:
+            await delete_anlage(kennung, ANFRAGE, db)
+        assert fehler.value.status_code == 404
+    assert (await _anzahl(db, Anlage), await _anzahl(db, AnlageAbgang)) == (1, 1)
     for kennung in (alt, neu):
         with pytest.raises(HTTPException) as fehler:
             await _vergleich(db, kennung)
@@ -236,6 +267,7 @@ async def test_demo_fall_zwei_kandidaten_und_bereinigung(db, monkeypatch):
     assert lauf["vorher"]["anlagen"] == 5 and lauf["nachher"]["anlagen"] == 3
     assert lauf["nachher"]["monatswerte"] == lauf["vorher"]["monatswerte"] - 24 - 20
     assert lauf["nachher"]["aliase"] == 2
+    assert await _anzahl(db, AnlageAbgang) == 0, "ein Doppel war nie eine eigene Anlage"
     for kennung in ("p" * 64, "q" * 64, r_antwort.anlage_hash):
         assert (await _vergleich(db, kennung))["anlage"].anlage_hash == r_antwort.anlage_hash
     assert (await _vergleich(db, anlage_1.anlage_hash))["anlage"].kwp == 12.3
@@ -259,7 +291,8 @@ async def test_alias_tabelle_entsteht_auf_einer_bestehenden_datenbank():
 
     engine = create_async_engine("sqlite+aiosqlite://", poolclass=StaticPool,
                                  connect_args={"check_same_thread": False})
-    alt = [t for n, t in Base.metadata.tables.items() if n != "anlage_aliase"]
+    alt = [t for n, t in Base.metadata.tables.items()
+           if n not in ("anlage_aliase", "anlagen_abgaenge")]
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all, tables=alt)
         # Stand vor Teil 2: ohne die Herkunfts-Spalten, mit einer Zeile Altbestand
@@ -271,8 +304,8 @@ async def test_alias_tabelle_entsteht_auf_einer_bestehenden_datenbank():
             "hat_balkonkraftwerk, hat_sonstiges, update_count, erstellt_am, aktualisiert_am) "
             "VALUES ('" + "a" * 64 + "', 'NW', 9.9, 'süd', 30, 2021, 0, 0, 0, 0, 0, 0, "
             "'2025-01-01 00:00:00', '2025-01-01 00:00:00')"))
-        assert "anlage_aliase" not in await conn.run_sync(
-            lambda c: inspect(c).get_table_names())
+        assert not {"anlage_aliase", "anlagen_abgaenge"} & set(await conn.run_sync(
+            lambda c: inspect(c).get_table_names()))
 
     def _spalten(c):
         return {s["name"] for s in inspect(c).get_columns("anlagen")}
@@ -285,9 +318,12 @@ async def test_alias_tabelle_entsteht_auf_einer_bestehenden_datenbank():
             indizes = await conn.run_sync(
                 lambda c: {i["name"] for i in inspect(c).get_indexes("anlage_aliase")})
             spalten = await conn.run_sync(_spalten)
+            abgang_spalten = await conn.run_sync(
+                lambda c: {s["name"] for s in inspect(c).get_columns("anlagen_abgaenge")})
             zeile = (await conn.execute(text(
                 "SELECT kwp, installation_jahr, eedc_version, herkunft FROM anlagen"))).all()
         assert "anlage_aliase" in tabellen
+        assert abgang_spalten == ABGANG_SPALTEN
         assert {"ix_anlage_aliase_alias_hash", "ix_anlage_aliase_anlage_id"} <= indizes
         assert {"eedc_version", "herkunft"} <= spalten
         assert zeile == [(9.9, 2021, None, None)], "Altbestand bleibt"
@@ -439,6 +475,23 @@ async def test_kennung_ist_massgeblich_version_herkunft_jahr_freiwillig(db):
             # Gegenprobe mit Jahr
             mit = (await client.get(f"/api/benchmark/anlage/{k2}?zeitraum=seit_installation")).json()
             assert (mit["zeitraum"], mit["zeitraum_label"]) == ("seit_installation", "seit 2024")
+
+            # Löschen über HTTP: Antwort wie bisher, ein Abgang mit Herkunft/Version, ohne Kennung
+            kennungen = (h1, k2, k2b, k4)
+            e4 = await eintrag(k4)
+            monate_vorher = await _anzahl(db, Monatswert)
+            r = await client.delete(f"/api/submit/{k4}")
+            assert r.status_code == 200, r.text
+            assert r.json() == {"success": True, "anzahl_geloeschte_monate": 24, "message":
+                                "Deine Anlage und alle Monatswerte wurden vollständig gelöscht."}
+            assert await _abgaenge(db, kennungen) == [(e4.erstellt_am, "addon", "4.3.5", "anwender")]
+            assert (await _anzahl(db, Anlage), await _anzahl(db, AnlageAlias),
+                    await _anzahl(db, Monatswert)) == (2, 1, monate_vorher - 24)
+            # Gegenprobe: unbekannte Kennung ⇒ 404, nichts geschrieben, nichts gelöscht
+            r = await client.delete(f"/api/submit/{'e' * 64}")
+            assert r.status_code == 404
+            assert (await _anzahl(db, AnlageAbgang), await _anzahl(db, Anlage),
+                    await _anzahl(db, Monatswert)) == (1, 2, monate_vorher - 24)
     finally:
         app.dependency_overrides.clear()
 
@@ -500,6 +553,7 @@ async def test_werkzeug_gruppe_erweitert_und_fruehestes_erstellt_am(db):
 
     lauf = await werkzeug.lauf(db, schreiben=True, zusaetzlich=[[b, c]])
     assert lauf["nachher"]["anlagen"] == 1 and lauf["nachher"]["aliase"] == 2
+    assert await _anzahl(db, AnlageAbgang) == 0, "Bereinigung schreibt keinen Abgang"
     ueberlebender = (await db.execute(select(Anlage).execution_options(
         populate_existing=True))).scalar_one()
     assert ueberlebender.id == a, "jüngster Monat"

@@ -77,7 +77,7 @@ git push
 │   ├── core/anlage_wiedererkennung.py  # Kennung, Alias, wortgleiche Monate (N-833)
 │   ├── tools/doppelte_bereinigen.py    # einmalige Bereinigung der Doppel (Trockenlauf-Voreinstellung)
 │   ├── main.py               # FastAPI Entry Point (6 Router)
-│   ├── models.py             # Anlage, AnlageAlias, Monatswert, RateLimit
+│   ├── models.py             # Anlage, AnlageAlias, AnlageAbgang, Monatswert, RateLimit
 │   └── schemas.py            # Pydantic Input/Output
 ├── frontend/
 │   ├── src/App.tsx           # Haupt-Komponente
@@ -147,6 +147,44 @@ class AnlageAlias(Base):      # Tabelle anlage_aliase, entsteht beim Start über
     alias_hash: str           # unique; nie zugleich anlagen.anlage_hash
     anlage_id: int            # FK → Anlage (ON DELETE CASCADE)
     quelle: str               # monate · gesendet · bereinigung
+```
+
+### Abgänge (3.12.2026)
+
+Löscht ein Anwender seine Anlage (`DELETE /api/submit/{hash}`), bleibt in derselben Transaktion
+eine Zeile in `anlagen_abgaenge` zurück — nur «es gab eine Anlage von … bis …», für die Zählung
+von Neuzugängen und Abgängen. **Ohne Kennung, Alias, Region, kWp, Ausstattung, Monatswerte** —
+nichts, woran die Anlage wiedererkennbar wäre (Begründung am Modell `models.py::AnlageAbgang`;
+wer eine Spalte ergänzt, prüft sie dagegen und gegen die Datenschutz-Seite). Das
+Bereinigungs-Werkzeug schreibt keine Abgänge (ein zusammengeführtes Doppel war nie eine eigene
+Anlage). Keine Route und keine öffentliche Zahl liest die Tabelle; `anzahl_anlagen` bleibt die
+Zahl der heute geteilten Anlagen. Löschungen vor dem Deploy dieser Tabelle sind nicht erfasst.
+
+```python
+class AnlageAbgang(Base):     # Tabelle anlagen_abgaenge, entsteht beim Start über create_all
+    erstmals_geteilt_am: datetime   # anlagen.erstellt_am der gelöschten Anlage
+    geloescht_am: datetime
+    herkunft: str | None            # wie anlagen.herkunft (NULL = Client bis 4.3.4)
+    eedc_version: str | None        # wie anlagen.eedc_version
+    grund: str                      # anwender
+```
+
+Neuzugänge und Abgänge je Monat (ein Neuzugang ist jede heute geteilte und jede gelöschte
+Anlage im Monat ihres ersten Sendens):
+
+```sql
+WITH zugang AS (
+  SELECT date_trunc('month', erstellt_am) AS monat FROM anlagen
+  UNION ALL
+  SELECT date_trunc('month', erstmals_geteilt_am) FROM anlagen_abgaenge
+), abgang AS (
+  SELECT date_trunc('month', geloescht_am) AS monat FROM anlagen_abgaenge
+)
+SELECT to_char(m.monat, 'YYYY-MM') AS monat,
+       (SELECT count(*) FROM zugang z WHERE z.monat = m.monat) AS neuzugaenge,
+       (SELECT count(*) FROM abgang a WHERE a.monat = m.monat) AS abgaenge
+FROM (SELECT monat FROM zugang UNION SELECT monat FROM abgang) m
+ORDER BY 1;
 ```
 
 ### Monatswert
@@ -225,7 +263,7 @@ class Monatswert(Base):
 | `/api/health` | GET | Health Check |
 | **Submit** |||
 | `/api/submit` | POST | Anlagendaten einreichen/aktualisieren |
-| `/api/submit/{hash}` | DELETE | Daten löschen (Eintrag samt Aliassen; Kennung auch als Alias) |
+| `/api/submit/{hash}` | DELETE | Daten löschen (Eintrag samt Aliassen; Kennung auch als Alias; hinterlässt einen Abgang ohne Kennung) |
 | **Stats** |||
 | `/api/stats` | GET | Community-Basisstatistiken |
 | `/api/stats/regionen` | GET | Alle Regionen mit Anlagenzahl |

@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import settings, get_db
 from core.anlage_wiedererkennung import alias_eintragen, finde_anlage, suche_nach_monaten
-from models import Anlage, AnlageAlias, Monatswert, RateLimit
+from models import Anlage, AnlageAbgang, AnlageAlias, Monatswert, RateLimit
 from schemas import AnlageSubmitInput, MonatswertInput, SubmitResponse, BenchmarkData, DeleteResponse
 
 logger = logging.getLogger(__name__)
@@ -457,6 +457,9 @@ async def delete_anlage(
 
     Der Anlage-Hash dient als Authentifizierung - nur wer den Hash kennt,
     kann die Daten löschen. Der Hash wird nur beim Teilen zurückgegeben.
+
+    Zurück bleibt eine Zeile in `anlagen_abgaenge` (erstes Senden, Löschen,
+    Herkunft, Version, Grund) ohne Kennung — für die Zählung der Abgänge.
     """
     # Rate Limiting
     client_ip = request.client.host if request.client else "unknown"
@@ -490,6 +493,17 @@ async def delete_anlage(
     await db.execute(
         delete(AnlageAlias).where(AnlageAlias.anlage_id == anlage.id)
     )
+
+    # Abgang festhalten (3.12.2026) — nur «es gab eine Anlage von … bis …»,
+    # nichts, woran sie wiedererkennbar wäre (Begründung: models.AnlageAbgang).
+    # Dieselbe Transaktion wie das Löschen: beides oder nichts.
+    db.add(AnlageAbgang(
+        erstmals_geteilt_am=anlage.erstellt_am,
+        geloescht_am=datetime.utcnow(),
+        herkunft=anlage.herkunft,
+        eedc_version=anlage.eedc_version,
+        grund="anwender",
+    ))
 
     # Anlage löschen
     await db.delete(anlage)
