@@ -22,8 +22,14 @@ def generate_anlage_hash(data: AnlageSubmitInput) -> str:
     """
     Generiert einen eindeutigen Hash für eine Anlage.
     Basiert auf: kWp + Installationsjahr + Region + Secret
+
+    Ohne Installationsjahr (freiwillig seit eedc N-833) steht ``-`` an seiner
+    Stelle — mit einem Jahr gesendete Anlagen (alle Clients bis 4.3.4) behalten
+    ihre Kennung unverändert. Benutzt wird die abgeleitete Kennung nur, wenn
+    der Client keine mitschickt (:func:`anlage_aufloesen`).
     """
-    raw = f"{data.kwp:.1f}:{data.installation_jahr}:{data.region}:{settings.secret_key}"
+    jahr = "-" if data.installation_jahr is None else data.installation_jahr
+    raw = f"{data.kwp:.1f}:{jahr}:{data.region}:{settings.secret_key}"
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
@@ -145,25 +151,33 @@ async def anlage_aufloesen(
     """Der vorhandene Eintrag zu einer Sendung und die Kennungen, die Alias werden.
 
     Reihenfolge (eedc N-833, Regel in ``core/anlage_wiedererkennung.py``):
-    (a) mitgeschickte Kennung, (b) abgeleitete Kennung — je als Eintrag oder
-    Alias —, (c) genau ein Eintrag mit wortgleichen Monaten; sonst ``None``
-    (neuer Eintrag). Greift (b) oder (c), wird eine mitgeschickte, noch
-    unbekannte Kennung Alias; greift (c), auch die abgeleitete.
+
+    (a) **Kennung mitgeschickt und bekannt** (Eintrag oder Alias) → dieser Eintrag.
+    (b) **Kennung mitgeschickt, aber unbekannt** → die abgeleitete Kennung wird
+        *nicht* benutzt: genau ein Eintrag mit wortgleichen Monaten wird
+        weitergeführt und die mitgeschickte Kennung sein Alias (``gesendet``);
+        sonst ``None`` — neuer Eintrag mit der mitgeschickten Kennung. So
+        bekommen zwei Haushalte mit gleichem kWp, Jahr und gleicher Region je
+        ihren eigenen Eintrag.
+    (c) **keine Kennung** (Add-on bis 4.3.4) → wie bisher: abgeleitete Kennung
+        (Eintrag oder Alias), dann genau ein Eintrag mit wortgleichen Monaten
+        (die abgeleitete wird Alias ``monate``), sonst ``None``.
     """
     if data.anlage_hash:
         anlage = await finde_anlage(db, data.anlage_hash)
         if anlage is not None:
             return anlage, []
-    aliase: list[tuple[str, str]] = []
-    anlage = await finde_anlage(db, abgeleitet)
-    if anlage is None:
         anlage = await suche_nach_monaten(db, angenommen)
         if anlage is None:
             return None, []
-        aliase.append((abgeleitet, "monate"))
-    if data.anlage_hash:
-        aliase.append((data.anlage_hash, "gesendet"))
-    return anlage, aliase
+        return anlage, [(data.anlage_hash, "gesendet")]
+    anlage = await finde_anlage(db, abgeleitet)
+    if anlage is not None:
+        return anlage, []
+    anlage = await suche_nach_monaten(db, angenommen)
+    if anlage is None:
+        return None, []
+    return anlage, [(abgeleitet, "monate")]
 
 
 @router.post("", response_model=SubmitResponse)
@@ -176,10 +190,11 @@ async def submit_anlage(
     Reicht Anlagendaten ein oder aktualisiert bestehende.
 
     - Bestehende Anlage: Monatswerte werden ergänzt/aktualisiert. Wiedererkannt
-      über die mitgeschickte Kennung, die abgeleitete Kennung (je Eintrag oder
-      Alias) oder — wenn sich kWp, Jahr oder Region geändert haben — über
-      wortgleiche Monate (eedc N-833, :func:`anlage_aufloesen`).
-    - Neue Anlage: Wird erstellt mit generiertem Hash
+      über die mitgeschickte Kennung oder — ohne sie — die abgeleitete (je
+      Eintrag oder Alias), sonst über wortgleiche Monate (eedc N-833,
+      :func:`anlage_aufloesen`).
+    - Neue Anlage: wird mit der mitgeschickten Kennung erstellt, ohne sie mit
+      der abgeleiteten.
 
     Die Antwort trägt immer die Kennung des Eintrags selbst
     (``anlage.anlage_hash``): der Knopf «Teilen» im Add-on übernimmt sie, das
@@ -247,6 +262,15 @@ async def submit_anlage(
         anlage.wallbox_kw = data.wallbox_kw
         anlage.bkw_wp = data.bkw_wp
         anlage.sonstiges_bezeichnung = data.sonstiges_bezeichnung
+        # Herkunft (N-833): ein fehlender Wert überschreibt nicht — er kommt nur
+        # von Clients bis 4.3.4, und ein solches zweites Gerät desselben
+        # Haushalts soll die Angabe des neueren nicht löschen. Anders das
+        # Installationsjahr oben: `None` sendet nur ein neuer Client, und dann
+        # heißt es «kein Datum» — das früher erfundene Jahr wird gelöscht.
+        if data.eedc_version is not None:
+            anlage.eedc_version = data.eedc_version
+        if data.herkunft is not None:
+            anlage.herkunft = data.herkunft
         anlage.update_count += 1
         for kennung, quelle in neue_aliase:
             await alias_eintragen(db, anlage, kennung, quelle)
@@ -272,6 +296,8 @@ async def submit_anlage(
             wallbox_kw=data.wallbox_kw,
             bkw_wp=data.bkw_wp,
             sonstiges_bezeichnung=data.sonstiges_bezeichnung,
+            eedc_version=data.eedc_version,
+            herkunft=data.herkunft,
         )
         db.add(anlage)
         await db.flush()  # ID generieren

@@ -56,7 +56,8 @@ export default function PersonalizedView({
               <p className="text-orange-100 mb-1">EEDC Community</p>
               <h1 className="text-2xl font-bold mb-1">Dein Anlagen-Benchmark</h1>
               <p className="text-orange-100 text-sm">
-                {anlage.kwp} kWp | {REGION_NAMEN[anlage.region] || anlage.region} | seit {anlage.installation_jahr}
+                {anlage.kwp} kWp | {REGION_NAMEN[anlage.region] || anlage.region}
+                {anlage.installation_jahr != null ? ` | seit ${anlage.installation_jahr}` : ''}
               </p>
             </div>
             <DarkModeToggle isDark={isDark} toggle={toggleDark} />

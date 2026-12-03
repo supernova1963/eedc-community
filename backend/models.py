@@ -29,7 +29,10 @@ class Anlage(Base):
     ausrichtung: Mapped[str] = mapped_column(String(20))  # süd, ost, west, ost-west, gemischt
     neigung_grad: Mapped[int] = mapped_column(Integer)
     speicher_kwh: Mapped[float | None] = mapped_column(Float, nullable=True)
-    installation_jahr: Mapped[int] = mapped_column(Integer)
+    # NULL = ohne Installationsdatum gesendet (eedc N-833, Add-on ab 4.3.5; bis
+    # 4.3.4 kam dann das laufende Jahr). Bestehende Datenbanken: NOT NULL wird
+    # beim Start entfernt (`core/database.py::run_migrations`).
+    installation_jahr: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     # Ausstattung
     hat_waermepumpe: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -63,6 +66,13 @@ class Anlage(Base):
     # Jahreswert (`basis_grund = kein_massstab`) — bewusst keine Server-Kaskade,
     # Begründung im SoT-Docstring.
     soll_jahr_kwh: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+    # Herkunft der letzten Sendung (eedc N-833, Add-on ab 4.3.5): Version des
+    # Clients ("4.3.5") und `addon` · `standalone`. Nur gespeichert, keine
+    # Auswertung. Ein fehlender Wert überschreibt nicht — ein älteres zweites
+    # Gerät desselben Haushalts löscht die Angabe nicht. NULL = nie gesendet.
+    eedc_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    herkunft: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
     erstellt_am: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     aktualisiert_am: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

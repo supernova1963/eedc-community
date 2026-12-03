@@ -9,13 +9,17 @@ also ein neues), ein geänderter Maßstab in einem Release —, entstand ein zwe
 Eintrag, und der alte blieb stehen. Gemessen am 3.12.2026: 58 von 198 Einträgen
 in 25 Gruppen mit wortgleichen Monaten.
 
-**Auflösung beim Senden (``api/submit.py``), in dieser Reihenfolge:**
+**Auflösung beim Senden (``api/submit.py::anlage_aufloesen``), in dieser Reihenfolge:**
 
-1. mitgeschickte Kennung → Eintrag über ``anlagen.anlage_hash`` oder Alias;
-2. abgeleitete Kennung → ebenso;
+1. mitgeschickte Kennung → Eintrag über ``anlagen.anlage_hash`` oder Alias; ist
+   sie unbekannt, wird die abgeleitete **nicht** benutzt (zwei Haushalte mit
+   gleichem kWp, Jahr und gleicher Region bleiben getrennt), weiter mit 3, und
+   die mitgeschickte wird Alias bzw. die Kennung des neuen Eintrags;
+2. ohne mitgeschickte Kennung (Add-on bis 4.3.4): abgeleitete Kennung → ebenso;
 3. kein Treffer → :func:`suche_nach_monaten`; trifft sie **genau einen** Eintrag,
-   wird er weitergeführt und die abgeleitete Kennung als Alias eingetragen;
-4. sonst ein neuer Eintrag wie bisher.
+   wird er weitergeführt und die gesendete bzw. abgeleitete Kennung als Alias
+   eingetragen;
+4. sonst ein neuer Eintrag.
 
 **Die Regel «wortgleiche Monate»** (:func:`ist_dieselbe_anlage`): ein Monat ist
 wortgleich, wenn Ertrag, Einspeisung und Netzbezug gleich sind (ein fehlender

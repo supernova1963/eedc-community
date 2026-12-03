@@ -71,6 +71,29 @@ async def run_migrations(conn):
                 connection.execute(text(
                     "ALTER TABLE anlagen ADD COLUMN kuehlung_art VARCHAR(20)"
                 ))
+            # 2026-12-03 (eedc N-833): Herkunft der Sendung — nur gespeichert.
+            if "eedc_version" not in existing:
+                connection.execute(text(
+                    "ALTER TABLE anlagen ADD COLUMN eedc_version VARCHAR(32)"
+                ))
+            if "herkunft" not in existing:
+                connection.execute(text(
+                    "ALTER TABLE anlagen ADD COLUMN herkunft VARCHAR(20)"
+                ))
+            # 2026-12-03 (eedc N-833): Installationsjahr freiwillig. `create_all`
+            # ändert keine bestehende Spalte; auf PostgreSQL wird NOT NULL hier
+            # entfernt (beim zweiten Start ist die Spalte schon nullbar — keine
+            # Wirkung). SQLite kann das nicht per ALTER; es trägt nur die
+            # Testsuite, die das Schema aus dem Modell neu anlegt.
+            jahr_spalte = next(
+                (c for c in inspector.get_columns("anlagen")
+                 if c["name"] == "installation_jahr"), None,
+            )
+            if (jahr_spalte is not None and not jahr_spalte["nullable"]
+                    and connection.dialect.name == "postgresql"):
+                connection.execute(text(
+                    "ALTER TABLE anlagen ALTER COLUMN installation_jahr DROP NOT NULL"
+                ))
         if "monatswerte" in inspector.get_table_names():
             existing_mw = {col["name"] for col in inspector.get_columns("monatswerte")}
             # v4.0.22 (eedc #387 / F-47): Maßstab und Kanon-Größen vom Client.

@@ -85,7 +85,7 @@ export interface AnlageData {
   ausrichtung: string
   neigung_grad: number
   speicher_kwh: number | null
-  installation_jahr: number
+  installation_jahr: number | null
   hat_waermepumpe: boolean
   hat_eauto: boolean
   hat_wallbox: boolean

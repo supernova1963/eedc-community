@@ -657,7 +657,8 @@ async def get_anlage_benchmark(
     - letzte_12_monate: Die letzten 12 abgeschlossenen Monate (Standard)
     - monat: Ein bestimmter Monat (Parameter 'jahr' und 'monat' erforderlich)
     - jahr: Ein bestimmtes Jahr (Parameter 'jahr' erforderlich)
-    - seit_installation: Alle Daten seit Installationsjahr
+    - seit_installation: Alle Daten seit Installationsjahr; ohne Installationsjahr
+      die letzten 12 Monate, und die Antwort nennt diesen Zeitraum
     """
     # Über die eigene Kennung oder einen Alias (eedc N-833): ein Client, der
     # eine frühere Kennung desselben Eintrags hält, liest denselben Vergleich.
@@ -665,6 +666,13 @@ async def get_anlage_benchmark(
 
     if not anlage:
         raise HTTPException(status_code=404, detail="Anlage nicht gefunden")
+
+    # Ohne Installationsjahr (eedc N-833: freiwillig, kein erfundenes Jahr) gibt
+    # es keinen Zeitraum «seit Installation». Die Antwort nennt dann den
+    # Zeitraum, der wirklich gerechnet wird — `zeitraum` und `zeitraum_label`
+    # sagen «letzte 12 Monate», nicht «seit None».
+    if zeitraum == "seit_installation" and anlage.installation_jahr is None:
+        zeitraum = "letzte_12_monate"
 
     # Zeitraum-Filter bestimmen
     von_jahr, von_monat, bis_jahr, bis_monat = get_zeitraum_filter(

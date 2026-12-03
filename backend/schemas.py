@@ -252,8 +252,18 @@ class MonatswertInput(BaseModel):
 class AnlageSubmitInput(BaseModel):
     """Eingabedaten für eine neue Anlage oder Update."""
 
-    # Wird vom Backend generiert wenn nicht angegeben
-    anlage_hash: str | None = None
+    # Kennung der Anlage (eedc N-833). Ab Add-on 4.3.5 schickt der Client sie
+    # bei jedem Senden mit — die vom Server zurückgegebene oder, vor dem ersten
+    # Senden, eine selbst vergebene zufällige. Dann ist sie maßgeblich
+    # (`api/submit.py::anlage_aufloesen`); ohne sie (Add-on bis 4.3.4) bildet
+    # der Server sie aus kWp, Installationsjahr und Region. Form wie die des
+    # Servers (SHA-256 hex, klein): 64 Zeichen aus 0-9a-f, sonst 422.
+    anlage_hash: str | None = Field(None, pattern=r"^[0-9a-f]{64}$")
+
+    # Herkunft der Sendung (eedc N-833, ab Add-on 4.3.5) — nur gespeichert, keine
+    # Auswertung. Fehlt der Wert (älterer Client), bleibt der gespeicherte stehen.
+    eedc_version: str | None = Field(None, max_length=32)  # z. B. "4.3.5"
+    herkunft: Literal["addon", "standalone"] | None = None
 
     # Anlagendaten
     region: str = Field(..., min_length=2, max_length=2)  # Bundesland-Kürzel
@@ -261,7 +271,12 @@ class AnlageSubmitInput(BaseModel):
     ausrichtung: Literal["süd", "süd-ost", "süd-west", "ost", "west", "nord", "nord-ost", "nord-west", "ost-west", "gemischt", "unbekannt"] = "süd"
     neigung_grad: int = Field(..., ge=0, le=90)
     speicher_kwh: float | None = Field(None, ge=0, le=100)
-    installation_jahr: int = Field(..., ge=2000, le=2050)
+    # Freiwillig seit eedc N-833: ohne Installationsdatum schickte das Add-on bis
+    # 4.3.4 das laufende Jahr — ein erfundener Wert, der am 1.1. die abgeleitete
+    # Kennung wechseln ließ. `None` = kein Datum bekannt: die Anlage hat dann
+    # keinen Zeitraum «seit Installation» und zählt nicht in der Auswertung nach
+    # Anlagenalter (`api/trends.py::get_degradation`).
+    installation_jahr: int | None = Field(None, ge=2000, le=2050)
 
     # Jahres-SOLL der aktiven PVGIS-Prognose (kWh) — der Nenner der saisonalen
     # Hochrechnung (eedc #387, Weg A). Eine Zahl statt eines 12er-Arrays: die
@@ -394,7 +409,7 @@ class AnlageOutput(BaseModel):
     ausrichtung: str
     neigung_grad: int
     speicher_kwh: float | None
-    installation_jahr: int
+    installation_jahr: int | None  # None = ohne Installationsdatum gesendet (N-833)
     hat_waermepumpe: bool
     wp_art: str | None = None
     hat_eauto: bool

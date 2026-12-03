@@ -34,6 +34,9 @@ async def get_degradation(
     Zeigt den durchschnittlichen spezifischen Ertrag gruppiert nach
     Anlagenalter (Jahre seit Installation). Ermöglicht Rückschlüsse
     auf die typische Degradation von PV-Anlagen.
+
+    Eine Anlage ohne Installationsjahr (eedc N-833, NULL) hat kein Alter und
+    zählt hier nicht — die Gleichheit unten trifft NULL nie.
     """
     now = datetime.now()
     aktuelles_jahr = now.year

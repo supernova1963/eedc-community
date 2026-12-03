@@ -223,6 +223,10 @@ monatliche Charts) sind im EEDC Add-on unter *Auswertungen → Community* verfü
 - Eine erneut gesendete Anlage wird an ihren wortgleichen Monaten wiedererkannt, auch wenn
   sich kWp, Installationsjahr oder Region geändert haben; frühere Kennungen gelten weiter
   für Vergleich und Löschen (eedc N-833, `backend/core/anlage_wiedererkennung.py`)
+- Der Server nimmt eine mitgeschickte Kennung (für eedc ab 4.3.5: die gespeicherte, sonst eine
+  zufällige) als maßgeblich, dazu Version und Herkunft (Add-on oder Standalone) — nur
+  gespeichert, nicht ausgewertet. Das Installationsjahr ist freiwillig: ohne
+  Installationsdatum soll eedc keins senden statt eines erfundenen Jahres
 - Nutzer können ihre Daten jederzeit löschen
 
 ## Tech Stack

@@ -203,7 +203,17 @@ docker exec eedc-community-api python -m tools.doppelte_bereinigen --schreiben  
 Der Trockenlauf schreibt nichts (auch kein Schema) und listet sichere Gruppen (Überlebender,
 zu löschende Einträge), unsichere Gruppen und lose Paare — Nummer und Region, nie Kennungen.
 Gefaltet werden nur sichere Gruppen; weitere nach Prüfung mit `--gruppe 62,65,118`, eine
-sichere auslassen mit `--auslassen <Nummer>`.
+sichere auslassen mit `--auslassen <Nummer>`. `--gruppe` **erweitert** eine sichere Gruppe, in
+der einer der genannten Einträge schon steht (`--gruppe 21,30` bei der sicheren Gruppe 5, 21
+⇒ 5, 21, 30); eine unsichere Gruppe wird durch die genannten Einträge ersetzt. Der
+überlebende Eintrag übernimmt das früheste `erstellt_am` der Gruppe.
+
+### Schema-Änderungen beim Start
+
+Neue Spalten entstehen beim Containerstart von selbst (`core/database.py::run_migrations`;
+`create_all` legt nur fehlende Tabellen an). Seit N-833 Teil 2 (3.12.2026): `anlagen.eedc_version`,
+`anlagen.herkunft` und `installation_jahr` ohne `NOT NULL`. Ein zweiter Start ändert nichts.
+Vor einem Release mit Schema-Änderung eine Sicherung ziehen (`pg_dump`, s. oben).
 
 ### Datenbank wiederherstellen
 

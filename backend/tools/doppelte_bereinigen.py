@@ -19,8 +19,11 @@ Aliasse werden Aliasse des Überlebenden, ihre Einträge und Monatswerte gelösc
 **Was es nicht tut.** Unsichere Gruppen und lose Paare (wortgleiche Monate, aber
 unter der Schwelle) werden nur aufgelistet, nicht angefasst. Wer nach Prüfung
 eine davon zusammenführen will, nennt sie ausdrücklich mit ``--gruppe``; wer eine
-sichere auslassen will, mit ``--auslassen``. Kennungen erscheinen nie in der
-Ausgabe — Nummer und Region genügen.
+sichere auslassen will, mit ``--auslassen``. ``--gruppe`` erweitert eine sichere
+Gruppe, in der einer der genannten Einträge schon steht (``--gruppe 21,30`` bei
+der sicheren Gruppe 5, 21 ⇒ 5, 21, 30). Kennungen erscheinen nie in der
+Ausgabe — Nummer und Region genügen. Der Überlebende übernimmt das früheste
+``erstellt_am`` der Gruppe.
 
 **Aufruf** (in ``backend/``, ``DATABASE_URL`` zeigt auf die Datenbank)::
 
@@ -54,7 +57,7 @@ class Eintrag:
     id: int
     region: str
     kwp: float
-    installation_jahr: int
+    installation_jahr: int | None
     erstellt_am: datetime | None
     aktualisiert_am: datetime | None
     monate: dict[Schluessel, tuple] = field(default_factory=dict)
@@ -166,8 +169,17 @@ def finde_gruppen(
         unbekannt = [i for i in ids if i not in eintraege]
         if unbekannt or len(ids) < 2:
             raise SystemExit(f"--gruppe {ids}: unbekannte Einträge {unbekannt} oder weniger als zwei")
-        # Eine ausdrücklich genannte Gruppe ersetzt jede Gruppe, mit der sie sich überschneidet.
-        gruppen = [g for g in gruppen if not set(g.ids) & set(ids)]
+        # Eine ausdrücklich genannte Gruppe ERWEITERT jede sichere Gruppe, mit der
+        # sie sich überschneidet (Lauf am 3.12.2026: `--gruppe a,b` ersetzte die
+        # sichere Gruppe von a und nahm ihre übrigen Einträge heraus — im ersten
+        # Trockenlauf fehlten fünf Löschungen). Eine unsichere Gruppe wird nicht
+        # erweitert, sondern ersetzt: ihre nicht genannten Einträge bleiben
+        # unberührt, nur was genannt ist, wird zusammengeführt.
+        beruehrt = [g for g in gruppen if set(g.ids) & set(ids)]
+        for g in beruehrt:
+            if g.sicher:
+                ids = sorted(set(ids) | set(g.ids))
+        gruppen = [g for g in gruppen if g not in beruehrt]
         gruppen.append(Gruppe(ids, True, ueberlebender(eintraege, ids), [], ausdruecklich=True))
         in_gruppe.update(ids)
     lose = [
@@ -198,8 +210,22 @@ async def zaehlen(db: AsyncSession) -> dict[str, int]:
 
 
 async def zusammenfuehren(db: AsyncSession, gruppe: Gruppe) -> None:
-    """Die übrigen Einträge der Gruppe in den Überlebenden falten (ohne Commit)."""
+    """Die übrigen Einträge der Gruppe in den Überlebenden falten (ohne Commit).
+
+    Der Überlebende übernimmt das früheste ``erstellt_am`` der Gruppe — seit
+    dann ist die Anlage dabei (am 3.12.2026 von Hand nachgetragen).
+    ``aktualisiert_am`` bleibt, wie es war (sonst setzte ``onupdate`` die
+    Uhrzeit des Laufs).
+    """
     ziel = gruppe.ueberlebender
+    frueheste = (await db.execute(
+        select(func.min(Anlage.erstellt_am)).where(Anlage.id.in_(gruppe.ids))
+    )).scalar_one()
+    if frueheste is not None:
+        await db.execute(
+            update(Anlage).where(Anlage.id == ziel)
+            .values(erstellt_am=frueheste, aktualisiert_am=Anlage.aktualisiert_am)
+        )
     for alt in gruppe.zu_loeschen:
         kennung = (await db.execute(
             select(Anlage.anlage_hash).where(Anlage.id == alt)
@@ -236,7 +262,7 @@ def bericht(eintraege: dict[int, Eintrag], gruppen: list[Gruppe], lose: list[Paa
                 e = eintraege[i]
                 rolle = "überlebt" if i == g.ueberlebender else ("löschen" if g.sicher else "")
                 zeilen.append(
-                    f"   #{i:<4} {e.region} {e.kwp:>6.1f} kWp  Jahr {e.installation_jahr}  "
+                    f"   #{i:<4} {e.region} {e.kwp:>6.1f} kWp  Jahr {e.installation_jahr or '—'}  "
                     f"{len(e.monate):>3} Monate  letzter {_monat(e.letzter_monat):>7}  "
                     f"aktualisiert {_zeit(e.aktualisiert_am)}  {rolle}".rstrip()
                 )
@@ -325,7 +351,8 @@ def main() -> None:
     parser.add_argument("--schreiben", action="store_true",
                         help="zusammenführen (eine Transaktion); ohne: Trockenlauf")
     parser.add_argument("--gruppe", action="append", type=_gruppen_argument,
-                        help="zusätzlich zusammenführen, z. B. 62,65,118 (mehrfach möglich)")
+                        help="zusätzlich zusammenführen, z. B. 62,65,118 (mehrfach möglich); "
+                             "erweitert eine sichere Gruppe, in der einer davon schon steht")
     parser.add_argument("--auslassen", action="append", type=int,
                         help="Gruppe mit diesem Eintrag nicht anfassen (mehrfach möglich)")
     asyncio.run(_main(parser.parse_args()))

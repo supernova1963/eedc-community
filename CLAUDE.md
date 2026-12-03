@@ -97,7 +97,7 @@ class Anlage(Base):
     ausrichtung: str          # süd, ost, west, ost-west, gemischt
     neigung_grad: int
     speicher_kwh: float | None
-    installation_jahr: int
+    installation_jahr: int | None  # None = ohne Installationsdatum (N-833, Add-on ab 4.3.5)
     hat_waermepumpe: bool
     hat_eauto: bool
     hat_wallbox: bool
@@ -106,6 +106,8 @@ class Anlage(Base):
     wallbox_kw: float | None
     bkw_wp: float | None
     sonstiges_bezeichnung: str | None
+    eedc_version: str | None  # Version des letzten Senders, z. B. "4.3.5" (N-833, nur gespeichert)
+    herkunft: str | None      # addon · standalone (N-833, nur gespeichert)
     update_count: int         # default: 0
 ```
 
@@ -114,15 +116,31 @@ class Anlage(Base):
 Der Server bildet die Kennung je Sendung aus kWp (eine Stelle), Installationsjahr und Region
 (`api/submit.py::generate_anlage_hash`); das Add-on schickt bis 4.3.4 keine mit. Bis zum
 3.12.2026 entstand bei jeder Änderung dieser drei Angaben ein zweiter Eintrag. Seitdem löst
-`POST /api/submit` in dieser Reihenfolge auf: mitgeschickte Kennung → abgeleitete Kennung
-(je Eintrag oder Alias) → **genau ein** Eintrag mit wortgleichen Monaten (Ertrag, Einspeisung,
-Netzbezug gleich; mindestens einer und mindestens 50 % der gemeinsamen Monate — Messung und
-Begründung im Docstring von `core/anlage_wiedererkennung.py`) → neuer Eintrag. Wird ein
-Eintrag über die Monate gefunden, wird er weitergeführt und die neue Kennung in
-`anlage_aliase` eingetragen. **Jede Route mit Kennung löst über `finde_anlage` auf** (Senden,
+`POST /api/submit` (`api/submit.py::anlage_aufloesen`) in dieser Reihenfolge auf:
+
+1. **Kennung mitgeschickt und bekannt** (Eintrag oder Alias) → dieser Eintrag.
+2. **Kennung mitgeschickt, aber unbekannt** → die abgeleitete Kennung wird **nicht** benutzt
+   (zwei Haushalte mit gleichem kWp, Jahr und gleicher Region bleiben getrennt); genau ein
+   Eintrag mit wortgleichen Monaten → weitergeführt, die Kennung wird Alias `gesendet`; sonst
+   neuer Eintrag **mit der mitgeschickten Kennung**.
+3. **Keine Kennung** (Add-on bis 4.3.4) → abgeleitete Kennung (Eintrag oder Alias) → genau ein
+   Eintrag mit wortgleichen Monaten (die abgeleitete wird Alias `monate`) → neuer Eintrag.
+
+«Wortgleich»: Ertrag, Einspeisung, Netzbezug gleich; mindestens einer und mindestens 50 % der
+gemeinsamen Monate — Messung und Begründung im Docstring von `core/anlage_wiedererkennung.py`. **Jede Route mit Kennung löst über `finde_anlage` auf** (Senden,
 `GET /api/benchmark/anlage/{hash}`, `GET /api/statistics/rankings/{category}?anlage_hash=`,
 `DELETE /api/submit/{hash}` — Löschen nimmt die Aliasse mit). Die Antwort auf das Senden trägt
 immer die Kennung des Eintrags selbst. Wer eine neue Route mit Kennung baut, löst ebenso auf.
+
+**Vertrag der Sendung ab Add-on 4.3.5 (N-833 Teil 2, `schemas.py::AnlageSubmitInput`):**
+`anlage_hash` genau 64 Zeichen aus `0-9a-f` (sonst 422) · `eedc_version` bis 32 Zeichen ·
+`herkunft` `addon` | `standalone` · `installation_jahr` freiwillig (2000–2050). Alle vier
+dürfen fehlen; alte Clients laufen unverändert. Version und Herkunft werden nur gespeichert,
+ein fehlender Wert überschreibt den gespeicherten nicht. Ohne Installationsjahr: die
+abgeleitete Kennung setzt `-` an seine Stelle, `seit_installation` im eigenen Vergleich
+rechnet die letzten 12 Monate und sagt das in `zeitraum`/`zeitraum_label`, und die Anlage
+zählt nicht in `GET /api/trends/degradation`. Die Spalten entstehen beim Start
+(`core/database.py::run_migrations`, auf PostgreSQL auch `DROP NOT NULL` am Jahr).
 
 ```python
 class AnlageAlias(Base):      # Tabelle anlage_aliase, entsteht beim Start über create_all
