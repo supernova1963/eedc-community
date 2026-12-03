@@ -60,7 +60,7 @@ eedc-community/
 | `/api/health` | GET | Health Check |
 | **Submit** |||
 | `/api/submit` | POST | Anlagendaten einreichen/aktualisieren |
-| `/api/submit/{hash}` | DELETE | Eigene Daten löschen |
+| `/api/submit/{hash}` | DELETE | Eigene Daten löschen (Eintrag samt früherer Kennungen) |
 | **Stats** |||
 | `/api/stats` | GET | Aggregierte Community-Statistiken |
 | `/api/stats/regionen` | GET | Alle Regionen mit Anlagenzahl |
@@ -220,6 +220,9 @@ monatliche Charts) sind im EEDC Add-on unter *Auswertungen → Community* verfü
 - Keine persönlichen Daten werden gespeichert
 - PLZ wird auf Bundesland reduziert
 - Anlage-Hash ist nicht rückführbar
+- Eine erneut gesendete Anlage wird an ihren wortgleichen Monaten wiedererkannt, auch wenn
+  sich kWp, Installationsjahr oder Region geändert haben; frühere Kennungen gelten weiter
+  für Vergleich und Löschen (eedc N-833, `backend/core/anlage_wiedererkennung.py`)
 - Nutzer können ihre Daten jederzeit löschen
 
 ## Tech Stack

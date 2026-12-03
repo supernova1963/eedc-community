@@ -10,6 +10,7 @@ from sqlalchemy import select, func, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import get_db
+from core.anlage_wiedererkennung import finde_anlage
 from core.spez_ertrag import (
     FENSTER_MONATE,
     durchschnitt,
@@ -658,10 +659,9 @@ async def get_anlage_benchmark(
     - jahr: Ein bestimmtes Jahr (Parameter 'jahr' erforderlich)
     - seit_installation: Alle Daten seit Installationsjahr
     """
-    result = await db.execute(
-        select(Anlage).where(Anlage.anlage_hash == anlage_hash)
-    )
-    anlage = result.scalar_one_or_none()
+    # Über die eigene Kennung oder einen Alias (eedc N-833): ein Client, der
+    # eine frühere Kennung desselben Eintrags hält, liest denselben Vergleich.
+    anlage = await finde_anlage(db, anlage_hash)
 
     if not anlage:
         raise HTTPException(status_code=404, detail="Anlage nicht gefunden")

@@ -75,6 +75,40 @@ class Anlage(Base):
 
     # Beziehungen
     monatswerte: Mapped[list["Monatswert"]] = relationship(back_populates="anlage", cascade="all, delete-orphan")
+    # eedc N-833: frühere und abgeleitete Kennungen desselben Eintrags.
+    aliase: Mapped[list["AnlageAlias"]] = relationship(back_populates="anlage", cascade="all, delete-orphan")
+
+
+class AnlageAlias(Base):
+    """Eine weitere Kennung, die auf einen vorhandenen Eintrag auflöst (eedc N-833).
+
+    Der Server bildet die Kennung je Sendung aus kWp (eine Stelle),
+    Installationsjahr und Region (`api/submit.py::generate_anlage_hash`); das
+    Add-on schickt bis 4.3.4 keine mit. Ändert sich eine der drei Angaben,
+    entstand bis zum 3.12.2026 ein zweiter Eintrag. Seitdem erkennt der Server
+    die Anlage an ihren wortgleichen Monaten wieder
+    (`core/anlage_wiedererkennung.py`), führt sie im vorhandenen Eintrag weiter
+    und trägt die neue Kennung hier ein. Jede Kennung — die des Eintrags selbst
+    und jede hier — löst für Senden, eigenen Vergleich, Rangliste und Löschen
+    auf denselben Eintrag auf; Löschen nimmt die Aliasse mit.
+
+    Eine Kennung steht entweder als `anlagen.anlage_hash` oder hier, nie an
+    beiden Stellen und nie zweimal (geprüft beim Eintragen).
+    """
+    __tablename__ = "anlage_aliase"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    alias_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    anlage_id: Mapped[int] = mapped_column(
+        ForeignKey("anlagen.id", ondelete="CASCADE"), index=True
+    )
+    # `monate` (beim Senden über wortgleiche Monate erkannt) · `gesendet`
+    # (vom Client mitgeschickte Kennung, die noch nirgends stand) ·
+    # `bereinigung` (Kennung eines zusammengeführten Doppels, tools/).
+    quelle: Mapped[str] = mapped_column(String(20))
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+    anlage: Mapped["Anlage"] = relationship(back_populates="aliase")
 
 
 class Monatswert(Base):

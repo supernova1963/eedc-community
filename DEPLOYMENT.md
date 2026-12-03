@@ -187,6 +187,24 @@ docker logs -f eedc-community-api
 docker exec eedc-community-db pg_dump -U eedc eedc_community > backup_$(date +%Y%m%d).sql
 ```
 
+### Doppelte Einträge bereinigen (einmalig, eedc N-833)
+
+Bis zum Server-Stand vom 3.12.2026 entstand bei jeder Änderung von kWp, Installationsjahr oder
+Region ein zweiter Eintrag. Das Werkzeug `backend/tools/doppelte_bereinigen.py` führt sie
+zusammen — **erst nach dem Ausrollen dieses Stands** (der Start legt die Tabelle
+`anlage_aliase` an) und **erst nach einer Sicherung**:
+
+```bash
+docker exec eedc-community-db pg_dump -U eedc eedc_community > backup_vor_n833_$(date +%Y%m%d).sql
+docker exec eedc-community-api python -m tools.doppelte_bereinigen               # Trockenlauf
+docker exec eedc-community-api python -m tools.doppelte_bereinigen --schreiben   # eine Transaktion
+```
+
+Der Trockenlauf schreibt nichts (auch kein Schema) und listet sichere Gruppen (Überlebender,
+zu löschende Einträge), unsichere Gruppen und lose Paare — Nummer und Region, nie Kennungen.
+Gefaltet werden nur sichere Gruppen; weitere nach Prüfung mit `--gruppe 62,65,118`, eine
+sichere auslassen mit `--auslassen <Nummer>`.
+
 ### Datenbank wiederherstellen
 
 ```bash

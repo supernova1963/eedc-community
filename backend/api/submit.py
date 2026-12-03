@@ -10,7 +10,8 @@ from sqlalchemy import select, func, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import settings, get_db
-from models import Anlage, Monatswert, RateLimit
+from core.anlage_wiedererkennung import alias_eintragen, finde_anlage, suche_nach_monaten
+from models import Anlage, AnlageAlias, Monatswert, RateLimit
 from schemas import AnlageSubmitInput, MonatswertInput, SubmitResponse, BenchmarkData, DeleteResponse
 
 logger = logging.getLogger(__name__)
@@ -135,6 +136,36 @@ async def calculate_benchmark(db: AsyncSession, anlage: Anlage) -> BenchmarkData
     return await baue_benchmark_data(db, anlage)
 
 
+async def anlage_aufloesen(
+    db: AsyncSession,
+    data: AnlageSubmitInput,
+    abgeleitet: str,
+    angenommen: list[MonatswertInput],
+) -> tuple[Anlage | None, list[tuple[str, str]]]:
+    """Der vorhandene Eintrag zu einer Sendung und die Kennungen, die Alias werden.
+
+    Reihenfolge (eedc N-833, Regel in ``core/anlage_wiedererkennung.py``):
+    (a) mitgeschickte Kennung, (b) abgeleitete Kennung — je als Eintrag oder
+    Alias —, (c) genau ein Eintrag mit wortgleichen Monaten; sonst ``None``
+    (neuer Eintrag). Greift (b) oder (c), wird eine mitgeschickte, noch
+    unbekannte Kennung Alias; greift (c), auch die abgeleitete.
+    """
+    if data.anlage_hash:
+        anlage = await finde_anlage(db, data.anlage_hash)
+        if anlage is not None:
+            return anlage, []
+    aliase: list[tuple[str, str]] = []
+    anlage = await finde_anlage(db, abgeleitet)
+    if anlage is None:
+        anlage = await suche_nach_monaten(db, angenommen)
+        if anlage is None:
+            return None, []
+        aliase.append((abgeleitet, "monate"))
+    if data.anlage_hash:
+        aliase.append((data.anlage_hash, "gesendet"))
+    return anlage, aliase
+
+
 @router.post("", response_model=SubmitResponse)
 async def submit_anlage(
     data: AnlageSubmitInput,
@@ -144,27 +175,32 @@ async def submit_anlage(
     """
     Reicht Anlagendaten ein oder aktualisiert bestehende.
 
+    - Bestehende Anlage: Monatswerte werden ergänzt/aktualisiert. Wiedererkannt
+      über die mitgeschickte Kennung, die abgeleitete Kennung (je Eintrag oder
+      Alias) oder — wenn sich kWp, Jahr oder Region geändert haben — über
+      wortgleiche Monate (eedc N-833, :func:`anlage_aufloesen`).
     - Neue Anlage: Wird erstellt mit generiertem Hash
-    - Bestehende Anlage (gleicher Hash): Monatswerte werden ergänzt/aktualisiert
-    """
-    # Hash generieren falls nicht angegeben
-    anlage_hash = data.anlage_hash or generate_anlage_hash(data)
 
-    # Bestehende Anlage suchen
-    result = await db.execute(
-        select(Anlage).where(Anlage.anlage_hash == anlage_hash)
-    )
-    anlage = result.scalar_one_or_none()
+    Die Antwort trägt immer die Kennung des Eintrags selbst
+    (``anlage.anlage_hash``): der Knopf «Teilen» im Add-on übernimmt sie, das
+    automatische Senden behält seine erste — beide lösen über den Eintrag bzw.
+    den Alias auf denselben Eintrag auf.
+    """
+    abgeleitet = generate_anlage_hash(data)
+    kennung_log = data.anlage_hash or abgeleitet
 
     # Plausibilität prüfen — unplausible Monate werden übersprungen, nicht der Submit
     angenommen, warnings = validate_monatswerte_plausibility(data)
+
+    # Bestehende Anlage suchen (Kennung, Alias, wortgleiche Monate)
+    anlage, neue_aliase = await anlage_aufloesen(db, data, abgeleitet, angenommen)
     uebersprungen = [w for w in warnings if " übersprungen: " in w]
     if uebersprungen:
         # Im Container-Log sichtbar: bis zum 19.09.2026 stand im Proxy-Log nur
         # „400, 59 Bytes" — der Grund war von außen nicht unterscheidbar.
         logger.warning(
             "submit: %d von %d Monat(en) uebersprungen hash=%s: %s",
-            len(uebersprungen), len(data.monatswerte), anlage_hash[:12],
+            len(uebersprungen), len(data.monatswerte), kennung_log[:12],
             "; ".join(uebersprungen),
         )
 
@@ -183,7 +219,7 @@ async def submit_anlage(
         if anlage.update_count >= settings.max_updates_per_24h:
             logger.warning(
                 "submit 429 Anlagen-Limit hash=%s update_count=%s window_start=%s",
-                anlage_hash[:12], anlage.update_count, anlage.update_window_start,
+                kennung_log[:12], anlage.update_count, anlage.update_window_start,
             )
             raise HTTPException(
                 status_code=429,
@@ -212,11 +248,13 @@ async def submit_anlage(
         anlage.bkw_wp = data.bkw_wp
         anlage.sonstiges_bezeichnung = data.sonstiges_bezeichnung
         anlage.update_count += 1
+        for kennung, quelle in neue_aliase:
+            await alias_eintragen(db, anlage, kennung, quelle)
         message = "Anlage aktualisiert"
     else:
         # Neue Anlage erstellen
         anlage = Anlage(
-            anlage_hash=anlage_hash,
+            anlage_hash=kennung_log,
             region=data.region,
             kwp=data.kwp,
             ausrichtung=data.ausrichtung,
@@ -375,7 +413,7 @@ async def submit_anlage(
     return SubmitResponse(
         success=True,
         message=message + (f" (Hinweise: {', '.join(warnings)})" if warnings else ""),
-        anlage_hash=anlage_hash,
+        anlage_hash=anlage.anlage_hash,
         anzahl_monate=len(angenommen),
         hinweise=warnings,
         benchmark=benchmark,
@@ -402,11 +440,8 @@ async def delete_anlage(
             detail="Zu viele Anfragen. Bitte warte eine Stunde."
         )
 
-    # Anlage suchen
-    result = await db.execute(
-        select(Anlage).where(Anlage.anlage_hash == anlage_hash)
-    )
-    anlage = result.scalar_one_or_none()
+    # Anlage suchen — über die eigene Kennung oder einen Alias (N-833)
+    anlage = await finde_anlage(db, anlage_hash)
 
     if not anlage:
         raise HTTPException(
@@ -423,6 +458,11 @@ async def delete_anlage(
     # Monatswerte löschen (CASCADE sollte das auch machen, aber explizit ist sicherer)
     await db.execute(
         delete(Monatswert).where(Monatswert.anlage_id == anlage.id)
+    )
+
+    # Aliasse löschen (N-833) — jede Kennung des Eintrags ist danach frei
+    await db.execute(
+        delete(AnlageAlias).where(AnlageAlias.anlage_id == anlage.id)
     )
 
     # Anlage löschen

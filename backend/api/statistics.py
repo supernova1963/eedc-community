@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from statistics import median, stdev
 
 from core import get_db
+from core.anlage_wiedererkennung import finde_anlage
 from core.spez_ertrag import (
     durchschnitt,
     lade_spez_jahresertraege,
@@ -697,9 +698,12 @@ async def get_ranking(
     # Eigenen Rang finden
     eigener_rang = None
     eigener_wert = None
-    if anlage_hash:
+    # Kennung über Eintrag oder Alias auflösen (eedc N-833) — verglichen wird
+    # mit der Kennung des Eintrags selbst.
+    eigene = await finde_anlage(db, anlage_hash) if anlage_hash else None
+    if eigene is not None:
         for i, entry in enumerate(ranking_daten):
-            if entry.get("hash") == anlage_hash:
+            if entry.get("hash") == eigene.anlage_hash:
                 eigener_rang = i + 1
                 eigener_wert = entry["wert"]
                 break

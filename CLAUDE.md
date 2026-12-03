@@ -74,8 +74,10 @@ git push
 │   ├── static/               # ← Frontend Build-Output (von vite)
 │   │   ├── index.html
 │   │   └── assets/
+│   ├── core/anlage_wiedererkennung.py  # Kennung, Alias, wortgleiche Monate (N-833)
+│   ├── tools/doppelte_bereinigen.py    # einmalige Bereinigung der Doppel (Trockenlauf-Voreinstellung)
 │   ├── main.py               # FastAPI Entry Point (6 Router)
-│   ├── models.py             # Anlage, Monatswert, RateLimit
+│   ├── models.py             # Anlage, AnlageAlias, Monatswert, RateLimit
 │   └── schemas.py            # Pydantic Input/Output
 ├── frontend/
 │   ├── src/App.tsx           # Haupt-Komponente
@@ -105,6 +107,28 @@ class Anlage(Base):
     bkw_wp: float | None
     sonstiges_bezeichnung: str | None
     update_count: int         # default: 0
+```
+
+### Wiedererkennung einer Anlage (N-833, 3.12.2026)
+
+Der Server bildet die Kennung je Sendung aus kWp (eine Stelle), Installationsjahr und Region
+(`api/submit.py::generate_anlage_hash`); das Add-on schickt bis 4.3.4 keine mit. Bis zum
+3.12.2026 entstand bei jeder Änderung dieser drei Angaben ein zweiter Eintrag. Seitdem löst
+`POST /api/submit` in dieser Reihenfolge auf: mitgeschickte Kennung → abgeleitete Kennung
+(je Eintrag oder Alias) → **genau ein** Eintrag mit wortgleichen Monaten (Ertrag, Einspeisung,
+Netzbezug gleich; mindestens einer und mindestens 50 % der gemeinsamen Monate — Messung und
+Begründung im Docstring von `core/anlage_wiedererkennung.py`) → neuer Eintrag. Wird ein
+Eintrag über die Monate gefunden, wird er weitergeführt und die neue Kennung in
+`anlage_aliase` eingetragen. **Jede Route mit Kennung löst über `finde_anlage` auf** (Senden,
+`GET /api/benchmark/anlage/{hash}`, `GET /api/statistics/rankings/{category}?anlage_hash=`,
+`DELETE /api/submit/{hash}` — Löschen nimmt die Aliasse mit). Die Antwort auf das Senden trägt
+immer die Kennung des Eintrags selbst. Wer eine neue Route mit Kennung baut, löst ebenso auf.
+
+```python
+class AnlageAlias(Base):      # Tabelle anlage_aliase, entsteht beim Start über create_all
+    alias_hash: str           # unique; nie zugleich anlagen.anlage_hash
+    anlage_id: int            # FK → Anlage (ON DELETE CASCADE)
+    quelle: str               # monate · gesendet · bereinigung
 ```
 
 ### Monatswert
@@ -183,7 +207,7 @@ class Monatswert(Base):
 | `/api/health` | GET | Health Check |
 | **Submit** |||
 | `/api/submit` | POST | Anlagendaten einreichen/aktualisieren |
-| `/api/submit/{hash}` | DELETE | Daten löschen |
+| `/api/submit/{hash}` | DELETE | Daten löschen (Eintrag samt Aliassen; Kennung auch als Alias) |
 | **Stats** |||
 | `/api/stats` | GET | Community-Basisstatistiken |
 | `/api/stats/regionen` | GET | Alle Regionen mit Anlagenzahl |
