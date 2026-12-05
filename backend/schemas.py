@@ -3,7 +3,7 @@ EEDC Community - Pydantic Schemas
 """
 
 from datetime import datetime
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Literal
 
 
@@ -421,8 +421,7 @@ class AnlageOutput(BaseModel):
     sonstiges_bezeichnung: str | None = None
     monatswerte: list[MonatswertOutput]
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class SubmitResponse(BaseModel):

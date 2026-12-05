@@ -906,6 +906,12 @@ async def get_monats_benchmark(
     if monat < 1 or monat > 12:
         raise HTTPException(status_code=400, detail="Monat muss zwischen 1 und 12 liegen")
 
+    # Import lokal — `components` liest `get_zeitraum_filter` aus diesem Modul.
+    from api.components import (
+        WIRKUNGSGRAD_MAX_PROZENT,
+        WIRKUNGSGRAD_MIN_PROZENT,
+    )
+
     # Alle Monatswerte für diesen Monat mit Anlagendaten laden
     result = await db.execute(
         select(Monatswert, Anlage)
@@ -980,11 +986,20 @@ async def get_monats_benchmark(
             sp_ladung_werte.append(mw.speicher_ladung_kwh)
         if mw.speicher_entladung_kwh is not None:
             sp_entladung_werte.append(mw.speicher_entladung_kwh)
+        # Wirkungsgrad — N-836 (5.12.2026): dieselbe Grenze wie die
+        # Nachbarstellen (eedc F-23: `berechne_speicher_kpis`,
+        # `components.py::get_speicher_by_class`, Ranking `speicher_effizienz`).
+        # Eine Monatszeile außerhalb WIRKUNGSGRAD_MIN/MAX_PROZENT zählt in
+        # Schnitt, Median, Kleinst- und Höchstwert nicht — übersprungen, nicht
+        # geklemmt. Bis dahin stand hier der rohe Quotient (September 2026:
+        # Ø 107,4 %, Höchstwert 1 745,1 %); über 100 % entsteht je Monat aus
+        # Ladung im Vormonat und Entladung im Monat oder aus nicht
+        # zusammenpassenden Messstellen (DC gegen AC).
         if (mw.speicher_ladung_kwh and mw.speicher_ladung_kwh > 0
                 and mw.speicher_entladung_kwh is not None):
-            sp_wirkungsgrad_werte.append(
-                mw.speicher_entladung_kwh / mw.speicher_ladung_kwh * 100
-            )
+            wirkungsgrad = mw.speicher_entladung_kwh / mw.speicher_ladung_kwh * 100
+            if WIRKUNGSGRAD_MIN_PROZENT <= wirkungsgrad <= WIRKUNGSGRAD_MAX_PROZENT:
+                sp_wirkungsgrad_werte.append(wirkungsgrad)
 
         # Wärmepumpe
         # N-832 (3.12.2026): ein unmöglicher Monat zählt in Schnitt, Median,
