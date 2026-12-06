@@ -1073,7 +1073,13 @@ async def get_monats_benchmark(
             and eauto_ladung_zaehlt_zeile(mw, anlage)
         ):
             eauto_ladung_werte.append(mw.eauto_ladung_gesamt_kwh)
-            if mw.eauto_ladung_pv_kwh is not None:
+            # N-836 (Gernot 6.12.2026): PV-Teil über der Ladung ist unmöglich —
+            # nur dieser Einzelwert geht nicht in den PV-Anteil ein (ausgelassen,
+            # nicht auf 100 % gesetzt); Anlage und Monat bleiben, die Ladung und
+            # alle anderen Größen der Zeile zählen weiter. Wie beim
+            # Speicher-Wirkungsgrad oben; 100 % genau zählt.
+            if (mw.eauto_ladung_pv_kwh is not None
+                    and mw.eauto_ladung_pv_kwh <= mw.eauto_ladung_gesamt_kwh):
                 eauto_pv_anteil_werte.append(
                     mw.eauto_ladung_pv_kwh / mw.eauto_ladung_gesamt_kwh * 100
                 )
@@ -1087,7 +1093,9 @@ async def get_monats_benchmark(
             and wallbox_zaehlt_zeile(mw, anlage)
         ):
             wb_ladung_werte.append(mw.wallbox_ladung_kwh)
-            if mw.wallbox_ladung_pv_kwh is not None:
+            # N-836: dieselbe Regel wie beim E-Auto-PV-Anteil oben.
+            if (mw.wallbox_ladung_pv_kwh is not None
+                    and mw.wallbox_ladung_pv_kwh <= mw.wallbox_ladung_kwh):
                 wb_pv_anteil_werte.append(
                     mw.wallbox_ladung_pv_kwh / mw.wallbox_ladung_kwh * 100
                 )
