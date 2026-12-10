@@ -150,13 +150,13 @@ describe('Seite «Balkonkraftwerk»', () => {
 })
 
 describe('Navigation', () => {
-  it('Lage · Photovoltaik · Balkonkraftwerk · Speicher · Wärmepumpe · E-Mobilität; ein Wechsel behält die Adresse, jede Seite sendet ihre Filter', async () => {
+  it('Lage · Photovoltaik · Balkonkraftwerk · Speicher · Wärmepumpe · E-Mobilität · Anlage wie meine; ein Wechsel behält die Adresse, jede Seite sendet ihre Filter', async () => {
     oeffnen('/?z=12m&r=NW', (url) => (url.includes('photovoltaik') ? pvRegion : url.includes('balkon') ? bkwKlasse
       : url.includes('speicher') ? spKlasse : lageVorgabe))
     expect(await screen.findByText('Installierte Leistung')).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Themen' })
     expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(
-      ['Lage', 'Photovoltaik', 'Balkonkraftwerk', 'Speicher', 'Wärmepumpe', 'E-Mobilität'])
+      ['Lage', 'Photovoltaik', 'Balkonkraftwerk', 'Speicher', 'Wärmepumpe', 'E-Mobilität', 'Anlage wie meine'])
     await act(async () => fireEvent.click(within(nav).getByRole('link', { name: 'Photovoltaik' })))
     expect(await screen.findByText('Jahresertrag, Median')).toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: 'Photovoltaik' })).toHaveClass('on')

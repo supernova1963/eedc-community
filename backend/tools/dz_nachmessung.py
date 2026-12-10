@@ -1075,7 +1075,9 @@ async def _dz() -> int:
     await zaehlung.laden()
     erwartung = _Erwartung(zaehlung)
     fehler: list[str] = []
-    from tools import dz_nachmessung_bkw, dz_nachmessung_jaz, dz_nachmessung_komponenten, dz_nachmessung_pv
+    from tools import (
+        dz_nachmessung_bkw, dz_nachmessung_jaz, dz_nachmessung_komponenten, dz_nachmessung_pv, dz_nachmessung_rechner,
+    )
 
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url="http://kopie") as client:
         fehler += await _lage(client, zaehlung, erwartung)
@@ -1085,6 +1087,7 @@ async def _dz() -> int:
         fehler += jaz_fehler
         fehler += await dz_nachmessung_komponenten.pruefen(client, engine, zaehlung, erwartung, VORSCHAU_PFAD_MESSUNG,
                                                            jaz_monat)
+        fehler += await dz_nachmessung_rechner.pruefen(client, engine, zaehlung, erwartung, VORSCHAU_PFAD_MESSUNG)
     await engine.dispose()
     print(f"dz: {len(fehler)} Fehler; {time.monotonic() - beginn:.1f} s")
     for f in fehler[:40]:

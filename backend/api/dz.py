@@ -1,8 +1,9 @@
 """Router ``dz`` der neuen Seite — eine Route je Seite (Bau-Konzept §3): «Lage» hier, «Photovoltaik»,
-«Balkonkraftwerk», «Speicher», «Wärmepumpe» und «E-Mobilität» in eigenen Dateien (``api/dz_photovoltaik.py``,
-``api/dz_balkonkraftwerk.py``, ``api/dz_speicher.py``, ``api/dz_waermepumpe.py``, ``api/dz_emobilitaet.py``), alle an
-diesem einen Router. Die drei Kurzkarten auf «Lage» (Schritt A4) kommen aus denselben Funktionen wie die drei Seiten
-(``dz/komponenten.kurzkarten``).
+«Balkonkraftwerk», «Speicher», «Wärmepumpe», «E-Mobilität» und «Anlage wie meine» in eigenen Dateien
+(``api/dz_photovoltaik.py``, ``api/dz_balkonkraftwerk.py``, ``api/dz_speicher.py``, ``api/dz_waermepumpe.py``,
+``api/dz_emobilitaet.py``, ``api/dz_rechner.py``), alle an diesem einen Router. Die drei Kurzkarten auf «Lage» (Schritt
+A4) kommen aus denselben Funktionen wie die drei Seiten (``dz/komponenten.kurzkarten``); Monatszahl und Jahresgang aus
+``dz/seite.py`` (Schritt A5 gehoben, der Rechner ruft dieselben).
 
 Bis zum Umschalten (Schritt A8) hängt der Router **nur** unter dem Vorschau-Pfad (``dz/vorschau.py``);
 ohne ihn ist keine dieser Routen erreichbar.
@@ -17,7 +18,7 @@ Summen ohne Filter, je Region und je Größenklasse, jede als Teil ihrer ganzen 
 
 from __future__ import annotations
 
-from typing import Callable, Iterable
+from typing import Callable
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,15 +26,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.dz_balkonkraftwerk import get_balkonkraftwerk
 from api.dz_emobilitaet import get_emobilitaet
 from api.dz_photovoltaik import get_photovoltaik
+from api.dz_rechner import get_rechner
 from api.dz_speicher import get_speicher
 from api.dz_waermepumpe import get_waermepumpe
 from core.database import get_db
 from dz import antwort, gruppen, komponenten
 from dz.bestand import AnlageZeile, Bestand, Monat, lade_bestand
-from dz.filter import ART_GESAMT, ART_MONAT, Filter, Optionen, pruefen
-from dz.seite import (
-    ertrag_je_kwp_im_monat, ertrag_je_kwp_im_zeitraum, filter_ausgabe, kopf, monat_str, naechster,
-)
+from dz.filter import Filter, Optionen, pruefen
+from dz.seite import ertrag_je_kwp_je_monat, filter_ausgabe, kopf, monat_str, monatszahl, naechster
 
 router = APIRouter(prefix="/dz", tags=["Community-Site: Neu"])
 
@@ -108,38 +108,6 @@ def _zeitsumme(je_monat: dict[Monat, dict[int, float]], filt: Filter, bestand: B
 # ── Flächen ───────────────────────────────────────────────────────────────────────────────────────
 
 
-def _feld_im_monat(bestand: Bestand, ids: Iterable[int], monat: Monat, feld: str) -> list[float]:
-    """Werte eines Monatsfelds (``is not None``, auch 0 zählt) der Anlagen ``ids`` in einem Monat."""
-    werte = []
-    for aid in ids:
-        zeile = bestand.je_anlage.get(aid, {}).get(monat)
-        if zeile is not None and getattr(zeile, feld) is not None:
-            werte.append(getattr(zeile, feld))
-    return werte
-
-
-def _monatszahl(bestand: Bestand, filt: Filter, gruppe_ids: list[int]) -> dict:
-    """Ertrag je kWp; bei einem Monat dazu Autarkie und Eigenverbrauch (§2 Regel 11, 13).
-
-    Jede Größe hat dieselbe Form: ``zeitraum`` und ``vorjahr`` (Median, Durchschnitt, Quartile ab fünf,
-    Anlagenzahl). Größen, die der Zeitraum nicht trägt, stehen als ``null``.
-    """
-    zr = filt.zeitraum
-    aus: dict = {"ertrag_je_kwp": None, "autarkie_prozent": None, "eigenverbrauch_prozent": None}
-    if zr.art != ART_GESAMT and zr.monate:
-        aus["ertrag_je_kwp"] = {
-            schluessel: antwort.verteilung(list(ertrag_je_kwp_im_zeitraum(bestand, gruppe_ids, monate).values()))
-            for schluessel, monate in (("zeitraum", zr.monate), ("vorjahr", zr.vorjahr or ()))
-        }
-    if zr.art == ART_MONAT:
-        for feld in ("autarkie_prozent", "eigenverbrauch_prozent"):
-            aus[feld] = {
-                schluessel: antwort.verteilung(_feld_im_monat(bestand, gruppe_ids, monat, feld), stellen=1)
-                for schluessel, monat in (("zeitraum", zr.monate[0]), ("vorjahr", zr.vorjahr[0]))
-            }
-    return aus
-
-
 def _summen(bestand: Bestand, filt: Filter, gruppe_ids: list[int]) -> dict:
     """Summen der ganzen Community, einer Region oder einer Größenklasse, je Zahlenreihe über die Zeile «übrige».
 
@@ -164,22 +132,13 @@ def _summen(bestand: Bestand, filt: Filter, gruppe_ids: list[int]) -> dict:
 
 
 def _jahresgang(bestand: Bestand, filt: Filter, gruppe_ids: list[int]) -> dict | None:
-    """Median des Ertrags je kWp je Monat, bis zum jüngsten Monat mit Daten."""
+    """Median des Ertrags je kWp je Monat, bis zum jüngsten Monat mit Daten (``seite.ertrag_je_kwp_je_monat``)."""
     jahr = filt.zeitraum.jahr
     if jahr is None:
         return None
     letzter = max(bestand.anzahl_je_monat)
-
-    def reihe(j: int) -> list[dict]:
-        aus = []
-        for m in range(1, 13):
-            if (j, m) > letzter:
-                break
-            aus.append({"monat": monat_str((j, m)),
-                        **antwort.verteilung(ertrag_je_kwp_im_monat(bestand, gruppe_ids, (j, m)))})
-        return aus
-
-    return {"jahr": jahr, "monate": reihe(jahr), "vorjahr": jahr - 1, "vorjahr_monate": reihe(jahr - 1)}
+    return {"jahr": jahr, "monate": ertrag_je_kwp_je_monat(bestand, gruppe_ids, jahr, letzter), "vorjahr": jahr - 1,
+            "vorjahr_monate": ertrag_je_kwp_je_monat(bestand, gruppe_ids, jahr - 1, letzter)}
 
 
 def _jahresertrag_nach_region(bestand: Bestand, filt: Filter) -> dict:
@@ -247,7 +206,7 @@ async def get_lage(
     return {
         "kopf": kopf(bestand, opt),
         "filter": filter_ausgabe(filt, opt, gruppe_ids),
-        "monatszahl": _monatszahl(bestand, filt, gruppe_ids),
+        "monatszahl": monatszahl(bestand, filt.zeitraum, gruppe_ids),
         "summen": _summen(bestand, filt, gruppe_ids) if filt.mit_summen else None,
         "jahresgang": _jahresgang(bestand, filt, gruppe_ids),
         "jahresertrag_nach_region": _jahresertrag_nach_region(bestand, filt),
@@ -262,3 +221,4 @@ router.add_api_route("/balkonkraftwerk", get_balkonkraftwerk, methods=["GET"])
 router.add_api_route("/speicher", get_speicher, methods=["GET"])
 router.add_api_route("/waermepumpe", get_waermepumpe, methods=["GET"])
 router.add_api_route("/emobilitaet", get_emobilitaet, methods=["GET"])
+router.add_api_route("/rechner", get_rechner, methods=["GET"])

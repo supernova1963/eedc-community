@@ -1,0 +1,513 @@
+{
+ "kopf": {
+  "stand": "2030-12-02T08:00:00+00:00",
+  "mindestgruppe": 3,
+  "quartile_ab": 5,
+  "anlagen": {
+   "wert": 14,
+   "n": 14,
+   "status": "ok"
+  },
+  "monatswerte": 187,
+  "regionen": 4,
+  "juengster_monat": "2030-11",
+  "juengster_monat_anlagen": 5,
+  "vormonat_anlagen": {
+   "wert": 14,
+   "n": 14,
+   "status": "ok"
+  },
+  "vorlaeufig": true
+ },
+ "filter": {
+  "z": "2030-11",
+  "g": "ueber-10",
+  "r": null,
+  "a": null,
+  "sp": null,
+  "wp": null,
+  "ea": null,
+  "zeitraum": {
+   "wert": "2030-11",
+   "art": "monat",
+   "von": "2030-11",
+   "bis": "2030-11",
+   "monate": 1,
+   "ohne_vorlaeufigen_monat": null
+  },
+  "optionen": {
+   "merkmale": [
+    {
+     "merkmal": "g",
+     "name": "Größe",
+     "werte": [
+      {
+       "schluessel": "bis-10",
+       "name": "bis 10 kWp",
+       "satz": "bis 10 kWp",
+       "status": "zusammengelegt"
+      },
+      {
+       "schluessel": "ueber-10",
+       "name": "über 10 kWp",
+       "satz": "über 10 kWp",
+       "status": "zusammengelegt"
+      }
+     ]
+    },
+    {
+     "merkmal": "r",
+     "name": "Region",
+     "werte": [
+      {
+       "schluessel": "BY",
+       "name": null,
+       "satz": null,
+       "status": "ok"
+      },
+      {
+       "schluessel": "NW",
+       "name": null,
+       "satz": null,
+       "status": "ok"
+      },
+      {
+       "schluessel": "uebrige",
+       "name": null,
+       "satz": null,
+       "status": "ok"
+      }
+     ]
+    },
+    {
+     "merkmal": "a",
+     "name": "Ausrichtung",
+     "werte": [
+      {
+       "schluessel": "süd",
+       "name": "Süd",
+       "satz": "Ausrichtung Süd",
+       "status": "ok"
+      }
+     ]
+    },
+    {
+     "merkmal": "sp",
+     "name": "Speicher",
+     "werte": [
+      {
+       "schluessel": "alle",
+       "name": "alle",
+       "satz": "Speicher alle",
+       "status": "zusammengelegt"
+      }
+     ]
+    },
+    {
+     "merkmal": "wp",
+     "name": "Wärmepumpe",
+     "werte": [
+      {
+       "schluessel": "ja",
+       "name": "mit",
+       "satz": "mit Wärmepumpe",
+       "status": "ok"
+      },
+      {
+       "schluessel": "nein",
+       "name": "ohne",
+       "satz": "ohne Wärmepumpe",
+       "status": "ok"
+      }
+     ]
+    },
+    {
+     "merkmal": "ea",
+     "name": "E-Auto",
+     "werte": [
+      {
+       "schluessel": "ja",
+       "name": "mit",
+       "satz": "mit E-Auto",
+       "status": "ok"
+      },
+      {
+       "schluessel": "nein",
+       "name": "ohne",
+       "satz": "ohne E-Auto",
+       "status": "ok"
+      }
+     ]
+    }
+   ],
+   "groesse_vorgabe": "bis-10",
+   "monate": [
+    "2029-10",
+    "2029-11",
+    "2029-12",
+    "2030-01",
+    "2030-02",
+    "2030-03",
+    "2030-04",
+    "2030-05",
+    "2030-06",
+    "2030-07",
+    "2030-08",
+    "2030-09",
+    "2030-10",
+    "2030-11"
+   ],
+   "jahre": [
+    "2029",
+    "2030"
+   ]
+  }
+ },
+ "gruppe": {
+  "merkmale": [
+   {
+    "merkmal": "g",
+    "name": "Größe",
+    "weggelassen": false,
+    "vorgabe": false,
+    "gewaehlt": {
+     "schluessel": "ueber-10",
+     "name": "über 10 kWp",
+     "satz": "über 10 kWp"
+    }
+   },
+   {
+    "merkmal": "r",
+    "name": "Region",
+    "weggelassen": false,
+    "gewaehlt": null
+   },
+   {
+    "merkmal": "a",
+    "name": "Ausrichtung",
+    "weggelassen": false,
+    "gewaehlt": null
+   },
+   {
+    "merkmal": "sp",
+    "name": "Speicher",
+    "weggelassen": false,
+    "gewaehlt": null
+   },
+   {
+    "merkmal": "wp",
+    "name": "Wärmepumpe",
+    "weggelassen": false,
+    "gewaehlt": null
+   },
+   {
+    "merkmal": "ea",
+    "name": "E-Auto",
+    "weggelassen": false,
+    "gewaehlt": null
+   }
+  ],
+  "weggelassen": [],
+  "groessenklasse": {
+   "g": "alle",
+   "name": "alle",
+   "status": "zusammengelegt",
+   "verbreitert": true
+  },
+  "anlagen": {
+   "wert": 14,
+   "n": 14,
+   "status": "ok"
+  },
+  "mit_daten": {
+   "wert": 5,
+   "n": 5,
+   "status": "ok"
+  }
+ },
+ "leistung": {
+  "jahresertrag": {
+   "lage": {
+    "wert": 120,
+    "mittelwert": 99,
+    "n": 14,
+    "status": "ok",
+    "q1": 60,
+    "q3": 120
+   },
+   "davon_hochgerechnet": {
+    "status": "unter_mindestgruppe"
+   }
+  },
+  "ertrag_je_kwp": {
+   "wert": 10.0,
+   "mittelwert": 10.0,
+   "n": 5,
+   "status": "ok",
+   "q1": 10.0,
+   "q3": 10.0
+  },
+  "autarkie_prozent": {
+   "status": "unter_mindestgruppe"
+  },
+  "eigenverbrauch_prozent": {
+   "status": "unter_mindestgruppe"
+  },
+  "speicher": {
+   "anteil": {
+    "wert": 100.0,
+    "n": 14,
+    "status": "ok",
+    "von": 14
+   },
+   "kapazitaet_kwh": {
+    "wert": 10.0,
+    "mittelwert": 10.0,
+    "n": 14,
+    "status": "ok",
+    "q1": 10.0,
+    "q3": 10.0
+   },
+   "wirkungsgrad": {
+    "wert": 82.0,
+    "mittelwert": 82.0,
+    "n": 5,
+    "status": "ok",
+    "q1": 81.0,
+    "q3": 83.0
+   }
+  },
+  "waermepumpe": {
+   "anteil": {
+    "wert": 92.9,
+    "n": 13,
+    "status": "ok",
+    "von": 14
+   },
+   "arbeitszahl": {
+    "status": "unter_mindestgruppe"
+   },
+   "strom_kwh": {
+    "wert": 10,
+    "mittelwert": 10,
+    "n": 5,
+    "status": "ok",
+    "q1": 10,
+    "q3": 10
+   }
+  },
+  "emobilitaet": {
+   "anteil_eauto": {
+    "wert": 35.7,
+    "n": 5,
+    "status": "ok",
+    "von": 14
+   },
+   "anteil_wallbox": {
+    "wert": 35.7,
+    "n": 5,
+    "status": "ok",
+    "von": 14
+   },
+   "ladung_wallbox_kwh": {
+    "wert": 28,
+    "mittelwert": 28,
+    "n": 5,
+    "status": "ok",
+    "q1": 24,
+    "q3": 32
+   },
+   "pv_anteil_wallbox": {
+    "status": "unter_mindestgruppe"
+   },
+   "verbrauch_je_100km": {
+    "status": "unter_mindestgruppe"
+   }
+  }
+ },
+ "jahresgang": {
+  "jahr": 2030,
+  "ertrag_je_kwp": [
+   {
+    "monat": "2030-01",
+    "wert": 10.0,
+    "mittelwert": 8.21,
+    "n": 14,
+    "status": "ok",
+    "q1": 5.0,
+    "q3": 10.0
+   },
+   {
+    "monat": "2030-02",
+    "wert": 10.0,
+    "mittelwert": 8.21,
+    "n": 14,
+    "status": "ok",
+    "q1": 5.0,
+    "q3": 10.0
+   },
+   {
+    "monat": "2030-03",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2030-04",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2030-05",
+    "wert": 10.0,
+    "mittelwert": 8.21,
+    "n": 14,
+    "status": "ok",
+    "q1": 5.0,
+    "q3": 10.0
+   },
+   {
+    "monat": "2030-06",
+    "wert": 10.0,
+    "mittelwert": 8.21,
+    "n": 14,
+    "status": "ok",
+    "q1": 5.0,
+    "q3": 10.0
+   },
+   {
+    "monat": "2030-07",
+    "wert": 10.0,
+    "mittelwert": 8.21,
+    "n": 14,
+    "status": "ok",
+    "q1": 5.0,
+    "q3": 10.0
+   },
+   {
+    "monat": "2030-08",
+    "wert": 10.0,
+    "mittelwert": 8.21,
+    "n": 14,
+    "status": "ok",
+    "q1": 5.0,
+    "q3": 10.0
+   },
+   {
+    "monat": "2030-09",
+    "wert": 10.0,
+    "mittelwert": 8.21,
+    "n": 14,
+    "status": "ok",
+    "q1": 5.0,
+    "q3": 10.0
+   },
+   {
+    "monat": "2030-10",
+    "wert": 10.0,
+    "mittelwert": 8.21,
+    "n": 14,
+    "status": "ok",
+    "q1": 5.0,
+    "q3": 10.0
+   },
+   {
+    "monat": "2030-11",
+    "wert": 10.0,
+    "mittelwert": 10.0,
+    "n": 5,
+    "status": "ok",
+    "q1": 10.0,
+    "q3": 10.0
+   }
+  ],
+  "autarkie_prozent": [
+   {
+    "monat": "2030-01",
+    "wert": 50.0,
+    "mittelwert": 50.0,
+    "n": 14,
+    "status": "ok",
+    "q1": 50.0,
+    "q3": 50.0
+   },
+   {
+    "monat": "2030-02",
+    "wert": 50.0,
+    "mittelwert": 50.0,
+    "n": 14,
+    "status": "ok",
+    "q1": 50.0,
+    "q3": 50.0
+   },
+   {
+    "monat": "2030-03",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2030-04",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2030-05",
+    "wert": 50.0,
+    "mittelwert": 50.0,
+    "n": 14,
+    "status": "ok",
+    "q1": 50.0,
+    "q3": 50.0
+   },
+   {
+    "monat": "2030-06",
+    "wert": 50.0,
+    "mittelwert": 50.0,
+    "n": 14,
+    "status": "ok",
+    "q1": 50.0,
+    "q3": 50.0
+   },
+   {
+    "monat": "2030-07",
+    "wert": 50.0,
+    "mittelwert": 50.0,
+    "n": 14,
+    "status": "ok",
+    "q1": 50.0,
+    "q3": 50.0
+   },
+   {
+    "monat": "2030-08",
+    "wert": 50.0,
+    "mittelwert": 50.0,
+    "n": 14,
+    "status": "ok",
+    "q1": 50.0,
+    "q3": 50.0
+   },
+   {
+    "monat": "2030-09",
+    "wert": 50.0,
+    "mittelwert": 50.0,
+    "n": 14,
+    "status": "ok",
+    "q1": 50.0,
+    "q3": 50.0
+   },
+   {
+    "monat": "2030-10",
+    "wert": 50.0,
+    "mittelwert": 50.0,
+    "n": 14,
+    "status": "ok",
+    "q1": 50.0,
+    "q3": 50.0
+   },
+   {
+    "monat": "2030-11",
+    "wert": 50.0,
+    "mittelwert": 50.0,
+    "n": 5,
+    "status": "ok",
+    "q1": 50.0,
+    "q3": 50.0
+   }
+  ]
+ }
+}

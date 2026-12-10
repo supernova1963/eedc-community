@@ -13,7 +13,7 @@ Zahlen gibt es keine eigene Regel.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Callable, Hashable, Iterable, Sequence
+from typing import Callable, Collection, Hashable, Iterable, Sequence
 
 #: Mindestgruppe: so viele Anlagen trägt jeder gezeigte Wert mindestens (§2 Regel 3).
 MINDESTGRUPPE = 3
@@ -65,8 +65,10 @@ class Klassenreihe:
     """Eine Reihe von Klassen über Grenzen. Jede obere Grenze gehört zur unteren Klasse («bis einschließlich»).
 
     ``grenzen = (2, 7)`` ergibt «bis 2» · «über 2 bis 7» · «über 7». Ist ``ohne_bei_null`` gesetzt, heißt
-    die unterste Klasse «bis 0» stattdessen «ohne» (Speicher je kWp). Ist ``erstes_jahr`` gesetzt, ist jede
-    Rohklasse ein Jahr (:func:`jahresreihe`) und heißt nach dem Jahr («2023», «bis 2020», «2021 bis 2023», «ab 2025»).
+    die unterste Klasse «bis 0» stattdessen «ohne» (Speicher je kWp). Ist dazu ``bis_nach_ohne`` gesetzt, heißt die
+    Klasse direkt darüber «bis x» statt «über 0 bis x» (Speicher im Rechner: «ohne» · «bis 10 kWh»). Ist
+    ``erstes_jahr`` gesetzt, ist jede Rohklasse ein Jahr (:func:`jahresreihe`) und heißt nach dem Jahr («2023»,
+    «bis 2020», «2021 bis 2023», «ab 2025»).
     """
 
     name: str
@@ -74,6 +76,7 @@ class Klassenreihe:
     grenzen: tuple[float, ...]
     ohne_bei_null: bool = False
     erstes_jahr: int | None = None
+    bis_nach_ohne: bool = False
 
     @property
     def anzahl(self) -> int:
@@ -107,6 +110,8 @@ class Klassenreihe:
             schluessel = f"ohne-{_schluessel_zahl(oben)}" if oben is not None else "alle"
         elif unten is None and oben is None:
             name, schluessel = "alle", "alle"
+        elif self.bis_nach_ohne and self.ohne_bei_null and von == 1 and oben is not None:
+            name, schluessel = f"bis {_zahl(oben)} {self.einheit}", f"bis-{_schluessel_zahl(oben)}"
         elif unten is None:
             name, schluessel = f"bis {_zahl(oben)} {self.einheit}", f"bis-{_schluessel_zahl(oben)}"
         elif oben is None:
@@ -164,6 +169,9 @@ JAHRESERTRAG = Klassenreihe("jahresertrag", "kWh/kWp", tuple(range(500, 1301, 10
 SPEICHER_KAPAZITAET = Klassenreihe("speicher_kapazitaet", "kWh", (5, 8, 10, 15, 20))
 #: Fahrleistung des E-Autos, km je Monat (Durchschnitt der Monate mit Kilometern; Seite «E-Mobilität», Schritt A4).
 FAHRLEISTUNG = Klassenreihe("fahrleistung", "km", (500, 1000))
+#: Speicher im Rechner «Anlage wie meine», ``anlagen.speicher_kwh`` (Schritt A5, Gernot 10.12.2026): ohne · bis 10 kWh ·
+#: über 10 kWh — «ohne» ist die Klasse «bis 0» (kein oder kein positiver Speicher, :func:`speicher_kwh`).
+SPEICHER_RECHNER = Klassenreihe("speicher", "kWh", (0, 10), ohne_bei_null=True, bis_nach_ohne=True)
 
 
 def jahresreihe(erstes: int, letztes: int) -> Klassenreihe:
@@ -183,6 +191,11 @@ def speicher_je_kwp(speicher_kwh: float | None, kwp: float) -> float:
     if speicher_kwh is None or speicher_kwh <= 0 or not kwp or kwp <= 0:
         return 0.0
     return speicher_kwh / kwp
+
+
+def speicher_kwh(speicher_kwh: float | None) -> float:
+    """Merkmal der Reihe ``SPEICHER_RECHNER``; ohne Speicher 0 (Klasse «ohne»)."""
+    return 0.0 if speicher_kwh is None or speicher_kwh <= 0 else float(speicher_kwh)
 
 
 # ══ Zusammenlegung (§5 Regeln 1 bis 5) ═════════════════════════════════════════════════════════════
@@ -373,12 +386,15 @@ class RechnerAnlage:
 
 @dataclass
 class Erweiterung:
+    #: Die Gruppe: alle Anlagen mit den verbliebenen Merkmalen in der (gegebenenfalls verbreiterten) Größenklasse.
     anlage_ids: list[int]
     #: Weggelassene Merkmale in der Reihenfolge des Weglassens.
     weggelassen: list[str]
     #: Die Größenklasse, über die gezählt wurde (gegebenenfalls verbreitert).
     groessenklasse: Klasse
     verbreitert: bool
+    #: Die Anlagen der Gruppe, an denen gezählt wurde (ohne ``zaehlt``: alle Anlagen der Gruppe).
+    zaehlende_ids: list[int] = field(default_factory=list)
 
 
 def erweitern(
@@ -386,31 +402,42 @@ def erweitern(
     wahl: dict[str, object],
     groessenklasse: Klasse,
     groessen: Sequence[Klasse] | None = None,
+    zaehlt: Collection[int] | None = None,
 ) -> Erweiterung:
     """Gruppe zu den gewählten Merkmalen, erweitert bis zur Mindestgruppe (§5, «Region zuerst weglassen»).
 
     ``wahl``: Merkmale aus :data:`ERWEITERUNG_REIHENFOLGE` (``None`` oder fehlend = nicht gewählt).
     ``groessenklasse``: die gewählte Klasse der zusammengelegten Größenreihe; ``groessen`` die ganze Reihe
-    (Voreinstellung: die Reihe am übergebenen Bestand). Weggelassen wird in fester Reihenfolge, je Schritt
-    ein gewähltes Merkmal mehr; reicht das nicht, wird die Größenklasse verbreitert — mit der Nachbarklasse,
-    die weniger Anlagen hat, bei Gleichstand der unteren (Regel 3). Die Größenklasse fällt nie weg.
+    (Voreinstellung: die Reihe am übergebenen Bestand). ``zaehlt``: die Anlagen, an denen gezählt wird (Rechner:
+    Anlagen mit Ertrag im Zeitraum, Gernot 10.12.2026); ohne Angabe zählt jede Anlage. Die Gruppe bleibt die Menge
+    aller Anlagen mit den verbliebenen Merkmalen — auch die, die nicht zählen.
+
+    Enthält die Gruppe weniger zählende Anlagen als die Mindestgruppe, fällt in fester Reihenfolge je Schritt ein
+    gewähltes Merkmal weg. Reicht auch das nicht (kein Merkmal mehr gewählt), wird die Größenklasse verbreitert —
+    Schritt für Schritt mit der Nachbarklasse, die **mehr** zählende Anlagen hat, bei Gleichstand der unteren
+    (Gernot 10.12.2026, «Nachbar mit mehr Anlagen»; nicht Regel 3 der Zusammenlegung). Die Größenklasse fällt nie
+    weg. Erreicht auch die ganze Reihe keine Mindestgruppe, bleibt es bei dieser weitesten Gruppe.
     """
     aktiv = {k: v for k, v in wahl.items() if k in ERWEITERUNG_REIHENFOLGE and v is not None}
     if groessen is None:
         groessen = zusammengelegte_reihe(GROESSE, (a.kwp for a in anlagen))
     von, bis = groessenklasse.von, groessenklasse.bis
+    roh = {a.id: GROESSE.index(a.kwp) for a in anlagen}
 
     def treffer(merkmale: dict[str, object], v: int, b: int) -> list[int]:
         return [
             a.id for a in anlagen
-            if v <= GROESSE.index(a.kwp) <= b
+            if v <= roh[a.id] <= b
             and all(getattr(a, k) == wert for k, wert in merkmale.items())
         ]
+
+    def zaehlend(ids: list[int]) -> list[int]:
+        return ids if zaehlt is None else [i for i in ids if i in zaehlt]
 
     weggelassen: list[str] = []
     ids = treffer(aktiv, von, bis)
     for merkmal in ERWEITERUNG_REIHENFOLGE:
-        if erreicht_mindestgruppe(len(ids)):
+        if erreicht_mindestgruppe(len(zaehlend(ids))):
             break
         if merkmal in aktiv:
             del aktiv[merkmal]
@@ -418,14 +445,14 @@ def erweitern(
             ids = treffer(aktiv, von, bis)
 
     verbreitert = False
-    while not erreicht_mindestgruppe(len(ids)):
+    while not erreicht_mindestgruppe(len(zaehlend(ids))):
         unten = [k for k in groessen if k.bis == von - 1]
         oben = [k for k in groessen if k.von == bis + 1]
         if not unten and not oben:
             break
-        n_unten = len(treffer(aktiv, unten[0].von, unten[0].bis)) if unten else None
-        n_oben = len(treffer(aktiv, oben[0].von, oben[0].bis)) if oben else None
-        if n_oben is None or (n_unten is not None and n_unten <= n_oben):
+        n_unten = len(zaehlend(treffer(aktiv, unten[0].von, unten[0].bis))) if unten else None
+        n_oben = len(zaehlend(treffer(aktiv, oben[0].von, oben[0].bis))) if oben else None
+        if n_oben is None or (n_unten is not None and n_unten >= n_oben):
             von = unten[0].von
         else:
             bis = oben[0].bis
@@ -435,7 +462,7 @@ def erweitern(
     return Erweiterung(
         anlage_ids=ids, weggelassen=weggelassen,
         groessenklasse=GROESSE.spanne(von, bis) if verbreitert else groessenklasse,
-        verbreitert=verbreitert,
+        verbreitert=verbreitert, zaehlende_ids=zaehlend(ids),
     )
 
 

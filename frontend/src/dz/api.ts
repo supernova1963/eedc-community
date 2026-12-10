@@ -52,11 +52,18 @@ export async function abrufen<T>(
   }
 }
 
-/** Abruf einer Route mit ihren eigenen Filtern; ein neuer Filter bricht den laufenden Abruf ab. */
-export function useRoute<T>(route: string, filter: Filter, eigene: readonly FilterSchluessel[], versuch = 0): Zustand<T> {
+/** Abruf einer Route mit ihren eigenen Filtern; ein neuer Filter bricht den laufenden Abruf ab. Mit `aktiv = false`
+ *  ruft der Hook nichts ab (zweiter Abruf auf «Anlage wie meine» nur mit gemerkter Gruppe). */
+export function useRoute<T>(
+  route: string, filter: Filter, eigene: readonly FilterSchluessel[], versuch = 0, aktiv = true,
+): Zustand<T> {
   const [zustand, setZustand] = useState<Zustand<T>>({ art: 'laedt', daten: null })
   const adresse = abrufAdresse(route, filter, eigene)
   useEffect(() => {
+    if (!aktiv) {
+      setZustand({ art: 'laedt', daten: null })
+      return undefined
+    }
     const abbruch = new AbortController()
     setZustand((vorher) => ({ art: 'laedt', daten: vorher.art === 'antwort' || vorher.art === 'laedt' ? vorher.daten : null }))
     abrufen<T>(route, filter, eigene, abbruch.signal).then(
@@ -67,6 +74,6 @@ export function useRoute<T>(route: string, filter: Filter, eigene: readonly Filt
     )
     return () => abbruch.abort()
     // Neu abrufen, wenn sich die Adresse des Abrufs ändert — nicht bei einem Filter, den die Seite nicht sendet.
-  }, [adresse, versuch])
+  }, [adresse, versuch, aktiv])
   return zustand
 }

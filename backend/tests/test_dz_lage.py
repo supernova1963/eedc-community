@@ -659,6 +659,9 @@ def beispiel_faelle(letzte: list[tuple[int, int]]) -> dict[str, dict[str, str]]:
         "speicher": {"vorgabe": "", "klasse": "?z=12m&k=alle", "verborgen": erster},
         "waermepumpe": {"vorgabe": "", "bauart": "?z=12m&w=luft_wasser", "gesamt": "?z=gesamt"},
         "emobilitaet": {"vorgabe": "", "zwoelf": "?z=12m", "verborgen": erster},
+        # Schritt A5: Vorgabe · zwei Merkmale weggelassen · verbreiterte Klasse (Zeilen ohne Wert von Hand) · «12 Monate».
+        "rechner": {"vorgabe": "", "erweitert": "?g=bis-10&r=uebrige&wp=nein", "verbreitert": "?g=ueber-10",
+                    "zwoelf": "?z=12m"},
     }
 
 

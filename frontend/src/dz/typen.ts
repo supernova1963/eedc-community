@@ -296,3 +296,66 @@ export interface EmobilitaetAntwort {
   verbrauch_je_monat: Jahresgang | null
   ladevorgaenge_je_monat: { ladevorgaenge: Jahresgang | null; energie_je_ladevorgang: Jahresgang | null }
 }
+
+// ── Seite «Anlage wie meine» (backend/api/dz_rechner.py, backend/dz/rechner.py; Schritt A5) ─────────────────
+
+export type RechnerMerkmal = 'g' | 'r' | 'a' | 'sp' | 'wp' | 'ea'
+
+/** Ein wählbarer Wert eines Merkmals: Schlüssel der Adresse, Name auf dem Knopf, Teil des Satzes der Gruppe. Regionen
+ *  tragen keinen Namen (die Seite nennt sie wie «Lage» über `regionen.ts`). */
+export interface RechnerWert {
+  schluessel: string
+  name: string | null
+  satz: string | null
+  status: string
+}
+
+export interface RechnerAntwort {
+  kopf: Kopf
+  filter: {
+    z: string
+    g: string | null
+    r: string | null
+    a: string | null
+    sp: string | null
+    wp: string | null
+    ea: string | null
+    zeitraum: Zeitraum
+    optionen: {
+      merkmale: { merkmal: RechnerMerkmal; name: string; werte: RechnerWert[] }[]
+      /** Die Größenklasse ohne `g`: die mit den meisten Anlagen. */
+      groesse_vorgabe: string
+      monate: string[]
+      jahre: string[]
+    }
+  }
+  /** Die wirksame Auswahl in fester Reihenfolge; die Seite bildet daraus den Satz der Gruppe und leitet nichts ab. */
+  gruppe: {
+    merkmale: {
+      merkmal: RechnerMerkmal
+      name: string
+      weggelassen: boolean
+      /** Nur an der Größe: ohne `g` in der Adresse gilt die Vorgabe. */
+      vorgabe?: boolean
+      gewaehlt: { schluessel: string; name: string | null; satz: string | null } | null
+    }[]
+    /** In der Reihenfolge des Weglassens. */
+    weggelassen: { merkmal: RechnerMerkmal; name: string }[]
+    groessenklasse: { g: string; name: string; status: string; verbreitert: boolean }
+    anlagen: Wert
+    /** Davon mit Ertrag im Zeitraum (über mehrere Monate in jedem Monat); bei «Gesamt» `null`. */
+    mit_daten: Wert | null
+  }
+  /** «Was diese Anlagen leisten»: dieselben Werte wie «Photovoltaik», «Lage» und die Kurzkarten; ein Block, den die
+   *  wirksame Auswahl ausschließt (Speicher «ohne», Wärmepumpe «nein»), ist `null`. */
+  leistung: {
+    jahresertrag: JahresertragLage
+    ertrag_je_kwp: Wert | null
+    autarkie_prozent: Wert | null
+    eigenverbrauch_prozent: Wert | null
+    speicher: Kurzkarten['speicher'] | null
+    waermepumpe: Kurzkarten['waermepumpe'] | null
+    emobilitaet: Kurzkarten['emobilitaet'] | null
+  }
+  jahresgang: { jahr: number; ertrag_je_kwp: MonatsWert[]; autarkie_prozent: MonatsWert[] } | null
+}

@@ -1,0 +1,182 @@
+"""Rechner «Anlage wie meine» (``api/dz_rechner.py``, ``dz/rechner.py``, ``gruppen.erweitern``) — «Community-Site: Neu»,
+Schritt A5.
+
+Dieselbe Testwelt wie ``test_dz_lage.py`` (SQLite im Speicher, ``_anlage`` und der Vorschau-Aufruf ``rufe`` von dort);
+alle Zahlen erfunden und rund. Geprüft wird, was ein Anwender sähe, je mit Gegenprobe im selben Test: gezählt wird an
+den Anlagen mit Ertrag im Zeitraum (bei «Gesamt» an den Stammdaten), die Gruppe trägt auch die Anlagen ohne Ertrag ·
+Reihenfolge des Weglassens · Verbreiterung · fehlendes ``g`` · 422 · Block ``null`` bei ausgeschlossenem Bauteil ·
+Autarkie nur bei einem Monat · kein Schlüssel mit «max» oder «min» · die Zeilen gleich «Lage» und «Photovoltaik» bei
+gleicher Gruppe.
+"""
+from __future__ import annotations
+
+import pytest
+
+import test_dz_lage
+from test_dz_lage import _anlage, _letzte_monate, _pruefe_form, _t
+
+#: Der Vorschau-Aufruf der Testwelt (Fixture aus ``test_dz_lage.py``).
+rufe = test_dz_lage.rufe
+
+
+async def _welt(db) -> list[tuple[int, int]]:
+    """16 Anlagen über die 13 jüngsten Monate (erfunden). Den jüngsten Monat melden drei nicht (A3, D2, D3).
+
+    * A1–A3: NW, 12 kWp, süd, Speicher 8 kWh, Wärmepumpe · B1–B3: HE, 12 kWp, süd, Speicher 8 kWh, Wärmepumpe
+    * C1–C5: NW, 9 kWp, ost-west, ohne Speicher, E-Auto mit Wallbox · E1: NW, 9 kWp, west, ohne Speicher
+    * D1–D3: BY, 20 kWp, süd, Speicher 15 kWh, E-Auto · F1: SL, 12 kWp, gemischt, ohne Speicher
+
+    Größen am Bestand: «bis 10 kWp» (6) · «über 10 bis 15 kWp» (7) · «über 15 kWp» (3, zusammengelegt). Regionen: SL (1) im
+    Rest, BY (3) rückt nach → gezeigt HE und NW, «übrige» (4). Ausrichtung wählbar: süd (9), ost-west (5).
+    """
+    m = _letzte_monate(13)
+
+    def monate(ohne_letzten=False, **felder):
+        werte = dict(ertrag_kwh=100.0, autarkie_prozent=50.0, eigenverbrauch_prozent=70.0, **felder)
+        return {x: werte for x in (m[:-1] if ohne_letzten else m)}
+
+    for i in range(3):
+        await _anlage(db, region="NW", kwp=12.0, speicher_kwh=8.0, hat_waermepumpe=True,
+                      monate=monate(ohne_letzten=i == 2))
+    for _ in range(3):
+        await _anlage(db, region="HE", kwp=12.0, speicher_kwh=8.0, hat_waermepumpe=True, monate=monate())
+    for _ in range(5):
+        await _anlage(db, region="NW", kwp=9.0, ausrichtung="ost-west", hat_eauto=True, hat_wallbox=True,
+                      monate=monate(eauto_km=1000.0, eauto_ladung_gesamt_kwh=200.0, netzbezug_kwh=300.0,
+                                    eigenverbrauch_kwh=100.0, einspeisung_kwh=100.0))
+    await _anlage(db, region="NW", kwp=9.0, ausrichtung="west", monate=monate())
+    for i in range(3):
+        await _anlage(db, region="BY", kwp=20.0, speicher_kwh=15.0, hat_eauto=True, monate=monate(ohne_letzten=i > 0))
+    await _anlage(db, region="SL", kwp=12.0, ausrichtung="gemischt", monate=monate())
+    return m
+
+
+def _gruppe(antwort: dict) -> tuple:
+    g = antwort["gruppe"]
+    return (g["groessenklasse"]["g"], g["groessenklasse"]["verbreitert"], [w["merkmal"] for w in g["weggelassen"]],
+            g["anlagen"].get("n"), g["mit_daten"] and g["mit_daten"].get("n"))
+
+
+@pytest.mark.asyncio
+async def test_gruppe_zaehlt_an_anlagen_mit_ertrag_und_verbreitert(db, rufe):
+    m = await _welt(db)
+    jung, vor = _t(m[-1]), _t(m[-2])
+    # A3 hat im jüngsten Monat keinen Ertrag: in NW zählen zwei → die Region fällt weg; die Gruppe trägt A3 weiter.
+    wahl = "&g=10-15&r=NW&a=süd&sp=bis-10&wp=ja"
+    a = (await rufe(f"?z={jung}{wahl}", "rechner")).json()
+    assert _gruppe(a) == ("10-15", False, ["r"], 6, 5)
+    assert a["gruppe"]["weggelassen"] == [{"merkmal": "r", "name": "Region"}]
+    r = next(x for x in a["gruppe"]["merkmale"] if x["merkmal"] == "r")
+    assert r == {"merkmal": "r", "name": "Region", "weggelassen": True,
+                 "gewaehlt": {"schluessel": "NW", "name": None, "satz": None}}
+    assert [x["merkmal"] for x in a["gruppe"]["merkmale"]] == ["g", "r", "a", "sp", "wp", "ea"]
+    # Gegenprobe: im Vormonat hat A3 Ertrag — drei zählen, nichts fällt weg.
+    assert _gruppe((await rufe(f"?z={vor}{wahl}", "rechner")).json()) == ("10-15", False, [], 3, 3)
+    # «Gesamt» zählt an den Stammdaten (drei Anlagen): nichts fällt weg, keine Zahl «mit Daten».
+    assert _gruppe((await rufe(f"?z=gesamt{wahl}", "rechner")).json()) == ("10-15", False, [], 3, None)
+    # «12 Monate»: nur Anlagen mit jedem Monat — A3 nicht.
+    assert _gruppe((await rufe(f"?z=12m{wahl}", "rechner")).json()) == ("10-15", False, ["r"], 6, 5)
+
+    # Reihenfolge des Weglassens: Region → Ausrichtung → E-Auto → Wärmepumpe → Speicher. «übrige» (BY, SL) mit Speicher
+    # bis 10 kWh, Wärmepumpe und E-Auto gibt es nicht: Region, E-Auto, Wärmepumpe fallen; Speicher bleibt.
+    b = (await rufe(f"?z={vor}&g=10-15&r=uebrige&sp=bis-10&wp=ja&ea=ja", "rechner")).json()
+    assert _gruppe(b) == ("10-15", False, ["r", "ea"], 6, 6)
+    # Gegenprobe: ohne E-Auto fällt nur die Region.
+    assert _gruppe((await rufe(f"?z={vor}&g=10-15&r=uebrige&sp=bis-10&wp=ja", "rechner")).json())[2] == ["r"]
+
+    # Verbreiterung: «über 15 kWp» hat im jüngsten Monat eine zählende Anlage (D1) → mit dem einzigen Nachbarn.
+    c = (await rufe(f"?z={jung}&g=ueber-15&a=süd", "rechner")).json()
+    assert _gruppe(c) == ("ueber-10", True, ["a"], 10, 7)
+    k = c["gruppe"]["groessenklasse"]
+    assert (k["name"], k["status"]) == ("über 10 kWp", "zusammengelegt")
+    assert next(x for x in c["gruppe"]["merkmale"] if x["merkmal"] == "g")["gewaehlt"]["schluessel"] == "ueber-15"
+    # Gegenprobe: im Vormonat zählen drei — keine Verbreiterung; bei «Gesamt» ebenso (Stammdaten).
+    assert _gruppe((await rufe(f"?z={vor}&g=ueber-15&a=süd", "rechner")).json()) == ("ueber-15", False, [], 3, 3)
+    assert _gruppe((await rufe("?z=gesamt&g=ueber-15", "rechner")).json()) == ("ueber-15", False, [], 3, None)
+    for antwort in (a, b, c):
+        assert _pruefe_form(antwort) > 20   # Antwortform: Mindestgruppe, Quartile, Durchschnitt, kein «max»/«min»
+
+
+@pytest.mark.asyncio
+async def test_vorgabe_422_bauteile_und_autarkie(db, rufe):
+    m = await _welt(db)
+    a = (await rufe("", "rechner")).json()
+    # Ohne g: die Klasse mit den meisten Anlagen (sieben), die Antwort nennt sie.
+    assert a["filter"]["g"] is None and a["filter"]["optionen"]["groesse_vorgabe"] == "10-15"
+    g = a["gruppe"]["merkmale"][0]
+    assert (g["vorgabe"], g["gewaehlt"]["schluessel"]) == (True, "10-15")
+    opt = {x["merkmal"]: x for x in a["filter"]["optionen"]["merkmale"]}
+    assert [x["name"] for x in opt.values()] == ["Größe", "Region", "Ausrichtung", "Speicher", "Wärmepumpe", "E-Auto"]
+    assert [w["schluessel"] for w in opt["g"]["werte"]] == ["bis-10", "10-15", "ueber-15"]
+    assert [w["schluessel"] for w in opt["r"]["werte"]] == ["HE", "NW", "uebrige"]
+    assert [(w["schluessel"], w["name"]) for w in opt["a"]["werte"]] == [("süd", "Süd"), ("ost-west", "Ost-West")]
+    assert [w["schluessel"] for w in opt["sp"]["werte"]] == ["ohne", "bis-10", "ueber-10"]
+    assert [w["satz"] for w in opt["wp"]["werte"]] == ["mit Wärmepumpe", "ohne Wärmepumpe"]
+    # Unbekannt oder nicht wählbar: 422 mit deutschem Satz — West hat eine Anlage, BY steht in «übrige».
+    for query in ("a=west", "a=nord", "a=Süd", "sp=ohne-10", "sp=x", "wp=vielleicht", "ea=1", "ea=", "r=BY", "r=ZZ",
+                  "g=7-10", "g=alle", "z=2030"):
+        antwort = await rufe(f"?{query}", "rechner")
+        assert antwort.status_code == 422, query
+        assert any(w in antwort.json()["detail"] for w in ("Unbekannt", "keine Daten")), query
+    # Gegenprobe: wählbare Werte antworten; b, k und w der anderen Seiten kennt die Route nicht.
+    for query in ("a=süd", "r=uebrige", "sp=ohne", "wp=nein", "ea=ja", "g=ueber-15", "b=x&k=x&w=x"):
+        assert (await rufe(f"?{query}", "rechner")).status_code == 200, query
+
+    # Block null, wenn die wirksame Auswahl ein Bauteil ausschließt; bleibt das Merkmal unberücksichtigt, steht er da.
+    ohne = (await rufe("?g=bis-10&sp=ohne&wp=nein", "rechner")).json()
+    assert _gruppe(ohne)[2] == [] and ohne["leistung"]["speicher"] is None and ohne["leistung"]["waermepumpe"] is None
+    assert ohne["leistung"]["emobilitaet"]["anteil_eauto"]["n"] == 5
+    mit = (await rufe("?g=10-15&sp=bis-10&wp=ja", "rechner")).json()
+    assert mit["leistung"]["speicher"]["anteil"]["n"] == 6 and mit["leistung"]["waermepumpe"]["anteil"]["n"] == 6
+    # E-Auto «nein» schließt die Wallbox nicht aus: der Block bleibt, die Zeilen zum E-Auto ohne Wert.
+    kein_auto = (await rufe("?g=10-15&ea=nein", "rechner")).json()
+    assert _gruppe(kein_auto)[2] == [] and kein_auto["leistung"]["speicher"] is not None
+    assert kein_auto["leistung"]["emobilitaet"]["anteil_eauto"] == {"status": "unter_mindestgruppe"}
+
+    # Autarkie und Eigenverbrauch nur bei einem Monat; Ertrag je kWp bei «Gesamt» ohne Wert (Regel 13, 11).
+    monat = (await rufe(f"?z={_t(m[-2])}", "rechner")).json()["leistung"]
+    assert monat["autarkie_prozent"]["wert"] == 50.0 and monat["eigenverbrauch_prozent"]["n"] == 7
+    for z in ("12m", str(m[-2][0]), "gesamt"):
+        mehr = (await rufe(f"?z={z}", "rechner")).json()
+        assert mehr["leistung"]["autarkie_prozent"] is None and mehr["leistung"]["eigenverbrauch_prozent"] is None, z
+        assert _pruefe_form(mehr) > 10
+    assert (await rufe("?z=gesamt", "rechner")).json()["leistung"]["ertrag_je_kwp"] is None
+    assert (await rufe("?z=12m", "rechner")).json()["leistung"]["ertrag_je_kwp"]["n"] == 6   # ohne A3
+    # Jahresgang: Ertrag je kWp und Autarkie je Monat des Jahres bis zum jüngsten Monat der Seite.
+    jg = a["jahresgang"]
+    assert jg["jahr"] == m[-1][0] and jg["ertrag_je_kwp"][-1]["monat"] == _t(m[-1])
+    assert [x["monat"] for x in jg["autarkie_prozent"]] == [x["monat"] for x in jg["ertrag_je_kwp"]]
+    assert jg["autarkie_prozent"][-1]["n"] == 6 and jg["ertrag_je_kwp"][-1]["wert"] == 8.33
+
+    # Gegenprobe zum Gleichstand der Vorgabe: mit einer weiteren Anlage bis 10 kWp haben beide Klassen sieben — die untere.
+    await _anlage(db, region="NW", kwp=9.0, monate={x: {"ertrag_kwh": 100.0} for x in m})
+    assert (await rufe("", "rechner")).json()["filter"]["optionen"]["groesse_vorgabe"] == "bis-10"
+
+
+@pytest.mark.asyncio
+async def test_zeilen_gleich_lage_und_photovoltaik(db, rufe):
+    """Bei gleicher Gruppe (nur ``g``, oder ``g`` und ``r``) sind die Zeilen des Rechners die Werte von «Lage» und
+    «Photovoltaik» — dieselben Funktionen, keine zweite Rechnung."""
+    m = await _welt(db)
+    verglichen = 0
+    for z in ("", f"?z={_t(m[-2])}", "?z=12m", f"?z={m[-2][0]}", "?z=gesamt"):
+        for auswahl in ("g=bis-10", "g=10-15", "g=10-15&r=HE", "g=bis-10&r=NW"):
+            query = f"{z}&{auswahl}" if z else f"?{auswahl}"
+            rechner = (await rufe(query, "rechner")).json()
+            assert not rechner["gruppe"]["weggelassen"] and not rechner["gruppe"]["groessenklasse"]["verbreitert"]
+            lage = (await rufe(query)).json()
+            pv = (await rufe(query, "photovoltaik")).json()
+            ls = rechner["leistung"]
+            assert ls["jahresertrag"] == pv["kennzahlen"]["jahresertrag"], query
+            for feld in ("ertrag_je_kwp", "autarkie_prozent", "eigenverbrauch_prozent"):
+                assert ls[feld] == (lage["monatszahl"][feld] and lage["monatszahl"][feld]["zeitraum"]), (query, feld)
+            for block in ("speicher", "waermepumpe", "emobilitaet"):
+                assert ls[block] == lage["kurzkarten"][block], (query, block)
+            assert rechner["jahresgang"]["ertrag_je_kwp"] == lage["jahresgang"]["monate"], query
+            assert rechner["gruppe"]["anlagen"] == lage["filter"]["anlagen"], query
+            verglichen += 1
+    assert verglichen == 20
+    # Gegenprobe: eine andere Gruppe (ohne Region) trägt andere Werte als «Lage» mit Region.
+    rechner = (await rufe("?g=10-15", "rechner")).json()
+    lage = (await rufe("?g=10-15&r=HE")).json()
+    assert rechner["leistung"]["speicher"] != lage["kurzkarten"]["speicher"]

@@ -307,3 +307,34 @@ html,body{margin:0}
   .p{padding:16px}
   .nav a{min-height:44px}
 }
+/* Schritt A5: «Anlage wie meine» — Merkmale links, Vergleichsgruppe und Zeilen rechts; auf Telefonbreite untereinander
+   (die Merkmale zuerst). Skala mit Marke und Band (diagramme/Skala.tsx), grau die gemerkte Gruppe. */
+.rechner{align-items:flex-start}
+.rechner-rechts{display:flex;flex-direction:column;gap:16px}
+.merkmale{gap:16px}
+.fld .seg{width:fit-content;max-width:100%}
+.fld .weg-satz{font-style:normal;text-transform:none;letter-spacing:0;font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:12px;color:var(--acc)}
+.fld.weg .seg button.on{background:none;color:var(--tx2);box-shadow:inset 0 -2px 0 var(--mute);text-decoration:line-through;text-decoration-color:var(--mute)}
+.vg{display:flex;flex-wrap:wrap;gap:8px 40px;align-items:baseline}
+.vg .hero{font-size:60px}
+.vg .fn{max-width:52ch}
+.hinweis-erweitert{color:var(--tx)}
+.vg-merken{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;border-top:1px solid var(--line);padding-top:14px}
+.vg-merken .fn{flex:1 1 260px}
+.erg-name{font-weight:500}
+.erg-wert{text-align:right}
+.erg-wert .fn{margin-top:2px}
+.erg .fn.gemerkt{color:var(--tx2)}
+.skala .xax{margin-top:0}
+.key.md-key{width:3px;height:14px}
+.sw.band.akt{background:var(--acc)}
+.gemerkt-satz{margin:0;font-size:13px;color:var(--tx2);border-left:3px solid var(--mute);padding:2px 0 2px 10px}
+.gemerkt-satz b{color:var(--tx);font-weight:500}
+.rechner .erg{grid-template-columns:minmax(150px,1fr) minmax(0,2.2fr) 230px}
+@media (max-width:640px){
+  .vg .hero{font-size:48px}
+  .rechner .erg{grid-template-columns:minmax(0,1fr);gap:4px}
+  .rechner .erg > :nth-child(2){order:3}
+  .rechner .erg-wert{text-align:left;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}
+  .erg .gr{font-size:19px}
+}

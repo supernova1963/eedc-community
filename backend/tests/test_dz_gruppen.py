@@ -158,18 +158,81 @@ def test_erweiterung_je_stufe():
 
 
 def test_erweiterung_groessenklasse_faellt_nie_weg_wird_verbreitert():
+    """Schritt A5 (Gernot 10.12.2026, «Nachbar mit mehr Anlagen»): verbreitert wird zur Nachbarklasse mit mehr
+    zählenden Anlagen (Gleichstand: die untere) — nicht mehr zur kleineren nach Regel 3 der Zusammenlegung."""
     # In «über 10 bis 15» nur eine Anlage; Nachbarn: «über 7 bis 10» mit fünf, «über 15 bis 25» mit zwei.
     anlagen = [_anlage(1, kwp=12.0, **_ANDERS)]
     anlagen += [_anlage(10 + i, kwp=9.0) for i in range(5)]
     anlagen += [_anlage(20 + i, kwp=20.0) for i in range(2)]
     e = gruppen.erweitern(anlagen, _WAHL, _klasse(12.0), _ROH)
     assert e.weggelassen == list(gruppen.ERWEITERUNG_REIHENFOLGE)
-    assert e.verbreitert and e.groessenklasse.schluessel == "10-25"   # der kleinere Nachbar
-    assert sorted(e.anlage_ids) == [1, 20, 21]
-    # Gegenprobe: die fünf Anlagen der Nachbarklasse zählen nie, solange die Klasse genügt.
+    assert e.verbreitert and e.groessenklasse.schluessel == "7-15"   # der Nachbar mit mehr Anlagen
+    assert e.groessenklasse.name == "über 7 bis 15 kWp" and e.groessenklasse.status == gruppen.STATUS_ZUSAMMENGELEGT
+    assert sorted(e.anlage_ids) == [1, 10, 11, 12, 13, 14]
+    # Gegenprobe zur alten Regel: der kleinere Nachbar ergäbe «über 10 bis 25».
+    assert e.groessenklasse.schluessel != "10-25"
+    # Gleichstand (zwei und zwei): die untere.
+    anlagen = [_anlage(1, kwp=12.0), _anlage(10, kwp=9.0), _anlage(11, kwp=9.0), _anlage(20, kwp=20.0),
+               _anlage(21, kwp=20.0)]
+    e = gruppen.erweitern(anlagen, {}, _klasse(12.0), _ROH)
+    assert e.groessenklasse.schluessel == "7-15" and sorted(e.anlage_ids) == [1, 10, 11]
+    # Die Größe fällt nie weg: reicht die Klasse, zählen die Anlagen der Nachbarklasse nie.
     anlagen = [_anlage(1, kwp=12.0), _anlage(2, kwp=12.0), _anlage(3, kwp=12.0)] + [_anlage(9, kwp=9.0)]
     e = gruppen.erweitern(anlagen, _WAHL, _klasse(12.0), _ROH)
-    assert sorted(e.anlage_ids) == [1, 2, 3] and e.groessenklasse.schluessel == "10-15"
+    assert sorted(e.anlage_ids) == [1, 2, 3] and e.groessenklasse.schluessel == "10-15" and not e.verbreitert
+
+
+def test_erweiterung_verbreitert_schritt_fuer_schritt_oberste_und_unterste_klasse():
+    """Oberste und unterste Klasse haben nur einen Nachbarn; Schritt für Schritt, bis die Mindestgruppe zählt. Reicht die ganze
+    Reihe nicht, bleibt es bei der weitesten Gruppe."""
+    # «über 40»: eine Anlage; «über 30 bis 40»: eine; «über 25 bis 30»: zwei → zwei Schritte nach unten.
+    anlagen = [_anlage(1, kwp=45.0), _anlage(2, kwp=35.0), _anlage(3, kwp=28.0), _anlage(4, kwp=28.0)]
+    e = gruppen.erweitern(anlagen, {}, _klasse(45.0), _ROH)
+    assert e.groessenklasse.schluessel == "ueber-25" and sorted(e.anlage_ids) == [1, 2, 3, 4]
+    # Gegenprobe: mit zwei Anlagen über 40 reicht ein Schritt.
+    e = gruppen.erweitern(anlagen + [_anlage(5, kwp=45.0)], {}, _klasse(45.0), _ROH)
+    assert e.groessenklasse.schluessel == "ueber-30"
+    # «bis 2»: nach oben.
+    e = gruppen.erweitern([_anlage(1, kwp=1.0)] + [_anlage(10 + i, kwp=5.0) for i in range(3)], {}, _klasse(1.0), _ROH)
+    assert e.groessenklasse.schluessel == "bis-7" and e.verbreitert
+    # Die ganze Reihe mit zwei Anlagen: die weiteste Gruppe, keine Mindestgruppe.
+    e = gruppen.erweitern([_anlage(1, kwp=1.0), _anlage(2, kwp=45.0)], {}, _klasse(1.0), _ROH)
+    assert e.groessenklasse.schluessel == "alle" and sorted(e.anlage_ids) == [1, 2] and e.verbreitert
+
+
+def test_erweiterung_zaehlt_an_der_uebergebenen_menge():
+    """Gezählt wird an den übergebenen Anlagen (Rechner: mit Ertrag im Zeitraum); eine Anlage ohne Ertrag zählt nicht,
+    gehört aber zur Gruppe. Ohne Menge zählt jede Anlage."""
+    anlagen = [_anlage(1), _anlage(2), _anlage(3), _anlage(4, region="BY"), _anlage(5, region="BY")]
+    # Ohne Menge: drei Anlagen mit allen Merkmalen — nichts fällt weg.
+    e = gruppen.erweitern(anlagen, _WAHL, _klasse(12.0), _ROH)
+    assert e.weggelassen == [] and e.zaehlende_ids == [1, 2, 3]
+    # Anlage 3 ohne Ertrag: zwei zählen → die Region fällt weg; die Gruppe trägt auch Anlage 3.
+    e = gruppen.erweitern(anlagen, _WAHL, _klasse(12.0), _ROH, zaehlt={1, 2, 4, 5})
+    assert e.weggelassen == ["region"]
+    assert sorted(e.anlage_ids) == [1, 2, 3, 4, 5] and sorted(e.zaehlende_ids) == [1, 2, 4, 5]
+    # Gegenprobe: zählt Anlage 3, bleibt die Region.
+    e = gruppen.erweitern(anlagen, _WAHL, _klasse(12.0), _ROH, zaehlt={1, 2, 3})
+    assert e.weggelassen == [] and sorted(e.anlage_ids) == [1, 2, 3]
+    # Verbreitert wird nach zählenden Anlagen: unten zwei Anlagen ohne Ertrag, oben eine mit Ertrag.
+    anlagen = [_anlage(1, kwp=12.0), _anlage(2, kwp=12.0), _anlage(10, kwp=9.0), _anlage(11, kwp=9.0),
+               _anlage(20, kwp=20.0)]
+    e = gruppen.erweitern(anlagen, {}, _klasse(12.0), _ROH, zaehlt={1, 2, 20})
+    assert e.groessenklasse.schluessel == "10-25" and sorted(e.zaehlende_ids) == [1, 2, 20]
+    # Gegenprobe ohne Menge: unten zwei gegen oben eine — die untere.
+    assert gruppen.erweitern(anlagen, {}, _klasse(12.0), _ROH).groessenklasse.schluessel == "7-15"
+
+
+def test_speicher_im_rechner_ohne_bis_10_ueber_10():
+    s = gruppen.SPEICHER_RECHNER
+    assert [s.spanne(i, i).name for i in range(s.anzahl)] == ["ohne", "bis 10 kWh", "über 10 kWh"]
+    assert [s.spanne(i, i).schluessel for i in range(s.anzahl)] == ["ohne", "bis-10", "ueber-10"]
+    assert s.index(gruppen.speicher_kwh(None)) == s.index(gruppen.speicher_kwh(0.0)) == s.index(gruppen.speicher_kwh(-1)) == 0
+    assert s.index(gruppen.speicher_kwh(10.0)) == 1 and s.index(gruppen.speicher_kwh(10.01)) == 2   # bis einschließlich
+    # Zusammengelegt am Bestand: «ohne» mit zwei Anlagen geht in der nächsten Klasse auf.
+    assert [k.name for k in gruppen.zusammenlegen(s, [2, 10, 10])] == ["ohne oder bis 10 kWh", "über 10 kWh"]
+    # Gegenprobe: die Reihe «Speicher je kWp» behält ihren Namen «über 0 bis 0,7 kWh je kWp».
+    assert gruppen.SPEICHER_JE_KWP.spanne(1, 1).name == "über 0 bis 0,7 kWh je kWp"
 
 
 # ── «Vorläufig» (§2 Regel 7) ──────────────────────────────────────────────────────────────────────

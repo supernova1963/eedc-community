@@ -292,6 +292,14 @@ def kurzkarten(bestand: Bestand, zr: Zeitraum, gruppe_ids: Sequence[int]) -> dic
     }
 
 
+def autarkie_im_monat(bestand: Bestand, ids: Iterable[int], monat: Monat) -> dict:
+    """Lage der gesendeten Autarkie (``autarkie_prozent``) der Anlagen ``ids`` in einem Monat — «Autarkie im Jahresgang»
+    auf «Speicher» (je Klasse) und im Rechner (Schritt A5 aus ``api/dz_speicher.py`` gehoben)."""
+    menge = set(ids)
+    return antwort.verteilung([z.autarkie_prozent for z in bestand.je_monat.get(monat, ())
+                               if z.anlage_id in menge and z.autarkie_prozent is not None], stellen=1)
+
+
 def kapazitaet_lage(bestand: Bestand, ids: Iterable[int]) -> dict:
     """Lage der Kapazität (Stammdaten) der Anlagen mit Speicher unter ``ids``."""
     return antwort.verteilung([bestand.anlagen[i].speicher_kwh for i in ids if bestand.anlagen[i].hat_speicher],

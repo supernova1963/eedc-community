@@ -1,5 +1,5 @@
 // Gerüst der neuen Seite: Router unter dem Pfad-Anfang, Kopf, hell und dunkel. Seiten: Lage (A2), Photovoltaik und
-// Balkonkraftwerk (A3), Speicher, Wärmepumpe und E-Mobilität (A4).
+// Balkonkraftwerk (A3), Speicher, Wärmepumpe und E-Mobilität (A4), Anlage wie meine (A5).
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 
 import { routerBasis } from './pfad'
@@ -8,6 +8,7 @@ import { Emobilitaet } from './seiten/Emobilitaet'
 import { Fehlt } from './seiten/Fehlt'
 import { Lage } from './seiten/Lage'
 import { Photovoltaik } from './seiten/Photovoltaik'
+import { Rechner } from './seiten/Rechner'
 import { Speicher } from './seiten/Speicher'
 import { Waermepumpe } from './seiten/Waermepumpe'
 import { Kopf } from './teile/Kopf'
@@ -25,6 +26,7 @@ export function Seiten() {
       <Route path="/speicher" element={<Speicher />} />
       <Route path="/waermepumpe" element={<Waermepumpe />} />
       <Route path="/e-mobilitaet" element={<Emobilitaet />} />
+      <Route path="/anlage-wie-meine" element={<Rechner />} />
       <Route path="*" element={<Fehlt />} />
     </Routes>
   )

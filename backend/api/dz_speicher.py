@@ -89,10 +89,7 @@ def _autarkie_nach_speicher(bestand: Bestand, opt: Optionen, zr: Zeitraum) -> di
     for k in klassen:
         ids = je_klasse[k.schluessel]
         linien.append({"klasse": k.schluessel, "name": k.name, "monate": [
-            {"monat": monat_str(m), **antwort.verteilung(
-                [z.autarkie_prozent for z in bestand.je_monat.get(m, ())
-                 if z.anlage_id in ids and z.autarkie_prozent is not None], stellen=1)}
-            for m in monate]})
+            {"monat": monat_str(m), **kp.autarkie_im_monat(bestand, ids, m)} for m in monate]})
     return {"jahr": zr.jahr, "linien": linien}
 
 

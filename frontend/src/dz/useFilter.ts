@@ -1,12 +1,14 @@
 // Filter der Seiten in der Adresse: ?z=…&r=…&g=…&b=…&k=…&w=… (Bau-Konzept §4; `b` ist die Klasse der Modulleistung auf
-// «Balkonkraftwerk», `k` die Klasse der Kapazität auf «Speicher», `w` die Bauart auf «Wärmepumpe»). Vorgabewerte (jüngster Monat, alle Regionen, alle Größen, alle Klassen) stehen nicht in der
+// «Balkonkraftwerk», `k` die Klasse der Kapazität auf «Speicher», `w` die Bauart auf «Wärmepumpe»; `a`, `sp`, `wp`, `ea`
+// sind Ausrichtung, Speicher, Wärmepumpe und E-Auto auf «Anlage wie meine», `m` die dort gemerkte Gruppe — Schritt A5).
+// Vorgabewerte (jüngster Monat, alle Regionen, alle Größen, alle Klassen, «egal») stehen nicht in der
 // Adresse; ein Wechsel lässt fremde Parameter stehen und legt einen Eintrag im Verlauf an, damit «Zurück» die vorige
 // Auswahl herstellt. Jede Seite sendet nur ihre eigenen Filter (`EIGENE_FILTER`); die übrigen bleiben in der Adresse
 // für die anderen Seiten stehen. Ob ein Wert gültig ist, prüft der Server (422).
 import { useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
-export const FILTER_SCHLUESSEL = ['z', 'r', 'g', 'b', 'k', 'w'] as const
+export const FILTER_SCHLUESSEL = ['z', 'r', 'g', 'b', 'k', 'w', 'a', 'sp', 'wp', 'ea', 'm'] as const
 export type FilterSchluessel = (typeof FILTER_SCHLUESSEL)[number]
 
 /** Die Filter, die eine Route kennt und die ihre Seite sendet. */
@@ -17,6 +19,7 @@ export const EIGENE_FILTER = {
   speicher: ['z', 'k'],
   waermepumpe: ['z', 'w'],
   emobilitaet: ['z'],
+  rechner: ['z', 'g', 'r', 'a', 'sp', 'wp', 'ea'],
 } as const satisfies Record<string, readonly FilterSchluessel[]>
 
 export interface Filter {
@@ -26,6 +29,12 @@ export interface Filter {
   b: string | null
   k: string | null
   w: string | null
+  a: string | null
+  sp: string | null
+  wp: string | null
+  ea: string | null
+  /** Die gemerkte Gruppe auf «Anlage wie meine»: ihre Merkmale als Suchtext (`g=…&r=…`), ohne Zeitraum. */
+  m: string | null
 }
 
 /** `undefined`: unverändert · `null` oder leer: Vorgabe (aus der Adresse) · sonst: setzen. */
@@ -39,8 +48,17 @@ export function useFilter() {
   const b = params.get('b')
   const k = params.get('k')
   const w = params.get('w')
+  const a = params.get('a')
+  const sp = params.get('sp')
+  const wp = params.get('wp')
+  const ea = params.get('ea')
+  const m = params.get('m')
   const filter: Filter = useMemo(
-    () => ({ z: z || null, r: r || null, g: g || null, b: b || null, k: k || null, w: w || null }), [z, r, g, b, k, w])
+    () => ({
+      z: z || null, r: r || null, g: g || null, b: b || null, k: k || null, w: w || null,
+      a: a || null, sp: sp || null, wp: wp || null, ea: ea || null, m: m || null,
+    }),
+    [z, r, g, b, k, w, a, sp, wp, ea, m])
 
   const setze = useCallback(
     (wechsel: FilterWechsel) => {

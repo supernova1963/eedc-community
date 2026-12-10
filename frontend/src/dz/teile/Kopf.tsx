@@ -1,5 +1,5 @@
-// Marke «eedc Community» und Navigation wie im Mockup. Die Navigation zeigt nur Seiten, die es gibt (Schritt A4: Lage,
-// Photovoltaik, Balkonkraftwerk, Speicher, Wärmepumpe, E-Mobilität); jede weitere kommt mit ihrem Schritt. Dazu der Umschalter hell und dunkel.
+// Marke «eedc Community» und Navigation wie im Mockup. Die Navigation zeigt nur Seiten, die es gibt (Schritt A5: Lage,
+// Photovoltaik, Balkonkraftwerk, Speicher, Wärmepumpe, E-Mobilität, Anlage wie meine); jede weitere kommt mit ihrem Schritt. Dazu der Umschalter hell und dunkel.
 // Die Navigation bleibt eine Zeile; passt sie nicht, schiebt sie seitlich (dz.css), und der gewählte Eintrag steht beim
 // Öffnen im sichtbaren Teil. Schmal (Telefon) stehen Marke und Umschalter in einer Zeile, die Navigation darunter.
 import { useLayoutEffect, useRef } from 'react'
@@ -14,6 +14,7 @@ export const SEITEN = [
   { pfad: '/speicher', name: 'Speicher' },
   { pfad: '/waermepumpe', name: 'Wärmepumpe' },
   { pfad: '/e-mobilitaet', name: 'E-Mobilität' },
+  { pfad: '/anlage-wie-meine', name: 'Anlage wie meine' },
 ]
 
 export function Kopf({ thema, wechseln }: { thema: Thema; wechseln: () => void }) {
