@@ -115,7 +115,10 @@ export default function Datenschutz({ onBack }: DatenschutzProps) {
                 <tr>
                   <td className="border border-gray-300 px-3 py-2">Ausstattung</td>
                   <td className="border border-gray-300 px-3 py-2">Statistik (% mit Speicher, etc.)</td>
-                  <td className="border border-gray-300 px-3 py-2">Nur Ja/Nein</td>
+                  <td className="border border-gray-300 px-3 py-2">
+                    Ja/Nein; bei «Sonstiges» zusätzlich die Bezeichnung der Geräte
+                    (höchstens drei, wie in der Vorschau vor dem Teilen gezeigt)
+                  </td>
                 </tr>
                 <tr>
                   <td className="border border-gray-300 px-3 py-2">Komponenten-Daten</td>
@@ -131,14 +134,20 @@ export default function Datenschutz({ onBack }: DatenschutzProps) {
             </p>
 
             <h3 className="text-lg font-medium text-gray-800 mt-6 mb-2">
-              3.2 Anlage-Hash (Pseudonymisierung)
+              3.2 Anlagen-Kennung (Pseudonymisierung)
             </h3>
             <p className="text-gray-700">
-              Für Updates und Löschungen wird ein kryptografischer Hash (SHA-256)
-              generiert. Dieser Hash wird aus Anlagendaten und einem serverseitigen
-              Geheimnis berechnet und kann <strong>nicht rückwärts</strong> aufgelöst
-              werden. Er dient ausschließlich dazu, Ihre Anlage wiederzuerkennen, wenn
-              Sie Daten aktualisieren oder löschen möchten.
+              Für Aktualisierungen und Löschungen trägt jede Anlage eine Kennung aus
+              64 Zeichen. Seit eedc 4.3.5 erzeugt die App diese Kennung zufällig und
+              speichert sie bei Ihrer Anlage; sie enthält keine Anlagendaten. Sendet eine
+              ältere App-Version ohne Kennung, bildet der Server sie als SHA-256-Hash aus
+              Leistung (kWp), Installationsjahr, Region und einem serverseitigen Geheimnis.
+              In beiden Fällen lässt sich aus der Kennung <strong>nicht</strong> auf Ihre
+              Anlage zurückschließen. Sendet dieselbe Anlage erneut mit einer anderen
+              Kennung, erkennt der Server sie an übereinstimmenden Monatswerten wieder und
+              führt den vorhandenen Eintrag weiter. Die Kennung dient ausschließlich dazu,
+              Ihre Anlage wiederzuerkennen, wenn Sie Daten aktualisieren oder löschen
+              möchten.
             </p>
 
             <h3 className="text-lg font-medium text-gray-800 mt-6 mb-2">
@@ -303,7 +312,7 @@ export default function Datenschutz({ onBack }: DatenschutzProps) {
               Version ist immer auf dieser Seite verfügbar.
             </p>
             <p className="text-gray-500 text-sm mt-2">
-              Stand: Februar 2026
+              Stand: Dezember 2026
             </p>
           </section>
         </div>
