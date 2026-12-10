@@ -1,5 +1,5 @@
 // Filterzeile: Zeitraum als vier Knöpfe (jüngster Monat · 12 Monate · laufendes Jahr · Gesamt) und die Auswahlen der
-// Seite (Region, Größe oder Klasse der Modulleistung — nur die eigenen Filter der Seite). Die wählbaren Werte kommen aus
+// Seite (Region, Größe, Klasse der Modulleistung, Klasse der Kapazität oder Bauart — nur die eigenen Filter der Seite). Die wählbaren Werte kommen aus
 // der Antwort (`filter.optionen`, `kopf.juengster_monat`), nicht aus einer Liste hier; das laufende Jahr ist das jüngste
 // wählbare Jahr der Antwort (ein Jahr, das nur aus einem vorläufigen Januar bestünde, ist nicht wählbar). Steht in der
 // Adresse ein anderer gültiger Zeitraum (älterer Monat, älteres Jahr), zeigt die Zeile ihn als gewählten Knopf.
@@ -20,8 +20,10 @@ export interface FilterOptionen {
   jahre: string[]
   regionen?: string[]
   groessen?: Groessenklasse[]
-  /** Klassen der Modulleistung («Balkonkraftwerk»). */
-  klassen?: { b: string; name: string; status: string }[]
+  /** Klassen der Modulleistung («Balkonkraftwerk», Schlüssel `b`) oder der Kapazität («Speicher», Schlüssel `k`). */
+  klassen?: { b?: string; k?: string; name: string; status: string }[]
+  /** Wählbare Bauarten der Wärmepumpe («Wärmepumpe»). */
+  bauarten?: { w: string; name: string }[]
 }
 
 interface Props {
@@ -84,6 +86,24 @@ export function Filterzeile({ antwort, filter, setze, eigene }: Props) {
           <select value={filter.b ?? ''} onChange={(e) => setze({ b: e.target.value || null })} disabled={!optionen}>
             <option value="">Alle Größen</option>
             {optionen?.klassen?.map((k) => <option key={k.b} value={k.b}>{k.name}</option>)}
+          </select>
+        </label>
+      ) : null}
+      {eigene.includes('k') ? (
+        <label className="sel">
+          <span className="vh">Kapazität</span>
+          <select value={filter.k ?? ''} onChange={(e) => setze({ k: e.target.value || null })} disabled={!optionen}>
+            <option value="">Alle Größen</option>
+            {optionen?.klassen?.map((k) => <option key={k.k} value={k.k}>{k.name}</option>)}
+          </select>
+        </label>
+      ) : null}
+      {eigene.includes('w') ? (
+        <label className="sel">
+          <span className="vh">Bauart</span>
+          <select value={filter.w ?? ''} onChange={(e) => setze({ w: e.target.value || null })} disabled={!optionen}>
+            <option value="">Alle Bauarten</option>
+            {optionen?.bauarten?.map((b) => <option key={b.w} value={b.w}>{b.name}</option>)}
           </select>
         </label>
       ) : null}

@@ -80,7 +80,13 @@ anwendbar.
   Ø Wallbox und PV-Anteil).
 * ``api/components.py::get_eauto_by_usage`` (PV-Anteil, Verbrauch je 100 km).
 * ``dz/bestand.py::_laden`` (Zeilen-Form; «Community-Site: Neu», 10.12.2026) — Wärmepumpen-Strom und
-  Wärme für Summen der neuen Seite (Route «Lage»).
+  Wärme für Summen der neuen Seite (Route «Lage»); seit Schritt A4 auch Wallbox-Ladung samt PV-Teil
+  (``wallbox_zaehlt_zeile``) und E-Auto-Ladung samt PV-Teil (``eauto_ladung_zaehlt_zeile``), dazu die Arbeitszahl
+  über ``core/wp_jaz.py::traegt_arbeitszahl_zeile`` (ruft ``wp_strom_zaehlt_zeile``).
+* ``dz/komponenten.py`` («Community-Site: Neu», Schritt A4) — liest die so gefilterten Felder aus dem Bestand:
+  Wärmepumpen-Strom und Wärme je Anlage, Arbeitszahl (``core/wp_jaz.py::jaz_aus_zeilen``), Ladung und PV-Anteil
+  von E-Auto und Wallbox, Verbrauch je 100 km, Energie je Ladevorgang; gerufen von ``api/dz_waermepumpe.py``,
+  ``api/dz_emobilitaet.py`` und den Kurzkarten auf «Lage» (``api/dz.py``).
 
 Nicht betroffen (faltet kein Regel-Feld): Speicher-, BKW-, Ertrags-, Autarkie-,
 kWp- und Trend-Auswertungen; ``sonstiges_verbrauch_kwh`` faltet heute niemand.

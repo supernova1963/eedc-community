@@ -96,10 +96,19 @@ def _anlagenzahlen(d: dict, b, bk: _Bkw, e, fehler: list[str]) -> int:
     zeilen = [(z_, {z_["region"]}) for z_ in verb["regionen"]]
     if verb["uebrige"]:
         zeilen.append((verb["uebrige"], set(e.regionen.im_rest)))
+    ohne_wert = 0
     for zeile, regionen in zeilen:
-        n += vergleich(sum(1 for a in bk.mit if a.region in regionen), zeile, f"verbreitung.{zeile['region']}", fehler)
+        eigene = sum(1 for a in bk.mit if a.region in regionen)
+        n += vergleich(eigene, zeile, f"verbreitung.{zeile['region']}", fehler)
         if "von" in zeile and zeile["von"] != sum(1 for a in bk.d.anlagen.values() if a.region in regionen):
             fehler.append(f"verbreitung.{zeile['region']}.von")
+        if eigene < gruppen.MINDESTGRUPPE:
+            ohne_wert += len(regionen - {gruppen.OHNE_ZUORDNUNG})
+    # Teil 1 von A4: die Zahl der Regionen ohne Wert gegen die eigene Zählung (eine Zahl der Regionen, ohne «ohne
+    # Zuordnung» wie im Kopf).
+    n += 1
+    if verb.get("regionen_ohne_wert") != ohne_wert:
+        fehler.append(f"verbreitung.regionen_ohne_wert: {verb.get('regionen_ohne_wert')} gegen eigene Zählung {ohne_wert}")
     ng = d["nach_groesse"]
     n += saeulen_pruefen(saeulen(bk.reihe, [a.bkw_wp for a in bk.mit if a.bkw_wp is not None and a.bkw_wp > 0]),
                          ng["klassen"], "nach_groesse", fehler)
@@ -260,6 +269,9 @@ def _gegenproben(antworten: dict, bk: _Bkw, e, sql: dict) -> list[tuple[str, boo
     nk = copy.deepcopy(d)
     nk["kennzahlen"]["anteil"]["von"] = 2
     probe("nackte Anlagenzahl", lambda f: _nackt_pruefen(nk, f))
+    ro = copy.deepcopy(d)
+    ro["verbreitung_nach_region"]["regionen_ohne_wert"] += 1
+    probe("Regionen ohne Wert", lambda f: _anlagenzahlen(ro, None, bk, e, f))
     for name, pfad in (("Anlagenzahl Erzeugung je Monat", ("erzeugung_je_monat", "monate", -1)),
                        ("Anlagenzahl Dach", ("balkon_gegen_dach", "monate", -1, "dach")),
                        ("Anlagenzahl nur Balkonkraftwerk", ("allein_oder_zusaetzlich", "nur_balkonkraftwerk"))):

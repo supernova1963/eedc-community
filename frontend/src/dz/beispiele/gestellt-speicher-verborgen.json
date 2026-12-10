@@ -1,0 +1,567 @@
+{
+ "kopf": {
+  "stand": "2030-12-02T08:00:00+00:00",
+  "mindestgruppe": 3,
+  "quartile_ab": 5,
+  "anlagen": {
+   "wert": 14,
+   "n": 14,
+   "status": "ok"
+  },
+  "monatswerte": 187,
+  "regionen": 4,
+  "juengster_monat": "2030-11",
+  "juengster_monat_anlagen": 5,
+  "vormonat_anlagen": {
+   "wert": 14,
+   "n": 14,
+   "status": "ok"
+  },
+  "vorlaeufig": true
+ },
+ "filter": {
+  "z": "2029-10",
+  "k": null,
+  "anlagen": {
+   "wert": 14,
+   "n": 14,
+   "status": "ok"
+  },
+  "zeitraum": {
+   "wert": "2029-10",
+   "art": "monat",
+   "von": "2029-10",
+   "bis": "2029-10",
+   "monate": 1,
+   "ohne_vorlaeufigen_monat": null
+  },
+  "optionen": {
+   "klassen": [
+    {
+     "k": "alle",
+     "name": "alle",
+     "status": "zusammengelegt"
+    }
+   ],
+   "monate": [
+    "2029-10",
+    "2029-11",
+    "2029-12",
+    "2030-01",
+    "2030-02",
+    "2030-03",
+    "2030-04",
+    "2030-05",
+    "2030-06",
+    "2030-07",
+    "2030-08",
+    "2030-09",
+    "2030-10",
+    "2030-11"
+   ],
+   "jahre": [
+    "2029",
+    "2030"
+   ]
+  }
+ },
+ "kennzahlen": {
+  "anteil": {
+   "wert": 100.0,
+   "n": 14,
+   "status": "ok",
+   "von": 14
+  },
+  "kapazitaet_kwh": {
+   "lage": {
+    "wert": 10.0,
+    "mittelwert": 10.0,
+    "n": 14,
+    "status": "ok",
+    "q1": 10.0,
+    "q3": 10.0
+   },
+   "summe": {
+    "wert": 140.0,
+    "n": 14,
+    "status": "ok"
+   }
+  },
+  "speicher_je_kwp": {
+   "wert": 1.0,
+   "mittelwert": 0.82,
+   "n": 14,
+   "status": "ok",
+   "q1": 0.5,
+   "q3": 1.0
+  },
+  "wirkungsgrad": {
+   "zeitraum": {
+    "wert": 86.5,
+    "mittelwert": 86.5,
+    "n": 14,
+    "status": "ok",
+    "q1": 83.2,
+    "q3": 89.8
+   },
+   "vorjahr": {
+    "status": "unter_mindestgruppe"
+   },
+   "ausserhalb": {
+    "status": "unter_mindestgruppe"
+   }
+  },
+  "zyklen": {
+   "zeitraum": {
+    "wert": 8.6,
+    "mittelwert": 8.7,
+    "n": 14,
+    "status": "ok",
+    "q1": 8.3,
+    "q3": 9.0
+   },
+   "vorjahr": {
+    "status": "unter_mindestgruppe"
+   }
+  },
+  "geladen_kwh": {
+   "wert": 1400.0,
+   "n": 14,
+   "status": "ok",
+   "monate_gezaehlt": 1,
+   "erster_monat": "2029-10"
+  },
+  "entladen_kwh": {
+   "wert": 1211.0,
+   "n": 14,
+   "status": "ok",
+   "monate_gezaehlt": 1,
+   "erster_monat": "2029-10"
+  }
+ },
+ "nach_kapazitaet": {
+  "klassen": [
+   {
+    "klasse": "alle",
+    "name": "alle",
+    "anlagen": {
+     "wert": 14,
+     "n": 14,
+     "status": "zusammengelegt"
+    },
+    "wirkungsgrad": {
+     "wert": 86.5,
+     "mittelwert": 86.5,
+     "n": 14,
+     "status": "ok",
+     "q1": 83.2,
+     "q3": 89.8
+    },
+    "zyklen": {
+     "wert": 8.6,
+     "mittelwert": 8.7,
+     "n": 14,
+     "status": "ok",
+     "q1": 8.3,
+     "q3": 9.0
+    }
+   }
+  ],
+  "markiert": null
+ },
+ "kapazitaet_verteilung": {
+  "klassen": [
+   {
+    "klasse": "alle",
+    "name": "alle",
+    "wert": 14,
+    "n": 14,
+    "status": "zusammengelegt"
+   }
+  ],
+  "markiert": null
+ },
+ "autarkie_nach_speicher": {
+  "jahr": 2029,
+  "linien": [
+   {
+    "klasse": "ohne-0.7",
+    "name": "ohne oder bis 0,7 kWh je kWp",
+    "monate": [
+     {
+      "monat": "2029-01",
+      "status": "unter_mindestgruppe"
+     },
+     {
+      "monat": "2029-02",
+      "status": "unter_mindestgruppe"
+     },
+     {
+      "monat": "2029-03",
+      "status": "unter_mindestgruppe"
+     },
+     {
+      "monat": "2029-04",
+      "status": "unter_mindestgruppe"
+     },
+     {
+      "monat": "2029-05",
+      "status": "unter_mindestgruppe"
+     },
+     {
+      "monat": "2029-06",
+      "status": "unter_mindestgruppe"
+     },
+     {
+      "monat": "2029-07",
+      "status": "unter_mindestgruppe"
+     },
+     {
+      "monat": "2029-08",
+      "status": "unter_mindestgruppe"
+     },
+     {
+      "monat": "2029-09",
+      "status": "unter_mindestgruppe"
+     },
+     {
+      "monat": "2029-10",
+      "wert": 50.0,
+      "mittelwert": 50.0,
+      "n": 5,
+      "status": "ok",
+      "q1": 50.0,
+      "q3": 50.0
+     },
+     {
+      "monat": "2029-11",
+      "wert": 50.0,
+      "mittelwert": 50.0,
+      "n": 5,
+      "status": "ok",
+      "q1": 50.0,
+      "q3": 50.0
+     },
+     {
+      "monat": "2029-12",
+      "wert": 50.0,
+      "mittelwert": 50.0,
+      "n": 5,
+      "status": "ok",
+      "q1": 50.0,
+      "q3": 50.0
+     }
+    ]
+   },
+   {
+    "klasse": "ueber-0.7",
+    "name": "über 0,7 kWh je kWp",
+    "monate": [
+     {
+      "monat": "2029-01",
+      "status": "unter_mindestgruppe"
+     },
+     {
+      "monat": "2029-02",
+      "status": "unter_mindestgruppe"
+     },
+     {
+      "monat": "2029-03",
+      "status": "unter_mindestgruppe"
+     },
+     {
+      "monat": "2029-04",
+      "status": "unter_mindestgruppe"
+     },
+     {
+      "monat": "2029-05",
+      "status": "unter_mindestgruppe"
+     },
+     {
+      "monat": "2029-06",
+      "status": "unter_mindestgruppe"
+     },
+     {
+      "monat": "2029-07",
+      "status": "unter_mindestgruppe"
+     },
+     {
+      "monat": "2029-08",
+      "status": "unter_mindestgruppe"
+     },
+     {
+      "monat": "2029-09",
+      "status": "unter_mindestgruppe"
+     },
+     {
+      "monat": "2029-10",
+      "wert": 50.0,
+      "mittelwert": 50.0,
+      "n": 9,
+      "status": "ok",
+      "q1": 50.0,
+      "q3": 50.0
+     },
+     {
+      "monat": "2029-11",
+      "wert": 50.0,
+      "mittelwert": 50.0,
+      "n": 9,
+      "status": "ok",
+      "q1": 50.0,
+      "q3": 50.0
+     },
+     {
+      "monat": "2029-12",
+      "wert": 50.0,
+      "mittelwert": 50.0,
+      "n": 9,
+      "status": "ok",
+      "q1": 50.0,
+      "q3": 50.0
+     }
+    ]
+   }
+  ]
+ },
+ "je_monat": {
+  "wirkungsgrad": {
+   "jahr": 2029,
+   "monate": [
+    {
+     "monat": "2029-01",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2029-02",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2029-03",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2029-04",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2029-05",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2029-06",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2029-07",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2029-08",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2029-09",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2029-10",
+     "wert": 86.5,
+     "mittelwert": 86.5,
+     "n": 14,
+     "status": "ok",
+     "q1": 83.2,
+     "q3": 89.8
+    },
+    {
+     "monat": "2029-11",
+     "wert": 86.5,
+     "mittelwert": 86.5,
+     "n": 14,
+     "status": "ok",
+     "q1": 83.2,
+     "q3": 89.8
+    },
+    {
+     "monat": "2029-12",
+     "wert": 86.5,
+     "mittelwert": 86.5,
+     "n": 14,
+     "status": "ok",
+     "q1": 83.2,
+     "q3": 89.8
+    }
+   ],
+   "vorjahr": 2028,
+   "vorjahr_monate": [
+    {
+     "monat": "2028-01",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2028-02",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2028-03",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2028-04",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2028-05",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2028-06",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2028-07",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2028-08",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2028-09",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2028-10",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2028-11",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2028-12",
+     "status": "unter_mindestgruppe"
+    }
+   ]
+  },
+  "zyklen": {
+   "jahr": 2029,
+   "monate": [
+    {
+     "monat": "2029-01",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2029-02",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2029-03",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2029-04",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2029-05",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2029-06",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2029-07",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2029-08",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2029-09",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2029-10",
+     "wert": 8.6,
+     "mittelwert": 8.7,
+     "n": 14,
+     "status": "ok",
+     "q1": 8.3,
+     "q3": 9.0
+    },
+    {
+     "monat": "2029-11",
+     "wert": 8.6,
+     "mittelwert": 8.7,
+     "n": 14,
+     "status": "ok",
+     "q1": 8.3,
+     "q3": 9.0
+    },
+    {
+     "monat": "2029-12",
+     "wert": 8.6,
+     "mittelwert": 8.7,
+     "n": 14,
+     "status": "ok",
+     "q1": 8.3,
+     "q3": 9.0
+    }
+   ],
+   "vorjahr": 2028,
+   "vorjahr_monate": [
+    {
+     "monat": "2028-01",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2028-02",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2028-03",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2028-04",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2028-05",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2028-06",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2028-07",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2028-08",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2028-09",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2028-10",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2028-11",
+     "status": "unter_mindestgruppe"
+    },
+    {
+     "monat": "2028-12",
+     "status": "unter_mindestgruppe"
+    }
+   ]
+  }
+ }
+}

@@ -54,8 +54,11 @@ function kachel(titel: string): Element {
   return k[0]
 }
 
-/** Texte aller Kennzeilen («überdurchschnittlich» im Fuß der Ausstattung zählt nicht). */
-const kennzeilen = () => Array.from(document.querySelectorAll('.stat')).map((z) => (z.textContent ?? '').replace(/[\u00a0\u202f]/g, ' '))
+/** Texte aller Kennzeilen («überdurchschnittlich» im Fuß der Ausstattung zählt nicht); `ohneKurzkarten`: ohne die drei
+ *  Kurzkarten (Schritt A4). */
+const kennzeilen = (ohneKurzkarten = false) => Array.from(document.querySelectorAll('.stat'))
+  .filter((z) => !ohneKurzkarten || !z.closest('.kurzkarten'))
+  .map((z) => (z.textContent ?? '').replace(/[\u00a0\u202f]/g, ' '))
 
 describe('Seite «Lage»', () => {
   it('Vorgabe: Summen-Kacheln, Monatszahl mit Autarkie und Eigenverbrauch, Durchschnitt-Zeilen, kein «Höchster Wert»', async () => {
@@ -170,7 +173,7 @@ describe('Seite «Lage»', () => {
     expect(await screen.findByText('Den Ertrag je kWp und Jahr zeigt «Jahresertrag nach Region» →')).toBeInTheDocument()
     expect(text()).not.toContain('Autarkie')
     expect(text()).not.toContain('Eigenverbrauch')
-    expect(kennzeilen().join()).not.toContain('Durchschnitt')   // ohne Monatszahl keine Durchschnitt-Zeile
+    expect(kennzeilen(true).join()).not.toContain('Durchschnitt')   // ohne Monatszahl keine Durchschnitt-Zeile (außer den Kurzkarten)
     expect(document.querySelector('.hero')).toBeNull()
     // Summen über mehrere Monate: erster gezählter Monat und «n von m Monaten» aus der Antwort
     expect(text()).toContain('Erzeugt seit Januar 2027')
@@ -190,7 +193,7 @@ describe('Seite «Lage»', () => {
   })
 
   it('Gegenprobe: eine andere Adresse zeigt «Diese Seite gibt es nicht», nicht still die Lage', async () => {
-    oeffnen('/speicher', { status: 200, inhalt: vorgabe })
+    oeffnen('/kosten', { status: 200, inhalt: vorgabe })
     expect(await screen.findByText('Diese Seite gibt es nicht')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Zur Lage der Community' })).toBeInTheDocument()
     expect(abrufe).toEqual([])

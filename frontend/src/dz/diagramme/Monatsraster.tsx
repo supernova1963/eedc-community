@@ -1,6 +1,10 @@
 // Monatsraster (Ertrag gegen Soll): Zeile je Jahr, Feld je Monat, sieben Farbstufen um 100 % wie im Mockup. Ein Feld
 // ohne Wert (unter der Mindestgruppe oder nicht in der Antwort) bleibt leer; der vorläufige Monat ist gekennzeichnet.
 // Die Farben stehen als Variablen in dz.css (hell und dunkel), hier nur die Stufe als Klasse.
+// Schmaler als das Raster (Telefonbreite): der Schiebebereich steht beim Öffnen am rechten Rand, damit die jüngsten
+// Monate sichtbar sind; die Spalte mit dem Jahr bleibt beim Schieben stehen (dz.css, `.raster-rahmen`).
+import { useLayoutEffect, useRef } from 'react'
+
 import { monatsKuerzel, zahl } from '../format'
 import type { MonatsWert } from '../typen'
 import { useMindestgruppe, wertSatz, zahlOderLuecke } from '../wert'
@@ -26,14 +30,21 @@ export function Monatsraster({ zellen, vorlaeufig, beschreibung }: Props) {
   const jahre = Array.from(new Set(zellen.map((z) => z.monat.slice(0, 4))))
   const je = new Map(zellen.map((z) => [z.monat, z]))
   const prozent = (x: number) => `${zahl(x)} % des Solls`
+  const rahmen = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const r = rahmen.current
+    if (r) r.scrollLeft = r.scrollWidth
+  }, [zellen.length])
   return (
     <div className="raster">
-      <div className="hm" style={{ gridTemplateColumns: '44px repeat(12, minmax(0, 1fr))' }} role="img" aria-label={beschreibung}>
-        <div className="hl" />
-        {Array.from({ length: 12 }, (_, i) => <div className="hl kopf" key={i}>{monatsKuerzel(i + 1)}</div>)}
-        {jahre.map((jahr) => (
-          <Zeile key={jahr} jahr={jahr} je={je} vorlaeufig={vorlaeufig} satz={(z) => wertSatz(z, prozent, m)} />
-        ))}
+      <div className="raster-rahmen" ref={rahmen}>
+        <div className="hm" style={{ gridTemplateColumns: '44px repeat(12, minmax(0, 1fr))' }} role="img" aria-label={beschreibung}>
+          <div className="hl jahr" />
+          {Array.from({ length: 12 }, (_, i) => <div className="hl kopf" key={i}>{monatsKuerzel(i + 1)}</div>)}
+          {jahre.map((jahr) => (
+            <Zeile key={jahr} jahr={jahr} je={je} vorlaeufig={vorlaeufig} satz={(z) => wertSatz(z, prozent, m)} />
+          ))}
+        </div>
       </div>
       <div className="ramp" aria-hidden="true">
         <span>unter Soll</span>
@@ -50,7 +61,7 @@ function Zeile({ jahr, je, vorlaeufig, satz }: {
 }) {
   return (
     <>
-      <div className="hl">{jahr}</div>
+      <div className="hl jahr">{jahr}</div>
       {Array.from({ length: 12 }, (_, i) => {
         const monat = `${jahr}-${String(i + 1).padStart(2, '0')}`
         const z = je.get(monat)

@@ -219,6 +219,24 @@ html,body{margin:0}
 .spanne{display:flex;flex-direction:column;gap:4px}
 .hrow .v .wst{display:none} /* die Zeile nennt «übrige» oder die ganze Spanne schon im Namen */
 .hrow.hervor .nm{font-weight:600;color:var(--acc)}
+/* Teil 1 von A4: Rangbalken, deren Wert selbst eine Anlagenzahl ist — eine Zahlenspalte */
+.hrows.eine-zahl .hrow{grid-template-columns:minmax(96px,1.5fr) minmax(0,2fr) 52px}
+/* Schritt A4: Tabellen der Seiten (markierte Zeile, Durchschnitt als kleine Zeile in der Zelle), Kurzkarten */
+.tb tr.hervor td:first-child{font-weight:600;color:var(--acc)}
+.tb .tb-zus{display:block;font-size:11.5px;color:var(--tx2);font-weight:400}
+.tb .unter{white-space:normal}
+.kurz .more{margin-top:auto}
+.sw.akt{background:var(--acc)}
+/* Schritt A4: die Navigation bleibt eine Zeile und schiebt seitlich, wenn sie nicht passt (Kopf.tsx zeigt den gewählten
+   Eintrag); schmal stehen Marke und Umschalter oben, die Navigation darunter über die ganze Breite. */
+.nav{flex-wrap:nowrap;overflow-x:auto;min-width:0;position:relative;scrollbar-width:thin}
+.nav a{white-space:nowrap;flex:0 0 auto}
+@media (max-width:900px){
+  .topin{flex-wrap:wrap;gap:0 16px}
+  .brand{order:1}
+  .thema{order:2;margin-left:auto}
+  .nav{order:3;flex:1 0 100%;margin:0 -10px}
+}
 .unter-zeile{display:flex;align-items:center;height:auto;font-size:12.5px}
 .note.fehler{border-style:solid;border-color:var(--acc)}
 .note.fehler p{margin:0 0 10px}
@@ -243,6 +261,11 @@ html,body{margin:0}
 .dz .pkt-akt{fill:var(--acc);stroke:var(--s1)}
 .dz .pkt-mute{fill:var(--mute);stroke:var(--s1)}
 .dz .fadenkreuz{stroke:var(--line2);stroke-width:1px}
+/* Schritt A4: mittlere Hälfte als Fläche unter der Linie (Linie.tsx, `band`) */
+.dz .band-akt .recharts-area-area{fill:var(--acc);fill-opacity:.18}
+.dz .band-c1 .recharts-area-area{fill:var(--c1);fill-opacity:.2}
+.dz .pkt-c1{fill:var(--c1);stroke:var(--s1)}.dz .pkt-c2{fill:var(--c2);stroke:var(--s1)}
+.dz .pkt-c3{fill:var(--c3);stroke:var(--s1)}.dz .pkt-c4{fill:var(--c4);stroke:var(--s1)}
 .dz .recharts-surface:focus{outline:none}
 .dz .recharts-wrapper:focus-within{outline:2px solid var(--acc);outline-offset:2px;border-radius:4px}
 /* Schritt A3: Durchschnitt als kleine Zeile unter dem Median, Satz zum Zeitraum */
@@ -266,8 +289,11 @@ html,body{margin:0}
 .hc.s6,.ramp i.s6{background:var(--div6);color:var(--divt6)}
 .ramp{flex-wrap:wrap}
 .ramp-mitte{margin-left:auto}
-.raster{display:flex;flex-direction:column;gap:10px;overflow-x:auto}
+.raster{display:flex;flex-direction:column;gap:10px;min-width:0}
+/* Teil 1 von A4: nur das Raster schiebt; beim Öffnen steht es am rechten Rand (Monatsraster.tsx), das Jahr bleibt stehen */
+.raster-rahmen{overflow-x:auto;min-width:0}
 .raster .hm{min-width:420px}
+.hm .hl.jahr{position:sticky;left:0;z-index:1;background:var(--s1)}
 .segbar .nur{background:var(--c1);color:var(--segtx)}
 .segbar .dazu{background:var(--c2);color:var(--segtx)}
 .tip{background:var(--s2);border:1px solid var(--line2);border-radius:6px;padding:8px 10px;font-size:12.5px;color:var(--tx);display:flex;flex-direction:column;gap:4px;min-width:170px}

@@ -1,11 +1,13 @@
 // Linie (Recharts): Fadenkreuz und Werte-Anzeige am Zeiger und per Tastatur (Pfeiltasten, `accessibilityLayer`).
 // Die Anzeige nennt je Reihe Wert, Einheit und Anlagenzahl; ein Punkt unter der Mindestgruppe ist eine Lücke in
 // der Linie, die Anzeige sagt «weniger als 3 Anlagen». Ein Punkt, den die Antwort nicht trägt, fehlt ganz.
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+// Mit `band` zeichnet die Linie zu einer Reihe die mittlere Hälfte der Anlagen (Quartile aus der Antwort) als Fläche —
+// nur, wo die Antwort Quartile trägt (ab `kopf.quartile_ab` Anlagen); gerechnet wird nichts.
+import { Area, CartesianGrid, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 import { zahl } from '../format'
 import type { Wert } from '../typen'
-import { WertText, zahlOderLuecke } from '../wert'
+import { WertText, lageWerte, zahlOderLuecke } from '../wert'
 
 export interface LinienReihe {
   schluessel: string
@@ -35,6 +37,8 @@ interface Props {
   tickFormat?: (x: string) => string
   /** Anlagenzahl in der Werte-Anzeige (aus, wenn der Wert selbst eine Anlagenzahl ist). */
   mitAnzahl?: boolean
+  /** Schlüssel der Reihe, deren mittlere Hälfte (Quartile der Antwort) als Fläche erscheint. */
+  band?: string
 }
 
 function Anzeige({ punkte, reihen, format, mitAnzahl, active, label }: Props & { active?: boolean; label?: string }) {
@@ -58,24 +62,32 @@ function Anzeige({ punkte, reihen, format, mitAnzahl, active, label }: Props & {
 }
 
 /** Ein Punkt ohne Nachbarn in der Linie (Lücken links und rechts) wäre ohne Marke unsichtbar. */
-function einzeln(daten: Record<string, string | number | null>[], schluessel: string, i: number): boolean {
+function einzeln(daten: Record<string, unknown>[], schluessel: string, i: number): boolean {
   const da = (j: number) => typeof daten[j]?.[schluessel] === 'number'
   return da(i) && !da(i - 1) && !da(i + 1)
 }
 
+const BAND = '__band'
+
 export function Linie(props: Props) {
-  const { punkte, reihen, beschreibung, hoehe = 210, ticks, tickFormat } = props
+  const { punkte, reihen, beschreibung, hoehe = 210, ticks, tickFormat, band } = props
   const daten = punkte.map((p) => {
-    const zeile: Record<string, string | number | null> = { x: p.x }
+    const zeile: Record<string, string | number | null | [number, number]> = { x: p.x }
     for (const r of reihen) {
       if (p.werte[r.schluessel] !== undefined) zeile[r.schluessel] = zahlOderLuecke(p.werte[r.schluessel])
     }
+    if (band) {
+      const l = lageWerte(p.werte[band])
+      zeile[BAND] = l && l.q1 !== undefined && l.q3 !== undefined ? [l.q1, l.q3] : null
+    }
     return zeile
   })
+  const Diagramm = band ? ComposedChart : LineChart
+  const bandFarbe = reihen.find((r) => r.schluessel === band)?.farbe ?? 'akt'
   return (
     <div className="linie">
       <ResponsiveContainer width="100%" height={hoehe} initialDimension={{ width: 600, height: hoehe }}>
-        <LineChart
+        <Diagramm
           data={daten}
           margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
           accessibilityLayer
@@ -85,6 +97,10 @@ export function Linie(props: Props) {
           <CartesianGrid vertical={false} />
           <XAxis dataKey="x" ticks={ticks} tickFormatter={tickFormat} interval={ticks ? 0 : 'preserveStartEnd'} tickLine={false} />
           <YAxis width={44} tickFormatter={(v: number) => zahl(v)} axisLine={false} tickLine={false} allowDecimals={false} />
+          {band ? (
+            <Area dataKey={BAND} type="linear" className={`band-${bandFarbe}`} stroke="none" isAnimationActive={false}
+              connectNulls={false} activeDot={false} name="mittlere Hälfte" />
+          ) : null}
           <Tooltip
             cursor={{ className: 'fadenkreuz' }}
             isAnimationActive={false}
@@ -105,7 +121,7 @@ export function Linie(props: Props) {
               isAnimationActive={false}
             />
           ))}
-        </LineChart>
+        </Diagramm>
       </ResponsiveContainer>
     </div>
   )

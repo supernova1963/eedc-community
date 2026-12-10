@@ -1,4 +1,4 @@
-"""Nachmessung an der Kopie des Bestands — «Community-Site: Neu» (Schritt A1, erweitert in A2b und A3, 10.12.2026).
+"""Nachmessung an der Kopie des Bestands — «Community-Site: Neu» (Schritt A1, erweitert in A2b, A3 und A4, 10.12.2026).
 
 Läuft **nur** gegen die lokale PostgreSQL-Kopie (Zugang ``~/.config/eedc-community-kopie/zugang.env``,
 Start ``bash ~/claude/eedc-werkzeug/community-kopie/kopie-ziehen.sh start``). Die Kennungen der Kopie sind
@@ -1075,12 +1075,16 @@ async def _dz() -> int:
     await zaehlung.laden()
     erwartung = _Erwartung(zaehlung)
     fehler: list[str] = []
-    from tools import dz_nachmessung_bkw, dz_nachmessung_pv
+    from tools import dz_nachmessung_bkw, dz_nachmessung_jaz, dz_nachmessung_komponenten, dz_nachmessung_pv
 
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url="http://kopie") as client:
         fehler += await _lage(client, zaehlung, erwartung)
         fehler += await dz_nachmessung_pv.pruefen(client, engine, zaehlung, erwartung, VORSCHAU_PFAD_MESSUNG)
         fehler += await dz_nachmessung_bkw.pruefen(client, engine, zaehlung, erwartung, VORSCHAU_PFAD_MESSUNG)
+        jaz_fehler, jaz_monat = await dz_nachmessung_jaz.pruefen(engine, erwartung.ende[2], zaehlung._jetzt_index())
+        fehler += jaz_fehler
+        fehler += await dz_nachmessung_komponenten.pruefen(client, engine, zaehlung, erwartung, VORSCHAU_PFAD_MESSUNG,
+                                                           jaz_monat)
     await engine.dispose()
     print(f"dz: {len(fehler)} Fehler; {time.monotonic() - beginn:.1f} s")
     for f in fehler[:40]:

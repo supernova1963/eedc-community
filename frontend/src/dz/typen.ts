@@ -114,6 +114,20 @@ export interface Ausstattung {
   balkonkraftwerk: Wert
 }
 
+/** Die drei Kurzkarten auf «Lage» (Schritt A4): dieselben Werte wie die Seiten, für die Auswahl der Seite «Lage».
+ *  Lagen im Zeitraum sind bei «Gesamt» `null`. */
+export interface Kurzkarten {
+  speicher: { anteil: Wert; kapazitaet_kwh: Wert; wirkungsgrad: Wert | null }
+  waermepumpe: { anteil: Wert; arbeitszahl: Wert | null; strom_kwh: Wert | null }
+  emobilitaet: {
+    anteil_eauto: Wert
+    anteil_wallbox: Wert
+    ladung_wallbox_kwh: Wert | null
+    pv_anteil_wallbox: Wert | null
+    verbrauch_je_100km: Wert | null
+  }
+}
+
 export interface LageAntwort {
   kopf: Kopf
   filter: FilterAntwort
@@ -123,6 +137,7 @@ export interface LageAntwort {
   jahresertrag_nach_region: JahresertragNachRegion
   anlagen_mit_daten: MonatsWert[]
   ausstattung: Ausstattung
+  kurzkarten: Kurzkarten
 }
 
 // ── Seite «Photovoltaik» (backend/api/dz_photovoltaik.py) ──────────────────────────────────────────────
@@ -186,7 +201,98 @@ export interface BalkonkraftwerkAntwort {
   }
   erzeugung_je_monat: Jahresgang | null
   balkon_gegen_dach: { jahr: number; monate: { monat: string; balkon: Wert; dach: Wert }[] } | null
-  verbreitung_nach_region: JahresertragNachRegion
+  /** Zeilen der Regionen-Reihe; `regionen_ohne_wert` zählt die Regionen ohne Wert (keine Anlagenzahl). */
+  verbreitung_nach_region: JahresertragNachRegion & { regionen_ohne_wert: number }
   nach_groesse: { klassen: Saeule[]; ohne_angabe: Wert; markiert: string | null }
   allein_oder_zusaetzlich: { nur_balkonkraftwerk: Wert; zusaetzlich: Wert; ohne_angabe: Wert }
+}
+
+// ── Seiten «Speicher», «Wärmepumpe», «E-Mobilität» (backend/api/dz_speicher.py, dz_waermepumpe.py, dz_emobilitaet.py) ──
+
+/** Filter einer Seite mit eigenem Filter: Zeitraum, Anlagenzahl der Gruppe, wählbare Werte. */
+interface SeitenFilter<O> {
+  z: string
+  anlagen: Wert
+  zeitraum: Zeitraum
+  optionen: O & { monate: string[]; jahre: string[] }
+}
+
+export interface Kapazitaetsklasse {
+  k: string
+  name: string
+  status: string
+}
+
+/** Lage einer Menge je Anlage im Zeitraum (`null` bei «Gesamt») und ihre Summe (Summe der gezeigten Monatszellen). */
+export interface LageUndSumme {
+  lage: Groesse | null
+  summe: Wert
+}
+
+export interface SpeicherAntwort {
+  kopf: Kopf
+  filter: SeitenFilter<{ klassen: Kapazitaetsklasse[] }> & { k: string | null }
+  kennzahlen: {
+    anteil: Wert
+    kapazitaet_kwh: { lage: Wert; summe: Wert }
+    speicher_je_kwp: Wert
+    /** `ausserhalb`: Anlagen, deren Wert außerhalb des Bandes liegt (zählen nicht). */
+    wirkungsgrad: (Groesse & { ausserhalb: Wert }) | null
+    zyklen: Groesse | null
+    geladen_kwh: Wert
+    entladen_kwh: Wert
+  }
+  nach_kapazitaet: {
+    klassen: { klasse: string; name: string; anlagen: Wert; wirkungsgrad: Wert | null; zyklen: Wert | null }[]
+    markiert: string | null
+  }
+  kapazitaet_verteilung: { klassen: Saeule[]; markiert: string | null }
+  autarkie_nach_speicher: { jahr: number; linien: { klasse: string; name: string; monate: MonatsWert[] }[] } | null
+  je_monat: { wirkungsgrad: Jahresgang | null; zyklen: Jahresgang | null }
+}
+
+export interface Bauart {
+  w: string
+  name: string
+}
+
+export interface WaermepumpeAntwort {
+  kopf: Kopf
+  filter: SeitenFilter<{ bauarten: Bauart[] }> & { w: string | null }
+  kennzahlen: {
+    anteil: Wert
+    arbeitszahl: Groesse | null
+    strom_kwh: LageUndSumme
+    waerme_kwh: LageUndSumme
+  }
+  nach_bauart: { bauarten: (Bauart & { anlagen: Wert; arbeitszahl: Wert | null })[]; markiert: string | null }
+  nach_region: JahresertragNachRegion | null
+  arbeitszahl_je_monat: Jahresgang | null
+  strom_je_monat: Jahresgang | null
+}
+
+export interface EmobilitaetAntwort {
+  kopf: Kopf
+  filter: { z: string; zeitraum: Zeitraum; optionen: { monate: string[]; jahre: string[] } }
+  kennzahlen: {
+    anteil_eauto: Wert
+    anteil_wallbox: Wert
+    km: Wert
+    ladung_wallbox_kwh: Wert
+    ladung_eauto_kwh: Wert
+    km_je_anlage: Groesse | null
+    ladung_eauto_kwh_je_anlage: Groesse | null
+    pv_anteil_eauto: Groesse | null
+    ladung_wallbox_kwh_je_anlage: Groesse | null
+    pv_anteil_wallbox: Groesse | null
+    verbrauch_je_100km: Groesse | null
+    ladevorgaenge: Groesse | null
+    energie_je_ladevorgang_kwh: Groesse | null
+  }
+  nach_fahrleistung: {
+    klassen: { klasse: string; name: string; anlagen: Wert; pv_anteil_eauto: Wert | null; verbrauch_je_100km: Wert | null }[]
+  }
+  pv_anteil_wallbox_je_monat: Jahresgang | null
+  verbrauch_je_monat: Jahresgang | null
+  ladevorgaenge_je_monat: { ladevorgaenge: Jahresgang | null; energie_je_ladevorgang: Jahresgang | null }
 }

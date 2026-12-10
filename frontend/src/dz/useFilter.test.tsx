@@ -36,7 +36,7 @@ const adresse = () => new URLSearchParams(screen.getByTestId('adresse').textCont
 describe('useFilter', () => {
   it('liest, schreibt, lässt fremde Parameter stehen, Vorgabe nicht in der Adresse, Zurück', () => {
     starten('/?anlage=fremd&z=12m')
-    expect(JSON.parse(screen.getByTestId('filter').textContent!)).toEqual({ z: '12m', r: null, g: null, b: null })
+    expect(JSON.parse(screen.getByTestId('filter').textContent!)).toEqual({ z: '12m', r: null, g: null, b: null, k: null, w: null })
     expect(screen.getByTestId('anlage').textContent).toBe('true')
 
     act(() => setzen({ r: 'BY' }))
@@ -60,9 +60,9 @@ describe('useFilter', () => {
     expect(adresse().has('r')).toBe(false)
   })
 
-  it('Gegenprobe: ohne Filter in der Adresse sind alle vier Vorgabe, kein Hinweis auf eine Anlage', () => {
+  it('Gegenprobe: ohne Filter in der Adresse sind alle Vorgabe, kein Hinweis auf eine Anlage', () => {
     starten('/')
-    expect(JSON.parse(screen.getByTestId('filter').textContent!)).toEqual({ z: null, r: null, g: null, b: null })
+    expect(JSON.parse(screen.getByTestId('filter').textContent!)).toEqual({ z: null, r: null, g: null, b: null, k: null, w: null })
     expect(screen.getByTestId('anlage').textContent).toBe('false')
     expect(screen.getByTestId('adresse').textContent).toBe('')
   })

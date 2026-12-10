@@ -4,10 +4,15 @@
   (``core/spez_ertrag.nur_abgeschlossene_monate``).
 * **Unmögliche Mengen zählen nicht** — über die ``…_zaehlt_zeile``-Prädikate aus ``core/mengen_plausibel``
   (Regel W und V; keine Regel ist hier kopiert): Wärmepumpen-Strom nur, wo ``wp_strom_zaehlt_zeile``,
-  Wärme (Heizung + Warmwasser) nur, wo ``wp_waerme_zaehlt_zeile`` gilt. Gespeichert bleibt alles.
-  Für ``autarkie_prozent`` und ``eigenverbrauch_prozent`` gibt es dort kein Prädikat; jede Zeile mit Wert zählt.
-  Erzeugung, Eigenverbrauch, Kilometer, Soll und Erzeugung des Balkonkraftwerks sind keine Regel-Felder (Docstring
-  des Moduls).
+  Wärme (Heizung + Warmwasser) nur, wo ``wp_waerme_zaehlt_zeile`` gilt; die Ladung der Wallbox nur, wo
+  ``wallbox_zaehlt_zeile``, die Ladung des E-Autos nur, wo ``eauto_ladung_zaehlt_zeile`` gilt (Schritt A4). Ein Feld,
+  das nicht zählt, steht hier als ``None`` und mit ihm seine Teilmengen (PV-Teil der Wallbox-Ladung, PV-Teil der
+  E-Auto-Ladung). Gespeichert bleibt alles. Für ``autarkie_prozent`` und ``eigenverbrauch_prozent`` gibt es dort kein
+  Prädikat; jede Zeile mit Wert zählt. Erzeugung, Eigenverbrauch, **Kilometer** (sie bleiben als Menge stehen, auch
+  wenn die Ladung des Monats nicht zählt), Soll, Erzeugung des Balkonkraftwerks, Ladung und Entladung des Speichers
+  und die Zahl der Ladevorgänge sind keine Regel-Felder (Docstring des Moduls).
+* **Arbeitszahl** (Schritt A4): ``wp_jaz`` trägt die Teile der Zeile nur, wo ``core/wp_jaz.traegt_arbeitszahl_zeile``
+  gilt (P12, Plausibilität, Zeitraum, N-832); die Arbeitszahl selbst bildet nur ``core/wp_jaz.jaz_aus_zeilen``.
 * **Jahresertrag je Anlage** aus ``core/spez_ertrag.lade_spez_jahresertraege`` — keine eigene Formel.
 
 Der Speicher ist je Prozess; ``zuruecksetzen()`` leert ihn (Tests).
@@ -23,8 +28,11 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.mengen_plausibel import wp_strom_zaehlt_zeile, wp_waerme_zaehlt_zeile
+from core.mengen_plausibel import (
+    eauto_ladung_zaehlt_zeile, wallbox_zaehlt_zeile, wp_strom_zaehlt_zeile, wp_waerme_zaehlt_zeile,
+)
 from core.spez_ertrag import SpezJahresertrag, lade_spez_jahresertraege, nur_abgeschlossene_monate
+from core.wp_jaz import traegt_arbeitszahl_zeile
 from models import Anlage, Monatswert
 
 #: So lange gilt ein geladener Bestand (Sekunden).
@@ -48,6 +56,22 @@ class AnlageZeile:
     hat_eauto: bool
     hat_wallbox: bool
     hat_balkonkraftwerk: bool
+    #: Bauart der Wärmepumpe (``luft_wasser`` …), ``None`` ohne Angabe.
+    wp_art: str | None = None
+    #: ``keine`` · ``aktiv`` · ``passiv``; ``None`` Altbestand (zählt nicht als passiv).
+    kuehlung_art: str | None = None
+
+
+@dataclass(frozen=True)
+class JazZeile:
+    """Die Teile einer Monatszeile, aus denen ``core/wp_jaz.jaz_aus_zeilen`` die Arbeitszahl bildet (Namen wie im
+    Modell, damit ``funktionsfremd_abzug_zeile`` sie liest)."""
+
+    wp_stromverbrauch_kwh: float | None
+    wp_heizwaerme_kwh: float | None
+    wp_warmwasser_kwh: float | None
+    wp_strom_funktionsfremd_abzug_kwh: float | None
+    wp_strom_kuehlen_kwh: float | None
 
 
 @dataclass(frozen=True)
@@ -67,6 +91,18 @@ class MonatsZeile:
     soll_ertrag_kwh: float | None
     #: Erzeugung des Balkonkraftwerks (in ``ertrag_kwh`` enthalten, ``schemas.py``).
     bkw_erzeugung_kwh: float | None
+    # ── Schritt A4 ──
+    speicher_ladung_kwh: float | None = None
+    speicher_entladung_kwh: float | None = None
+    #: Teile der Arbeitszahl, nur wenn die Zeile eine trägt (``core/wp_jaz.traegt_arbeitszahl_zeile``).
+    wp_jaz: JazZeile | None = None
+    #: Ladung des E-Autos (gesamt) und ihr PV-Teil — ``None``, wenn die Ladung nach Regel V nicht zählt.
+    eauto_ladung_kwh: float | None = None
+    eauto_ladung_pv_kwh: float | None = None
+    #: Ladung an der Wallbox und ihr PV-Teil — ``None``, wenn die Ladung nach Regel V nicht zählt.
+    wallbox_ladung_kwh: float | None = None
+    wallbox_ladung_pv_kwh: float | None = None
+    wallbox_ladevorgaenge: int | None = None
 
 
 @dataclass
@@ -105,6 +141,7 @@ async def _laden(db: AsyncSession) -> Bestand:
             hat_speicher=a.speicher_kwh is not None and a.speicher_kwh > 0,
             hat_waermepumpe=bool(a.hat_waermepumpe), hat_eauto=bool(a.hat_eauto),
             hat_wallbox=bool(a.hat_wallbox), hat_balkonkraftwerk=bool(a.hat_balkonkraftwerk),
+            wp_art=a.wp_art, kuehlung_art=a.kuehlung_art,
         )
         for a in anlagen_orm
     }
@@ -115,12 +152,24 @@ async def _laden(db: AsyncSession) -> Bestand:
         anlage = orm_je_id.get(mw.anlage_id)
         strom = mw.wp_stromverbrauch_kwh if wp_strom_zaehlt_zeile(mw, anlage) else None
         waerme = _waerme(mw) if wp_waerme_zaehlt_zeile(mw) else None
+        wallbox = wallbox_zaehlt_zeile(mw, anlage)
+        eauto = eauto_ladung_zaehlt_zeile(mw, anlage)
+        jaz = JazZeile(mw.wp_stromverbrauch_kwh, mw.wp_heizwaerme_kwh, mw.wp_warmwasser_kwh,
+                       mw.wp_strom_funktionsfremd_abzug_kwh, mw.wp_strom_kuehlen_kwh) \
+            if traegt_arbeitszahl_zeile(mw, anlage) else None
         monate.append(MonatsZeile(
             anlage_id=mw.anlage_id, monat=(mw.jahr, mw.monat), ertrag_kwh=mw.ertrag_kwh,
             eigenverbrauch_kwh=mw.eigenverbrauch_kwh, wp_strom_kwh=strom, wp_waerme_kwh=waerme,
             eauto_km=mw.eauto_km, autarkie_prozent=mw.autarkie_prozent,
             eigenverbrauch_prozent=mw.eigenverbrauch_prozent, soll_ertrag_kwh=mw.soll_ertrag_kwh,
             bkw_erzeugung_kwh=mw.bkw_erzeugung_kwh,
+            speicher_ladung_kwh=mw.speicher_ladung_kwh, speicher_entladung_kwh=mw.speicher_entladung_kwh,
+            wp_jaz=jaz,
+            eauto_ladung_kwh=mw.eauto_ladung_gesamt_kwh if eauto else None,
+            eauto_ladung_pv_kwh=mw.eauto_ladung_pv_kwh if eauto else None,
+            wallbox_ladung_kwh=mw.wallbox_ladung_kwh if wallbox else None,
+            wallbox_ladung_pv_kwh=mw.wallbox_ladung_pv_kwh if wallbox else None,
+            wallbox_ladevorgaenge=mw.wallbox_ladevorgaenge,
         ))
     jahresertrag = await lade_spez_jahresertraege(db)
     return Bestand(anlagen=anlagen, monate=monate, jahresertrag=jahresertrag,

@@ -231,3 +231,21 @@ def test_reihe_ueber_monate_je_monat_eigene_zelle_oder_rest():
     # Keine eigene Zelle in keinem Monat → die Zeile «übrige».
     nur_jan = gruppen.reihe_ueber_monate({(2024, 1): jan}, gruppe.get, ["A", "B", "C"], "B")
     assert (nur_jan.status, nur_jan.summe) == ("uebrige", 13.0)
+
+
+def test_zusammenlegung_kapazitaet_und_fahrleistung():
+    """Schritt A4: die zwei neuen Klassenreihen — Grenzen «bis einschließlich», Zusammenlegung nach §5 (erfundene
+    Besetzungen)."""
+    k = gruppen.SPEICHER_KAPAZITAET
+    assert k.grenzen == (5, 8, 10, 15, 20) and k.index(5.0) == 0 and k.index(5.01) == 1 and k.index(20.01) == 5
+    klassen = gruppen.zusammenlegen(k, [10, 10, 2, 10, 10, 1])
+    # oben: «über 20» (1) geht mit «über 15 bis 20» auf; innen: «über 8 bis 10» (2) mit dem kleineren Nachbarn (Gleichstand:
+    # dem unteren).
+    assert _schluessel(klassen) == ["bis-5", "5-10", "10-15", "ueber-15"]
+    assert klassen[-1].name == "über 15 kWh" and klassen[1].status == gruppen.STATUS_ZUSAMMENGELEGT
+    # Gegenprobe: jede Klasse mit drei bleibt stehen.
+    assert len(gruppen.zusammenlegen(k, [3, 3, 3, 3, 3, 3])) == 6
+    f = gruppen.FAHRLEISTUNG
+    assert f.index(500.0) == 0 and f.index(500.5) == 1 and f.index(1000.0) == 1 and f.index(1000.1) == 2
+    assert _schluessel(gruppen.zusammenlegen(f, [2, 10, 20])) == ["bis-1000", "ueber-1000"]
+    assert [x.name for x in gruppen.zusammenlegen(f, [3, 10, 20])] == ["bis 500 km", "über 500 bis 1 000 km", "über 1 000 km"]

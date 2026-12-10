@@ -44,3 +44,32 @@ def je_kwp(kwh: float, kwp: float) -> float:
 def quote_gegen_soll(ertrag_kwh: float, soll_kwh: float) -> float:
     """Ertrag gegen das langjährige Soll der Anlage, in Prozent (Soll über null; der Aufrufer wählt die Zeilen)."""
     return 100.0 * ertrag_kwh / soll_kwh
+
+
+# ── Schritt A4: Speicher, E-Mobilität (die Arbeitszahl steht nur in core/wp_jaz.py) ──────────────────────
+
+
+def prozent_von(teil: float, ganzes: float) -> float:
+    """Ein Teil gegen sein Ganzes in Prozent (Ganzes über null; der Aufrufer wählt die Zeilen): Speicher-Wirkungsgrad
+    (Entladung ÷ Ladung) und PV-Anteil einer Ladung (PV-Teil ÷ Ladung)."""
+    return 100.0 * teil / ganzes
+
+
+def vollzyklen(entladung_kwh: float, kapazitaet_kwh: float) -> float:
+    """Vollzyklen als Näherung: Entladung ÷ Kapazität des Speichers (Kapazität über null)."""
+    return entladung_kwh / kapazitaet_kwh
+
+
+def verbrauch_je_100km(ladung_kwh: float, km: float) -> float:
+    """Verbrauch des E-Autos aus Ladung und Kilometern, kWh je 100 km (Kilometer über null; mit Ladeverlusten)."""
+    return 100.0 * ladung_kwh / km
+
+
+def energie_je_ladevorgang(ladung_kwh: float, ladevorgaenge: float) -> float:
+    """Ladung an der Wallbox je Ladevorgang, kWh (Ladevorgänge über null)."""
+    return ladung_kwh / ladevorgaenge
+
+
+def mittel_je_monat(werte: Sequence[float]) -> float:
+    """Durchschnitt einer Monatsmenge über die Monate, die sie tragen (Fahrleistung je Monat einer Anlage)."""
+    return statistics.fmean(werte)

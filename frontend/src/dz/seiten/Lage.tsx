@@ -3,6 +3,7 @@
 // Durchschnitt aus Werten der Antwort. Was die Antwort nicht trägt, erscheint nicht (kein «Höchster Wert einer Anlage»,
 // §2 Regel 6).
 import { useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 
 import { useRoute } from '../api'
 import { Messbalken, Rangbalken, Spanne, type RangZeile } from '../diagramme/Balken'
@@ -259,6 +260,59 @@ function Ausstattung({ a }: { a: LageAntwort }) {
   )
 }
 
+/** Eine Lage im Zeitraum der Kurzkarte: Median mit Anlagenzahl, Durchschnitt als kleiner Zusatz; bei «Gesamt» `null`. */
+function KurzZeile({ name, w, format }: { name: string; w: Wert | null; format: (x: number) => string }) {
+  if (w === null) return <Kennzeile name={name}><span className="unter">kein Wert je Anlage</span></Kennzeile>
+  const d = durchschnitt(w)
+  return (
+    <Kennzeile name={`${name}, Median`} danach={zahlOderLuecke(d) !== null ? <>Durchschnitt <WertText w={d} format={format} mitAnzahl={false} /></> : undefined}>
+      <WertText w={w} format={format} />
+    </Kennzeile>
+  )
+}
+
+/** Unterzeile einer Kurzkarte: «80 von 100 Anlagen» aus der Form der Ausstattung — oder «weniger als 3 Anlagen». */
+function vonSatz(w: Wert, mindestgruppe: number): string {
+  return w.status !== 'unter_mindestgruppe' ? `${zahl(w.n)} von ${anlagen(w.von ?? 0)}` : `weniger als ${mindestgruppe} Anlagen`
+}
+
+/** Die drei Kurzkarten (Schritt A4): dieselben Werte wie die Seiten, für die Auswahl dieser Seite. Jede Karte verlinkt auf
+ *  ihre Seite; die Adresse (Zeitraum, Region, Größe) geht mit. */
+function Kurzkarten({ a }: { a: LageAntwort }) {
+  const { search } = useLocation()
+  const k = a.kurzkarten
+  const zr = a.filter.zeitraum
+  const m = a.kopf.mindestgruppe
+  const im = `Werte je Anlage ${zeitraumText(zr)}`
+  return (
+    <div className="g g3 kurzkarten">
+      <Flaeche klasse="p kurz" titel="Speicher" unter={<>Anlagen mit Speicher: {vonSatz(k.speicher.anteil, m)}<br />{im}</>}>
+        <div>
+          <KurzZeile name="Kapazität" w={k.speicher.kapazitaet_kwh} format={(x) => mitEinheit(x, 'kWh', 1)} />
+          <KurzZeile name="Wirkungsgrad" w={k.speicher.wirkungsgrad} format={(x) => prozent(x)} />
+        </div>
+        <Link className="more" to={{ pathname: '/speicher', search }}>Zum Thema Speicher →</Link>
+      </Flaeche>
+      <Flaeche klasse="p kurz" titel="Wärmepumpe" unter={<>Anlagen mit Wärmepumpe: {vonSatz(k.waermepumpe.anteil, m)}<br />{im}</>}>
+        <div>
+          <KurzZeile name="Arbeitszahl" w={k.waermepumpe.arbeitszahl} format={(x) => zahl(x, 2)} />
+          <KurzZeile name="Strom" w={k.waermepumpe.strom_kwh} format={(x) => mitEinheit(x, 'kWh')} />
+        </div>
+        <Link className="more" to={{ pathname: '/waermepumpe', search }}>Zum Thema Wärmepumpe →</Link>
+      </Flaeche>
+      <Flaeche klasse="p kurz" titel="E-Mobilität"
+        unter={<>Anlagen mit E-Auto: {vonSatz(k.emobilitaet.anteil_eauto, m)} · mit Wallbox: {vonSatz(k.emobilitaet.anteil_wallbox, m)}<br />{im}</>}>
+        <div>
+          <KurzZeile name="Ladung an der Wallbox" w={k.emobilitaet.ladung_wallbox_kwh} format={(x) => mitEinheit(x, 'kWh')} />
+          <KurzZeile name="Davon aus PV" w={k.emobilitaet.pv_anteil_wallbox} format={(x) => prozent(x)} />
+          <KurzZeile name="Verbrauch je 100 km" w={k.emobilitaet.verbrauch_je_100km} format={(x) => mitEinheit(x, 'kWh', 1)} />
+        </div>
+        <Link className="more" to={{ pathname: '/e-mobilitaet', search }}>Zum Thema E-Mobilität →</Link>
+      </Flaeche>
+    </div>
+  )
+}
+
 function Inhalt({ a, r }: { a: LageAntwort; r: string | null }) {
   return (
     <>
@@ -270,6 +324,7 @@ function Inhalt({ a, r }: { a: LageAntwort; r: string | null }) {
         <Jahresgang a={a} />
         <JahresertragNachRegion a={a} r={r} />
       </div>
+      <Kurzkarten a={a} />
       <div className="row">
         <AnlagenMitDaten a={a} />
         <Ausstattung a={a} />

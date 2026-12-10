@@ -123,7 +123,13 @@ def _balkon_gegen_dach(bestand: Bestand, zr: Zeitraum, gruppe_ids: list[int]) ->
 
 def _verbreitung_nach_region(bestand: Bestand, opt: Optionen) -> dict:
     """Anteil mit Balkonkraftwerk je Zeile der Regionen-Reihe (gezeigte Regionen und «übrige»), unabhängig von ``z``
-    und ``b``; verborgen, wenn weniger als drei eines haben (§2 Regel 12)."""
+    und ``b``; verborgen, wenn weniger als drei eines haben (§2 Regel 12).
+
+    ``regionen_ohne_wert`` (Schritt A4): die Zahl der Regionen, deren Zeile keinen Wert trägt — gezeigte Regionen unter
+    der Mindestgruppe und, wenn «übrige» keinen Wert trägt, deren Regionen; «ohne Zuordnung» (``gruppen.OHNE_ZUORDNUNG``)
+    zählt nicht mit, wie im Kopf (``kopf.regionen``). Eine Zahl der Regionen, keine Anlagenzahl; die Oberfläche lässt die
+    Zeilen ohne Wert weg und nennt diese Zahl.
+    """
 
     def anteil(regionen: set[str], **zusatz) -> dict:
         von = sum(1 for a in bestand.anlagen.values() if a.region in regionen)
@@ -131,11 +137,14 @@ def _verbreitung_nach_region(bestand: Bestand, opt: Optionen) -> dict:
         return antwort.wert(100.0 * mit / von if von else 0.0, mit, stellen=1, von=von, **zusatz)
 
     zeilen = [{"region": r, **anteil({r})} for r in opt.regionen.gezeigt]
+    ohne_wert = sum(1 for z in zeilen if "wert" not in z and z["region"] != gruppen.OHNE_ZUORDNUNG)
     uebrige = None
     if opt.regionen.uebrige.n:
         uebrige = {"region": gruppen.UEBRIGE, "regionen": len(opt.regionen.im_rest),
                    **anteil(set(opt.regionen.im_rest))}
-    return {"regionen": zeilen, "uebrige": uebrige}
+        if "wert" not in uebrige:
+            ohne_wert += sum(1 for r in opt.regionen.im_rest if r != gruppen.OHNE_ZUORDNUNG)
+    return {"regionen": zeilen, "uebrige": uebrige, "regionen_ohne_wert": ohne_wert}
 
 
 def _nach_groesse(bestand: Bestand, klassen: list[gruppen.Klasse], gewaehlt: gruppen.Klasse | None) -> dict:

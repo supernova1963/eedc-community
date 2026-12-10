@@ -1,5 +1,8 @@
-// Marke «eedc Community» und Navigation wie im Mockup. Die Navigation zeigt nur Seiten, die es gibt (Schritt A3: Lage,
-// Photovoltaik, Balkonkraftwerk); jede weitere kommt mit ihrem Schritt. Dazu der Umschalter hell und dunkel.
+// Marke «eedc Community» und Navigation wie im Mockup. Die Navigation zeigt nur Seiten, die es gibt (Schritt A4: Lage,
+// Photovoltaik, Balkonkraftwerk, Speicher, Wärmepumpe, E-Mobilität); jede weitere kommt mit ihrem Schritt. Dazu der Umschalter hell und dunkel.
+// Die Navigation bleibt eine Zeile; passt sie nicht, schiebt sie seitlich (dz.css), und der gewählte Eintrag steht beim
+// Öffnen im sichtbaren Teil. Schmal (Telefon) stehen Marke und Umschalter in einer Zeile, die Navigation darunter.
+import { useLayoutEffect, useRef } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 
 import type { Thema } from '../thema'
@@ -8,10 +11,22 @@ export const SEITEN = [
   { pfad: '/', name: 'Lage' },
   { pfad: '/photovoltaik', name: 'Photovoltaik' },
   { pfad: '/balkonkraftwerk', name: 'Balkonkraftwerk' },
+  { pfad: '/speicher', name: 'Speicher' },
+  { pfad: '/waermepumpe', name: 'Wärmepumpe' },
+  { pfad: '/e-mobilitaet', name: 'E-Mobilität' },
 ]
 
 export function Kopf({ thema, wechseln }: { thema: Thema; wechseln: () => void }) {
-  const { search } = useLocation()
+  const { search, pathname } = useLocation()
+  const nav = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const n = nav.current
+    const an = n?.querySelector<HTMLElement>('a.on')
+    if (!n || !an) return
+    if (an.offsetLeft < n.scrollLeft || an.offsetLeft + an.offsetWidth > n.scrollLeft + n.clientWidth) {
+      n.scrollLeft = an.offsetLeft - (n.clientWidth - an.offsetWidth) / 2
+    }
+  }, [pathname])
   return (
     <header className="top">
       <div className="wrap topin">
@@ -22,7 +37,7 @@ export function Kopf({ thema, wechseln }: { thema: Thema; wechseln: () => void }
           </svg>
           eedc <span>Community</span>
         </Link>
-        <nav className="nav" aria-label="Themen">
+        <nav className="nav" aria-label="Themen" ref={nav}>
           {SEITEN.map((s) => (
             <NavLink key={s.pfad} to={{ pathname: s.pfad, search }} end className={({ isActive }) => (isActive ? 'on' : undefined)}>
               {s.name}

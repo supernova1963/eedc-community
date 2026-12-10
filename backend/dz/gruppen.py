@@ -160,6 +160,10 @@ BALKONKRAFTWERK = Klassenreihe("balkonkraftwerk", "Wp", (800, 2000))
 SPEICHER_JE_KWP = Klassenreihe("speicher_je_kwp", "kWh je kWp", (0, 0.7, 1.3), ohne_bei_null=True)
 #: Jahresertrag je kWp (``core/spez_ertrag``), Seite «Photovoltaik»: Grenzen 500 bis 1 300 in Schritten von 100.
 JAHRESERTRAG = Klassenreihe("jahresertrag", "kWh/kWp", tuple(range(500, 1301, 100)))
+#: Kapazität des Speichers, ``anlagen.speicher_kwh`` (Seite «Speicher», Filter ``k``; Schritt A4).
+SPEICHER_KAPAZITAET = Klassenreihe("speicher_kapazitaet", "kWh", (5, 8, 10, 15, 20))
+#: Fahrleistung des E-Autos, km je Monat (Durchschnitt der Monate mit Kilometern; Seite «E-Mobilität», Schritt A4).
+FAHRLEISTUNG = Klassenreihe("fahrleistung", "km", (500, 1000))
 
 
 def jahresreihe(erstes: int, letztes: int) -> Klassenreihe:

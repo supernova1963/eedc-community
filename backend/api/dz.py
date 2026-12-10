@@ -1,6 +1,8 @@
-"""Router ``dz`` der neuen Seite — eine Route je Seite (Bau-Konzept §3): «Lage» hier, «Photovoltaik» und
-«Balkonkraftwerk» in eigenen Dateien (``api/dz_photovoltaik.py``, ``api/dz_balkonkraftwerk.py``), alle an diesem
-einen Router.
+"""Router ``dz`` der neuen Seite — eine Route je Seite (Bau-Konzept §3): «Lage» hier, «Photovoltaik»,
+«Balkonkraftwerk», «Speicher», «Wärmepumpe» und «E-Mobilität» in eigenen Dateien (``api/dz_photovoltaik.py``,
+``api/dz_balkonkraftwerk.py``, ``api/dz_speicher.py``, ``api/dz_waermepumpe.py``, ``api/dz_emobilitaet.py``), alle an
+diesem einen Router. Die drei Kurzkarten auf «Lage» (Schritt A4) kommen aus denselben Funktionen wie die drei Seiten
+(``dz/komponenten.kurzkarten``).
 
 Bis zum Umschalten (Schritt A8) hängt der Router **nur** unter dem Vorschau-Pfad (``dz/vorschau.py``);
 ohne ihn ist keine dieser Routen erreichbar.
@@ -21,9 +23,12 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.dz_balkonkraftwerk import get_balkonkraftwerk
+from api.dz_emobilitaet import get_emobilitaet
 from api.dz_photovoltaik import get_photovoltaik
+from api.dz_speicher import get_speicher
+from api.dz_waermepumpe import get_waermepumpe
 from core.database import get_db
-from dz import antwort, gruppen
+from dz import antwort, gruppen, komponenten
 from dz.bestand import AnlageZeile, Bestand, Monat, lade_bestand
 from dz.filter import ART_GESAMT, ART_MONAT, Filter, Optionen, pruefen
 from dz.seite import (
@@ -248,8 +253,12 @@ async def get_lage(
         "jahresertrag_nach_region": _jahresertrag_nach_region(bestand, filt),
         "anlagen_mit_daten": _anlagen_mit_daten(bestand, opt, gruppe_ids),
         "ausstattung": _ausstattung(bestand, gruppe_ids),
+        "kurzkarten": komponenten.kurzkarten(bestand, filt.zeitraum, gruppe_ids),
     }
 
 
 router.add_api_route("/photovoltaik", get_photovoltaik, methods=["GET"])
 router.add_api_route("/balkonkraftwerk", get_balkonkraftwerk, methods=["GET"])
+router.add_api_route("/speicher", get_speicher, methods=["GET"])
+router.add_api_route("/waermepumpe", get_waermepumpe, methods=["GET"])
+router.add_api_route("/emobilitaet", get_emobilitaet, methods=["GET"])

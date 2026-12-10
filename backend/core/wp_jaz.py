@@ -331,3 +331,82 @@ async def durchschnitts_jaz(db: AsyncSession, anlage_ids) -> tuple[float | None,
     if not werte:
         return None, 0
     return sum(werte) / len(werte), len(werte)
+
+
+# ══ Zeilen-Form (bereits geladene Zeilen) — «Community-Site: Neu», Schritt A4, 10.12.2026 ══════════════════
+#
+# Zwei Zugriffsformen, EINE Regel — wie `funktionsfremd_abzug_sql` / `…_zeile`: `anlagen_jaz` und
+# `anlagen_filter` sind die Abfrage-Form, die drei Funktionen unten die Form für Zeilen, die schon geladen sind
+# (Monatsreihen und Gruppen der neuen Seite, `dz/bestand.py`). Sie stehen hier zweimal, weil es zwei
+# Zugriffsformen gibt, **nicht** weil es zwei Regeln gäbe. Wer eine ändert, ändert beide; die Proben
+# (`tests/test_dz_komponenten.py`, Nachmessung `tools/dz_nachmessung_jaz.py`) fahren beide Formen gegeneinander.
+# `api/benchmark.py::get_monats_benchmark` hat seine eigene Zeilen-Form und bleibt, wie sie ist.
+
+
+def traegt_arbeitszahl_zeile(mw, anlage) -> bool:
+    """Diese Monatszeile trägt eine Arbeitszahl — wortgleich zu den Zeilen-Bedingungen von :func:`anlagen_jaz`.
+
+    In der Reihenfolge dort: **P12** (``wp_jaz_belastbar is not False``; ``None`` zählt mit) · Plausibilität
+    (Wärme höchstens ``MONATS_ARBEITSZAHL_MAX`` × (Strom − Abzug), der Abzug nach
+    :func:`funktionsfremd_abzug_zeile`, fehlende Werte als 0 wie ``coalesce``) · **Zeitraum** (Wärme über null) ·
+    **N-832** (``wp_strom_zaehlt_zeile`` aus ``core/mengen_plausibel``, Regel W und V). ``anlage`` ist die
+    Anlage der Zeile (für Regel V; ``None`` gilt dort als «hat Sonstiges»).
+
+    ⛔ Sperrt nur die KENNZAHL, nie die MENGE (E1) — wie die Abfrage-Form.
+    """
+    # Lokal importiert: `mengen_plausibel` liest die Konstanten dieses Moduls.
+    from core.mengen_plausibel import wp_strom_zaehlt_zeile
+
+    waerme = (mw.wp_heizwaerme_kwh or 0) + (mw.wp_warmwasser_kwh or 0)
+    strom = mw.wp_stromverbrauch_kwh or 0
+    return (
+        mw.wp_jaz_belastbar is not False
+        and waerme <= MONATS_ARBEITSZAHL_MAX * (strom - funktionsfremd_abzug_zeile(mw))
+        and waerme > 0
+        and wp_strom_zaehlt_zeile(mw, anlage)
+    )
+
+
+def anlage_zaehlt_zeile(anlage, *, wp_art: str | None = None) -> bool:
+    """Das Anlagen-Prädikat für eine geladene Anlage — wortgleich zu :func:`anlagen_filter`.
+
+    Wärmepumpe vorhanden, **nicht** passiv gekühlt (A5), optional auf eine Bauart eingegrenzt.
+    ``kuehlung_art is None`` ist Altbestand und zählt mit: unbekannt ist nicht passiv.
+    """
+    if anlage.hat_waermepumpe is not True:
+        return False
+    if anlage.kuehlung_art is not None and anlage.kuehlung_art == "passiv":
+        return False
+    if wp_art and anlage.wp_art != wp_art:
+        return False
+    return True
+
+
+def jaz_aus_zeilen(zeilen) -> float | None:
+    """Die Arbeitszahl aus einer Menge tragender Zeilen — wortgleich zum Schluss von :func:`anlagen_jaz`.
+
+    ``zeilen``: Zeilen, für die :func:`traegt_arbeitszahl_zeile` gilt (der Aufrufer wählt sie, wie die
+    ``where``-Bedingungen der Abfrage). Summen wie ``sum`` in SQL (fehlende Werte übergangen; ohne Wert ``None``),
+    der Abzug je Zeile nach :func:`funktionsfremd_abzug_zeile`, begrenzt auf null bis Gesamtstrom. ``None`` heißt
+    «nicht bildbar» und ist keine 0 — ohne Strom, wenn der ganze Strom abzuziehen ist, ohne Wärme.
+    """
+    def summe(werte):
+        werte = [w for w in werte if w is not None]
+        return sum(werte) if werte else None
+
+    zeilen = list(zeilen)
+    strom = summe(z.wp_stromverbrauch_kwh for z in zeilen)
+    if not strom:
+        return None
+    heiz = summe(z.wp_heizwaerme_kwh for z in zeilen)
+    ww = summe(z.wp_warmwasser_kwh for z in zeilen)
+    abzug = summe(funktionsfremd_abzug_zeile(z) for z in zeilen)
+    # Nie negativ, nie größer als der Gesamtstrom (wie in `anlagen_jaz`).
+    abzug = min(max(abzug or 0, 0), max(strom, 0))
+    strom_waerme = strom - abzug
+    if strom_waerme <= 0:
+        return None
+    waerme_gesamt = (heiz or 0) + (ww or 0)
+    if waerme_gesamt <= 0:
+        return None
+    return waerme_gesamt / strom_waerme

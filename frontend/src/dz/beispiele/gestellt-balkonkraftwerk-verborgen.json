@@ -289,7 +289,8 @@
    "n": 4,
    "status": "uebrige",
    "von": 10
-  }
+  },
+  "regionen_ohne_wert": 1
  },
  "nach_groesse": {
   "klassen": [

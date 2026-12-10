@@ -571,6 +571,8 @@ async def test_balkonkraftwerk_flaechen(db, rufe):
     verb = {z["region"]: z for z in a["verbreitung_nach_region"]["regionen"]}
     assert verb["NW"] == {"region": "NW", "wert": 85.7, "n": 6, "status": "ok", "von": 7}
     assert verb["SN"] == {"region": "SN", "status": "unter_mindestgruppe"}
+    # Teil 1 von A4: die Zahl der Regionen ohne Wert (eine Region, nicht ihre zwei Geräte); «übrige» gibt es hier nicht.
+    assert a["verbreitung_nach_region"]["regionen_ohne_wert"] == 1 and a["verbreitung_nach_region"]["uebrige"] is None
     # Nach Größe und «nur Balkonkraftwerk» am Grenzfall (0,9 kWp bei 850 Wp ist zusätzlich).
     assert [(k["klasse"], k["n"]) for k in a["nach_groesse"]["klassen"]] == [("bis-800", 7), ("ueber-800", 4)]
     assert a["nach_groesse"]["ohne_angabe"] == {"status": "unter_mindestgruppe"}
@@ -586,6 +588,15 @@ async def test_balkonkraftwerk_flaechen(db, rufe):
     # Unbekannte Klasse und r/g: 422 bzw. nicht gelesen.
     assert (await rufe("?b=bis-2000", "balkonkraftwerk")).status_code == 422
     assert (await rufe("?r=NW&g=x", "balkonkraftwerk")).status_code == 200
+    # «Regionen ohne Wert» zählt «ohne Zuordnung» nicht mit (wie ``kopf.regionen``): drei Anlagen in XX ohne
+    # Balkonkraftwerk sind eine Zeile ohne Wert, die Zahl bleibt 1 (SN); Gegenprobe: eine weitere Region ohne Wert zählt.
+    for _ in range(3):
+        await _anlage(db, region="XX", kwp=10.0, monate={m: {"ertrag_kwh": 1000.0} for m in m12})
+    verb = (await rufe("", "balkonkraftwerk")).json()["verbreitung_nach_region"]
+    assert {"region": "XX", "status": "unter_mindestgruppe"} in verb["regionen"] and verb["regionen_ohne_wert"] == 1
+    for _ in range(3):
+        await _anlage(db, region="BE", kwp=10.0, monate={m: {"ertrag_kwh": 1000.0} for m in m12})
+    assert (await rufe("", "balkonkraftwerk")).json()["verbreitung_nach_region"]["regionen_ohne_wert"] == 2
 
 
 # ── Gestellte Beispieldateien der Oberfläche (§2 Regel 18) ─────────────────────────────────────────────
@@ -608,36 +619,60 @@ def _gestalt(obj):
     return "zahl" if isinstance(obj, (int, float)) else "text"
 
 
+async def welt_beispiele(db) -> list[tuple[int, int]]:
+    """Die Testwelt der gestellten Beispieldateien (erfundene Zahlen): 14 Anlagen über die 14 jüngsten Monate; gibt die
+    Monate zurück. Den jüngsten Monat melden nur die fünf aus NW: er ist «vorläufig» (5 von 14), «12 Monate» lässt ihn
+    aus. Die fünf aus NW haben ein Balkonkraftwerk, ein E-Auto und eine Wallbox; die aus NW und BY eine Luft-Wasser-, die
+    aus HE eine Sole-Wasser-Wärmepumpe; jede Anlage einen Speicher. Entladung, Wärme und Ladung steigen mit der Nummer der
+    Anlage (Schritt A4: Median und Durchschnitt unterscheiden sich)."""
+    from core.spez_ertrag import jetzt_utc
+
+    jahr, monat = jetzt_utc()
+    letzte = [((jahr * 12 + monat - 1 - k) // 12, (jahr * 12 + monat - 1 - k) % 12 + 1) for k in range(14, 0, -1)]
+    felder = dict(eigenverbrauch_kwh=50.0, eauto_km=100.0, autarkie_prozent=50.0, eigenverbrauch_prozent=70.0,
+                  wp_stromverbrauch_kwh=10.0, wp_heizwaerme_kwh=30.0, netzbezug_kwh=200.0, soll_ertrag_kwh=90.0,
+                  speicher_ladung_kwh=100.0, speicher_entladung_kwh=90.0)
+    wp_art = {"NW": "luft_wasser", "BY": "luft_wasser", "HE": "sole_wasser"}
+    nr = iter(range(14))
+    for region, kwp, anzahl in (("NW", 10.0, 5), ("BY", 20.0, 5), ("HE", 10.0, 3), ("BE", 10.0, 1)):
+        for _ in range(anzahl):
+            i = next(nr)
+            monate = letzte if region == "NW" else letzte[:-1]
+            mit = dict(felder, speicher_entladung_kwh=80.0 + i, wp_heizwaerme_kwh=30.0 + 2 * i)
+            if region == "NW":
+                mit.update(bkw_erzeugung_kwh=20.0, eauto_ladung_gesamt_kwh=20.0 + 2 * i, eauto_ladung_pv_kwh=5.0,
+                           wallbox_ladung_kwh=20.0 + 4 * i, wallbox_ladung_pv_kwh=10.0, wallbox_ladevorgaenge=4 + i)
+            await _anlage(db, region=region, kwp=kwp, speicher_kwh=10.0, monate={m: mit for m in monate},
+                          hat_balkonkraftwerk=region == "NW", bkw_wp=800.0 if region == "NW" else None,
+                          hat_eauto=region == "NW", hat_wallbox=region == "NW",
+                          hat_waermepumpe=region in wp_art, wp_art=wp_art.get(region))
+    return letzte
+
+
+def beispiel_faelle(letzte: list[tuple[int, int]]) -> dict[str, dict[str, str]]:
+    """Je Route und gestellter Datei die Anfrage an die Testwelt ``welt_beispiele``."""
+    erster = f"?z={letzte[0][0]:04d}-{letzte[0][1]:02d}"
+    return {
+        "lage": {"vorgabe": "", "region": "?z=12m&r=NW", "region-und-groesse": "?r=NW&g=bis-10", "gesamt": "?z=gesamt"},
+        "photovoltaik": {"vorgabe": "", "region": "?z=12m&r=NW", "verborgen": "?r=NW&g=bis-10"},
+        "balkonkraftwerk": {"vorgabe": "", "klasse": "?z=12m&b=alle", "verborgen": f"{erster}&b=alle"},
+        "speicher": {"vorgabe": "", "klasse": "?z=12m&k=alle", "verborgen": erster},
+        "waermepumpe": {"vorgabe": "", "bauart": "?z=12m&w=luft_wasser", "gesamt": "?z=gesamt"},
+        "emobilitaet": {"vorgabe": "", "zwoelf": "?z=12m", "verborgen": erster},
+    }
+
+
 @pytest.mark.asyncio
 async def test_gestellte_beispiele_haben_die_form_der_antwort(db, rufe):
     """Die gestellten Antworten der Oberfläche (erfundene Zahlen, Regel 18) haben genau die Form einer echten Antwort.
 
     Echt heißt: die Route an einer SQLite-Testwelt — nicht die Kopie. Je Datei derselbe Fall (je Seite: Vorgabe · mit
     Filter, etwa Region über «12 Monate» ohne den vorläufigen Monat · Region und Größe oder ein Fall mit verborgenen
-    Werten · auf «Lage» «Gesamt»); verglichen werden Schlüssel und Art der Blätter, nicht die Werte. Dazu
+    Werten · auf «Lage» und «Wärmepumpe» «Gesamt»); verglichen werden Schlüssel und Art der Blätter, nicht die Werte. Dazu
     hält jede gestellte Datei die Antwortform selbst ein (``_pruefe_form``: Wert ab drei, Quartile ab fünf, Durchschnitt
     in jeder Lage, kein Höchst- oder Kleinstwert).
     """
-    from core.spez_ertrag import jetzt_utc
-
-    jahr, monat = jetzt_utc()
-    letzte = [((jahr * 12 + monat - 1 - k) // 12, (jahr * 12 + monat - 1 - k) % 12 + 1) for k in range(14, 0, -1)]
-    felder = dict(eigenverbrauch_kwh=50.0, eauto_km=100.0, autarkie_prozent=50.0, eigenverbrauch_prozent=70.0,
-                  wp_stromverbrauch_kwh=10.0, wp_heizwaerme_kwh=30.0, netzbezug_kwh=200.0, soll_ertrag_kwh=90.0)
-    # Den jüngsten Monat melden nur die fünf aus NW: er ist «vorläufig» (5 von 14), «12 Monate» lässt ihn aus. Die
-    # fünf aus NW haben ein Balkonkraftwerk.
-    for region, kwp, anzahl in (("NW", 10.0, 5), ("BY", 20.0, 5), ("HE", 10.0, 3), ("BE", 10.0, 1)):
-        for _ in range(anzahl):
-            monate = letzte if region == "NW" else letzte[:-1]
-            mit = dict(felder, bkw_erzeugung_kwh=20.0) if region == "NW" else felder
-            await _anlage(db, region=region, kwp=kwp, speicher_kwh=10.0, monate={m: mit for m in monate},
-                          hat_balkonkraftwerk=region == "NW", bkw_wp=800.0 if region == "NW" else None)
-    faelle = {
-        "lage": {"vorgabe": "", "region": "?z=12m&r=NW", "region-und-groesse": "?r=NW&g=bis-10", "gesamt": "?z=gesamt"},
-        "photovoltaik": {"vorgabe": "", "region": "?z=12m&r=NW", "verborgen": "?r=NW&g=bis-10"},
-        "balkonkraftwerk": {"vorgabe": "", "klasse": "?z=12m&b=alle", "verborgen": f"?z={letzte[0][0]:04d}-"
-                                                                                 f"{letzte[0][1]:02d}&b=alle"},
-    }
+    faelle = beispiel_faelle(await welt_beispiele(db))
     assert sorted(p.name for p in _BEISPIELE.iterdir()) == sorted(
         f"gestellt-{route}-{n}.json" for route, je in faelle.items() for n in je)
     for route, je in faelle.items():

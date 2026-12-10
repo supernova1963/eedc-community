@@ -715,5 +715,93 @@
    "status": "ok",
    "von": 100
   }
+ },
+ "kurzkarten": {
+  "speicher": {
+   "anteil": {
+    "wert": 80.0,
+    "n": 80,
+    "status": "ok",
+    "von": 100
+   },
+   "kapazitaet_kwh": {
+    "wert": 10.0,
+    "mittelwert": 12.0,
+    "n": 80,
+    "status": "ok",
+    "q1": 7.0,
+    "q3": 15.0
+   },
+   "wirkungsgrad": {
+    "wert": 90.0,
+    "mittelwert": 88.0,
+    "n": 40,
+    "status": "ok",
+    "q1": 85.0,
+    "q3": 95.0
+   }
+  },
+  "waermepumpe": {
+   "anteil": {
+    "wert": 20.0,
+    "n": 20,
+    "status": "ok",
+    "von": 100
+   },
+   "arbeitszahl": {
+    "wert": 3.5,
+    "mittelwert": 3.4,
+    "n": 12,
+    "status": "ok",
+    "q1": 3.0,
+    "q3": 4.0
+   },
+   "strom_kwh": {
+    "wert": 400,
+    "mittelwert": 450,
+    "n": 15,
+    "status": "ok",
+    "q1": 300,
+    "q3": 600
+   }
+  },
+  "emobilitaet": {
+   "anteil_eauto": {
+    "wert": 10.0,
+    "n": 10,
+    "status": "ok",
+    "von": 100
+   },
+   "anteil_wallbox": {
+    "wert": 30.0,
+    "n": 30,
+    "status": "ok",
+    "von": 100
+   },
+   "ladung_wallbox_kwh": {
+    "wert": 200,
+    "mittelwert": 220,
+    "n": 20,
+    "status": "ok",
+    "q1": 120,
+    "q3": 300
+   },
+   "pv_anteil_wallbox": {
+    "wert": 30.0,
+    "mittelwert": 35.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 10.0,
+    "q3": 60.0
+   },
+   "verbrauch_je_100km": {
+    "wert": 20.0,
+    "mittelwert": 21.0,
+    "n": 6,
+    "status": "ok",
+    "q1": 18.0,
+    "q3": 24.0
+   }
+  }
  }
 }

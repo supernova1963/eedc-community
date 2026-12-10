@@ -78,20 +78,24 @@ function ErzeugungJeMonat({ a }: { a: BalkonkraftwerkAntwort }) {
   )
 }
 
+/** Nur Zeilen mit Wert; die Zahl der Regionen ohne Wert nennt die Antwort (`regionen_ohne_wert`), die Seite zählt nicht. */
 function Verbreitung({ a }: { a: BalkonkraftwerkAntwort }) {
   const v = a.verbreitung_nach_region
   const nachWert = (x: Wert) => zahlOderLuecke(x) ?? -1
-  const zeilen: RangZeile[] = [...v.regionen]
+  const zeilen: RangZeile[] = v.regionen
+    .filter((z) => zahlOderLuecke(z) !== null)
     .sort((x, y) => nachWert(y) - nachWert(x))
     .map((z) => ({ schluessel: z.region, name: regionsname(z.region), w: z }))
-  if (v.uebrige) zeilen.push({ schluessel: 'uebrige', name: 'übrige', w: v.uebrige, gedaempft: true })
+  const uebrige = v.uebrige && zahlOderLuecke(v.uebrige) !== null ? v.uebrige : null
+  if (uebrige) zeilen.push({ schluessel: 'uebrige', name: 'übrige', w: uebrige, gedaempft: true })
+  const ohne = v.regionen_ohne_wert
   return (
     <Flaeche klasse="p w1" titel="Verbreitung nach Region" unter="Anteil der Anlagen mit Balkonkraftwerk">
       <Rangbalken zeilen={zeilen} format={(x) => zahl(x, 1)} formatLang={(x) => mitEinheit(x, '%', 1)} einheit="%"
         beschreibung="Anteil der Anlagen mit Balkonkraftwerk je Region" />
       <p className="fn">
-        «Anl.» ist die Zahl der Anlagen mit Balkonkraftwerk. Eine Region mit weniger als {a.kopf.mindestgruppe} Balkonkraftwerken
-        bleibt ohne Wert{v.uebrige ? `; «übrige» fasst ${zahl(v.uebrige.regionen)} kleine Regionen zusammen` : ''}.
+        «Anl.» ist die Zahl der Anlagen mit Balkonkraftwerk{uebrige ? `; «übrige» fasst ${zahl(uebrige.regionen)} kleine Regionen zusammen` : ''}.
+        {ohne > 0 ? ` ${ohne === 1 ? 'Eine Region hat' : `${zahl(ohne)} Regionen haben`} weniger als ${a.kopf.mindestgruppe} Balkonkraftwerke und ${ohne === 1 ? 'steht' : 'stehen'} hier ohne Wert.` : ''}
       </p>
     </Flaeche>
   )
@@ -151,7 +155,7 @@ function NachGroesse({ a }: { a: BalkonkraftwerkAntwort }) {
   zeilen.push({ schluessel: 'ohne', name: 'ohne Angabe', w: g.ohne_angabe, gedaempft: true })
   return (
     <Flaeche titel="Nach Größe" unter="Zahl der Geräte je Klasse der Modulleistung">
-      <Rangbalken zeilen={zeilen} format={(x) => zahl(x)} formatLang={(x) => anlagen(x)} einheit="Geräte"
+      <Rangbalken zeilen={zeilen} format={(x) => zahl(x)} formatLang={(x) => anlagen(x)} einheit="Geräte" wertIstAnzahl
         beschreibung="Geräte je Klasse der Modulleistung" />
       <p className="fn">
         Die Klassen folgen der Modulleistung. Das Recht begrenzt die Module auf 2 000 Watt-Peak und den Wechselrichter auf

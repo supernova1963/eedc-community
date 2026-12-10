@@ -1,0 +1,539 @@
+{
+ "kopf": {
+  "stand": "2030-12-02T08:00:00+00:00",
+  "mindestgruppe": 3,
+  "quartile_ab": 5,
+  "anlagen": {
+   "wert": 14,
+   "n": 14,
+   "status": "ok"
+  },
+  "monatswerte": 187,
+  "regionen": 4,
+  "juengster_monat": "2030-11",
+  "juengster_monat_anlagen": 5,
+  "vormonat_anlagen": {
+   "wert": 14,
+   "n": 14,
+   "status": "ok"
+  },
+  "vorlaeufig": true
+ },
+ "filter": {
+  "z": "2030-11",
+  "w": null,
+  "anlagen": {
+   "wert": 13,
+   "n": 13,
+   "status": "ok"
+  },
+  "zeitraum": {
+   "wert": "2030-11",
+   "art": "monat",
+   "von": "2030-11",
+   "bis": "2030-11",
+   "monate": 1,
+   "ohne_vorlaeufigen_monat": null
+  },
+  "optionen": {
+   "bauarten": [
+    {
+     "w": "luft_wasser",
+     "name": "Luft-Wasser"
+    },
+    {
+     "w": "sole_wasser",
+     "name": "Sole-Wasser"
+    }
+   ],
+   "monate": [
+    "2029-10",
+    "2029-11",
+    "2029-12",
+    "2030-01",
+    "2030-02",
+    "2030-03",
+    "2030-04",
+    "2030-05",
+    "2030-06",
+    "2030-07",
+    "2030-08",
+    "2030-09",
+    "2030-10",
+    "2030-11"
+   ],
+   "jahre": [
+    "2029",
+    "2030"
+   ]
+  }
+ },
+ "kennzahlen": {
+  "anteil": {
+   "wert": 92.9,
+   "n": 13,
+   "status": "ok",
+   "von": 14
+  },
+  "arbeitszahl": {
+   "zeitraum": {
+    "wert": 3.4,
+    "mittelwert": 3.4,
+    "n": 5,
+    "status": "ok",
+    "q1": 3.2,
+    "q3": 3.6
+   },
+   "vorjahr": {
+    "wert": 4.2,
+    "mittelwert": 4.2,
+    "n": 13,
+    "status": "ok",
+    "q1": 3.6,
+    "q3": 4.8
+   }
+  },
+  "strom_kwh": {
+   "lage": {
+    "zeitraum": {
+     "wert": 10,
+     "mittelwert": 10,
+     "n": 5,
+     "status": "ok",
+     "q1": 10,
+     "q3": 10
+    },
+    "vorjahr": {
+     "wert": 10,
+     "mittelwert": 10,
+     "n": 13,
+     "status": "ok",
+     "q1": 10,
+     "q3": 10
+    }
+   },
+   "summe": {
+    "wert": 50.0,
+    "n": 5,
+    "status": "ok",
+    "monate_gezaehlt": 1,
+    "erster_monat": "2030-11"
+   }
+  },
+  "waerme_kwh": {
+   "lage": {
+    "zeitraum": {
+     "wert": 34,
+     "mittelwert": 34,
+     "n": 5,
+     "status": "ok",
+     "q1": 32,
+     "q3": 36
+    },
+    "vorjahr": {
+     "wert": 42,
+     "mittelwert": 42,
+     "n": 13,
+     "status": "ok",
+     "q1": 36,
+     "q3": 48
+    }
+   },
+   "summe": {
+    "wert": 170.0,
+    "n": 5,
+    "status": "ok",
+    "monate_gezaehlt": 1,
+    "erster_monat": "2030-11"
+   }
+  }
+ },
+ "nach_bauart": {
+  "bauarten": [
+   {
+    "w": "luft_wasser",
+    "name": "Luft-Wasser",
+    "anlagen": {
+     "wert": 10,
+     "n": 10,
+     "status": "ok"
+    },
+    "arbeitszahl": {
+     "wert": 3.4,
+     "mittelwert": 3.4,
+     "n": 5,
+     "status": "ok",
+     "q1": 3.2,
+     "q3": 3.6
+    }
+   },
+   {
+    "w": "sole_wasser",
+    "name": "Sole-Wasser",
+    "anlagen": {
+     "wert": 3,
+     "n": 3,
+     "status": "ok"
+    },
+    "arbeitszahl": {
+     "status": "unter_mindestgruppe"
+    }
+   }
+  ],
+  "markiert": null
+ },
+ "nach_region": {
+  "regionen": [
+   {
+    "region": "NW",
+    "wert": 3.4,
+    "mittelwert": 3.4,
+    "n": 5,
+    "status": "ok",
+    "q1": 3.2,
+    "q3": 3.6
+   }
+  ],
+  "uebrige": null
+ },
+ "arbeitszahl_je_monat": {
+  "jahr": 2030,
+  "monate": [
+   {
+    "monat": "2030-01",
+    "wert": 4.2,
+    "mittelwert": 4.2,
+    "n": 13,
+    "status": "ok",
+    "q1": 3.6,
+    "q3": 4.8
+   },
+   {
+    "monat": "2030-02",
+    "wert": 4.2,
+    "mittelwert": 4.2,
+    "n": 13,
+    "status": "ok",
+    "q1": 3.6,
+    "q3": 4.8
+   },
+   {
+    "monat": "2030-03",
+    "wert": 4.2,
+    "mittelwert": 4.2,
+    "n": 13,
+    "status": "ok",
+    "q1": 3.6,
+    "q3": 4.8
+   },
+   {
+    "monat": "2030-04",
+    "wert": 4.2,
+    "mittelwert": 4.2,
+    "n": 13,
+    "status": "ok",
+    "q1": 3.6,
+    "q3": 4.8
+   },
+   {
+    "monat": "2030-05",
+    "wert": 4.2,
+    "mittelwert": 4.2,
+    "n": 13,
+    "status": "ok",
+    "q1": 3.6,
+    "q3": 4.8
+   },
+   {
+    "monat": "2030-06",
+    "wert": 4.2,
+    "mittelwert": 4.2,
+    "n": 13,
+    "status": "ok",
+    "q1": 3.6,
+    "q3": 4.8
+   },
+   {
+    "monat": "2030-07",
+    "wert": 4.2,
+    "mittelwert": 4.2,
+    "n": 13,
+    "status": "ok",
+    "q1": 3.6,
+    "q3": 4.8
+   },
+   {
+    "monat": "2030-08",
+    "wert": 4.2,
+    "mittelwert": 4.2,
+    "n": 13,
+    "status": "ok",
+    "q1": 3.6,
+    "q3": 4.8
+   },
+   {
+    "monat": "2030-09",
+    "wert": 4.2,
+    "mittelwert": 4.2,
+    "n": 13,
+    "status": "ok",
+    "q1": 3.6,
+    "q3": 4.8
+   },
+   {
+    "monat": "2030-10",
+    "wert": 4.2,
+    "mittelwert": 4.2,
+    "n": 13,
+    "status": "ok",
+    "q1": 3.6,
+    "q3": 4.8
+   },
+   {
+    "monat": "2030-11",
+    "wert": 3.4,
+    "mittelwert": 3.4,
+    "n": 5,
+    "status": "ok",
+    "q1": 3.2,
+    "q3": 3.6
+   }
+  ],
+  "vorjahr": 2029,
+  "vorjahr_monate": [
+   {
+    "monat": "2029-01",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-02",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-03",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-04",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-05",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-06",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-07",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-08",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-09",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-10",
+    "wert": 4.2,
+    "mittelwert": 4.2,
+    "n": 13,
+    "status": "ok",
+    "q1": 3.6,
+    "q3": 4.8
+   },
+   {
+    "monat": "2029-11",
+    "wert": 4.2,
+    "mittelwert": 4.2,
+    "n": 13,
+    "status": "ok",
+    "q1": 3.6,
+    "q3": 4.8
+   },
+   {
+    "monat": "2029-12",
+    "wert": 4.2,
+    "mittelwert": 4.2,
+    "n": 13,
+    "status": "ok",
+    "q1": 3.6,
+    "q3": 4.8
+   }
+  ]
+ },
+ "strom_je_monat": {
+  "jahr": 2030,
+  "monate": [
+   {
+    "monat": "2030-01",
+    "wert": 10,
+    "mittelwert": 10,
+    "n": 13,
+    "status": "ok",
+    "q1": 10,
+    "q3": 10
+   },
+   {
+    "monat": "2030-02",
+    "wert": 10,
+    "mittelwert": 10,
+    "n": 13,
+    "status": "ok",
+    "q1": 10,
+    "q3": 10
+   },
+   {
+    "monat": "2030-03",
+    "wert": 10,
+    "mittelwert": 10,
+    "n": 13,
+    "status": "ok",
+    "q1": 10,
+    "q3": 10
+   },
+   {
+    "monat": "2030-04",
+    "wert": 10,
+    "mittelwert": 10,
+    "n": 13,
+    "status": "ok",
+    "q1": 10,
+    "q3": 10
+   },
+   {
+    "monat": "2030-05",
+    "wert": 10,
+    "mittelwert": 10,
+    "n": 13,
+    "status": "ok",
+    "q1": 10,
+    "q3": 10
+   },
+   {
+    "monat": "2030-06",
+    "wert": 10,
+    "mittelwert": 10,
+    "n": 13,
+    "status": "ok",
+    "q1": 10,
+    "q3": 10
+   },
+   {
+    "monat": "2030-07",
+    "wert": 10,
+    "mittelwert": 10,
+    "n": 13,
+    "status": "ok",
+    "q1": 10,
+    "q3": 10
+   },
+   {
+    "monat": "2030-08",
+    "wert": 10,
+    "mittelwert": 10,
+    "n": 13,
+    "status": "ok",
+    "q1": 10,
+    "q3": 10
+   },
+   {
+    "monat": "2030-09",
+    "wert": 10,
+    "mittelwert": 10,
+    "n": 13,
+    "status": "ok",
+    "q1": 10,
+    "q3": 10
+   },
+   {
+    "monat": "2030-10",
+    "wert": 10,
+    "mittelwert": 10,
+    "n": 13,
+    "status": "ok",
+    "q1": 10,
+    "q3": 10
+   },
+   {
+    "monat": "2030-11",
+    "wert": 10,
+    "mittelwert": 10,
+    "n": 5,
+    "status": "ok",
+    "q1": 10,
+    "q3": 10
+   }
+  ],
+  "vorjahr": 2029,
+  "vorjahr_monate": [
+   {
+    "monat": "2029-01",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-02",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-03",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-04",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-05",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-06",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-07",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-08",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-09",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-10",
+    "wert": 10,
+    "mittelwert": 10,
+    "n": 13,
+    "status": "ok",
+    "q1": 10,
+    "q3": 10
+   },
+   {
+    "monat": "2029-11",
+    "wert": 10,
+    "mittelwert": 10,
+    "n": 13,
+    "status": "ok",
+    "q1": 10,
+    "q3": 10
+   },
+   {
+    "monat": "2029-12",
+    "wert": 10,
+    "mittelwert": 10,
+    "n": 13,
+    "status": "ok",
+    "q1": 10,
+    "q3": 10
+   }
+  ]
+ }
+}

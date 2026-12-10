@@ -13,6 +13,7 @@ import lageVorgabe from '../beispiele/gestellt-lage-vorgabe.json'
 import pvRegion from '../beispiele/gestellt-photovoltaik-region.json'
 import pvVerborgen from '../beispiele/gestellt-photovoltaik-verborgen.json'
 import pvVorgabe from '../beispiele/gestellt-photovoltaik-vorgabe.json'
+import spKlasse from '../beispiele/gestellt-speicher-klasse.json'
 
 const abrufe: string[] = []
 let antwortJe: (url: string) => unknown = () => ({})
@@ -111,8 +112,17 @@ describe('Seite «Balkonkraftwerk»', () => {
     expect(text()).not.toMatch(/Höchst|Was davon im Haus|Rechnet es sich/i)
     // Erzeugung je Monat: drei Säulen 2030
     expect(flaeche('Erzeugung je Monat').querySelectorAll('.col')).toHaveLength(3)
-    // Verbreitung: verborgene Region als «weniger als 3 Anlagen»
-    expect(within(flaeche('Verbreitung nach Region')).getByText('weniger als 3 Anlagen')).toBeInTheDocument()
+    // Verbreitung (Teil 1 von A4): Zeilen ohne Wert fehlen, der Satz nennt die Zahl der Antwort (`regionen_ohne_wert`).
+    const verbreitung = flaeche('Verbreitung nach Region')
+    expect(within(verbreitung).queryByText('weniger als 3 Anlagen')).toBeNull()
+    expect(verbreitung.querySelectorAll('.hrow:not(.hhead)')).toHaveLength(5)   // vier Regionen mit Wert und «übrige»; HE und XX ohne Wert fehlen
+    expect(verbreitung.textContent?.replace(/[  ]/g, ' ')).toContain('Eine Region hat weniger als 3 Balkonkraftwerke und steht hier ohne Wert.')
+    // Nach Größe (Teil 1 von A4): der Wert ist selbst eine Anlagenzahl — eine Zahlenspalte, keine Spalte «Anl.».
+    const groesse = flaeche('Nach Größe')
+    expect(groesse.querySelector('.hrows.eine-zahl')).not.toBeNull()
+    expect(groesse.querySelectorAll('.hrow .n')).toHaveLength(0)
+    expect(within(groesse).queryByText('Anl.')).toBeNull()
+    expect(verbreitung.querySelectorAll('.hrow .n').length).toBeGreaterThan(0)   // Gegenprobe: Anteil mit Spalte «Anl.»
     // Filterzeile: Zeitraum und Klasse der Modulleistung, keine Region und keine Größe
     expect(screen.getByRole('combobox', { name: 'Modulleistung' })).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Region' })).toBeNull()
@@ -140,16 +150,22 @@ describe('Seite «Balkonkraftwerk»', () => {
 })
 
 describe('Navigation', () => {
-  it('Lage · Photovoltaik · Balkonkraftwerk; ein Wechsel behält die Adresse, jede Seite sendet ihre Filter', async () => {
-    oeffnen('/?z=12m&r=NW', (url) => (url.includes('photovoltaik') ? pvRegion : url.includes('balkon') ? bkwKlasse : lageVorgabe))
+  it('Lage · Photovoltaik · Balkonkraftwerk · Speicher · Wärmepumpe · E-Mobilität; ein Wechsel behält die Adresse, jede Seite sendet ihre Filter', async () => {
+    oeffnen('/?z=12m&r=NW', (url) => (url.includes('photovoltaik') ? pvRegion : url.includes('balkon') ? bkwKlasse
+      : url.includes('speicher') ? spKlasse : lageVorgabe))
     expect(await screen.findByText('Installierte Leistung')).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Themen' })
-    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Lage', 'Photovoltaik', 'Balkonkraftwerk'])
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(
+      ['Lage', 'Photovoltaik', 'Balkonkraftwerk', 'Speicher', 'Wärmepumpe', 'E-Mobilität'])
     await act(async () => fireEvent.click(within(nav).getByRole('link', { name: 'Photovoltaik' })))
     expect(await screen.findByText('Jahresertrag, Median')).toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: 'Photovoltaik' })).toHaveClass('on')
     await act(async () => fireEvent.click(within(nav).getByRole('link', { name: 'Balkonkraftwerk' })))
     expect(await screen.findByText('Anlagen mit Balkonkraftwerk')).toBeInTheDocument()
-    expect(abrufe).toEqual(['/api/dz/lage?z=12m&r=NW', '/api/dz/photovoltaik?z=12m&r=NW', '/api/dz/balkonkraftwerk?z=12m'])
+    await act(async () => fireEvent.click(within(nav).getByRole('link', { name: 'Speicher' })))
+    expect(await screen.findByText('Anlagen mit Speicher')).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Speicher' })).toHaveClass('on')
+    expect(abrufe).toEqual(['/api/dz/lage?z=12m&r=NW', '/api/dz/photovoltaik?z=12m&r=NW', '/api/dz/balkonkraftwerk?z=12m',
+      '/api/dz/speicher?z=12m'])
   })
 })

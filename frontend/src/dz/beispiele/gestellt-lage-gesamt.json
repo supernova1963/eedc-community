@@ -664,5 +664,51 @@
    "status": "ok",
    "von": 100
   }
+ },
+ "kurzkarten": {
+  "speicher": {
+   "anteil": {
+    "wert": 80.0,
+    "n": 80,
+    "status": "ok",
+    "von": 100
+   },
+   "kapazitaet_kwh": {
+    "wert": 10.0,
+    "mittelwert": 12.0,
+    "n": 80,
+    "status": "ok",
+    "q1": 7.0,
+    "q3": 15.0
+   },
+   "wirkungsgrad": null
+  },
+  "waermepumpe": {
+   "anteil": {
+    "wert": 20.0,
+    "n": 20,
+    "status": "ok",
+    "von": 100
+   },
+   "arbeitszahl": null,
+   "strom_kwh": null
+  },
+  "emobilitaet": {
+   "anteil_eauto": {
+    "wert": 10.0,
+    "n": 10,
+    "status": "ok",
+    "von": 100
+   },
+   "anteil_wallbox": {
+    "wert": 30.0,
+    "n": 30,
+    "status": "ok",
+    "von": 100
+   },
+   "ladung_wallbox_kwh": null,
+   "pv_anteil_wallbox": null,
+   "verbrauch_je_100km": null
+  }
  }
 }

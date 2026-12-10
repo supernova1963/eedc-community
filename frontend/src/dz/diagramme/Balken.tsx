@@ -44,19 +44,21 @@ interface RangProps {
   beschreibung: string
   /** Feste Achse (etwa 100 für Anteile); sonst bis zur runden Zahl über dem größten Wert. */
   achse?: number
+  /** Der Wert jeder Zeile ist selbst eine Anlagenzahl (`antwort.anzahl`): eine Zahlenspalte, keine Spalte «Anl.» daneben. */
+  wertIstAnzahl?: boolean
 }
 
-export function Rangbalken({ zeilen, format, formatLang, einheit, beschreibung, achse }: RangProps) {
+export function Rangbalken({ zeilen, format, formatLang, einheit, beschreibung, achse, wertIstAnzahl = false }: RangProps) {
   const m = useMindestgruppe()
   const ende = achse ?? achsenEnde(Math.max(0, ...zeilen.map((z) => zahlOderLuecke(z.w) ?? 0)))
   const satz = `${beschreibung}: ${zeilen.map((z) => `${z.name} ${wertSatz(z.w, formatLang, m)}`).join('; ')}`
   return (
-    <div className="hrows" role="img" aria-label={satz}>
+    <div className={wertIstAnzahl ? 'hrows eine-zahl' : 'hrows'} role="img" aria-label={satz}>
       <div className="hrow hhead" aria-hidden="true">
         <span />
         <span />
         <span className="v">{einheit}</span>
-        <span className="n">Anl.</span>
+        {wertIstAnzahl ? null : <span className="n">Anl.</span>}
       </div>
       {zeilen.map((z) => {
         const x = zahlOderLuecke(z.w)
@@ -71,7 +73,7 @@ export function Rangbalken({ zeilen, format, formatLang, einheit, beschreibung, 
               </div>
             )}
             <span className="v">{x === null ? null : <WertZahl w={z.w} format={format} />}</span>
-            <span className="n"><WertN w={z.w} /></span>
+            {wertIstAnzahl ? null : <span className="n"><WertN w={z.w} /></span>}
           </div>
         )
       })}

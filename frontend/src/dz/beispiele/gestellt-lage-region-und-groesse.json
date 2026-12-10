@@ -514,5 +514,55 @@
   "balkonkraftwerk": {
    "status": "unter_mindestgruppe"
   }
+ },
+ "kurzkarten": {
+  "speicher": {
+   "anteil": {
+    "wert": 50.0,
+    "n": 4,
+    "status": "ok",
+    "von": 8
+   },
+   "kapazitaet_kwh": {
+    "wert": 8.0,
+    "mittelwert": 8.0,
+    "n": 4,
+    "status": "ok"
+   },
+   "wirkungsgrad": {
+    "status": "unter_mindestgruppe"
+   }
+  },
+  "waermepumpe": {
+   "anteil": {
+    "status": "unter_mindestgruppe"
+   },
+   "arbeitszahl": {
+    "status": "unter_mindestgruppe"
+   },
+   "strom_kwh": {
+    "status": "unter_mindestgruppe"
+   }
+  },
+  "emobilitaet": {
+   "anteil_eauto": {
+    "status": "unter_mindestgruppe"
+   },
+   "anteil_wallbox": {
+    "wert": 37.5,
+    "n": 3,
+    "status": "ok",
+    "von": 8
+   },
+   "ladung_wallbox_kwh": {
+    "status": "unter_mindestgruppe"
+   },
+   "pv_anteil_wallbox": {
+    "status": "unter_mindestgruppe"
+   },
+   "verbrauch_je_100km": {
+    "status": "unter_mindestgruppe"
+   }
+  }
  }
 }
