@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     # tolerant, bleibt Spam-Schutz pro Hash.
     max_updates_per_24h: int = 50
 
+    # Ordner der Oberfläche (Build von `frontend/`). Leer = `backend/static`. Gesetzt
+    # nur von `tests/test_spa_catchall.py`, der sich seine Dateien selbst baut
+    # («Community-Site: Neu», Schritt A1: `backend/static/` liegt nicht mehr im Git).
+    oberflaeche_ordner: str = ""
+
     model_config = SettingsConfigDict(env_file=".env")
 
 

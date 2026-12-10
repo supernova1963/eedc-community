@@ -1,0 +1,138 @@
+"""Der Bestand der neuen Seite: Anlagen und Monatswerte, einmal geladen, zehn Minuten gehalten (Bau-Konzept §2 Regel 8).
+
+* **Nur abgeschlossene Monate** — derselbe Filter wie die Monatsreihen der alten Routen
+  (``core/spez_ertrag.nur_abgeschlossene_monate``).
+* **Unmögliche Mengen zählen nicht** — über die ``…_zaehlt_zeile``-Prädikate aus ``core/mengen_plausibel``
+  (Regel W und V; keine Regel ist hier kopiert): Wärmepumpen-Strom nur, wo ``wp_strom_zaehlt_zeile``,
+  Wärme (Heizung + Warmwasser) nur, wo ``wp_waerme_zaehlt_zeile`` gilt. Gespeichert bleibt alles.
+  Für ``autarkie_prozent`` und ``eigenverbrauch_prozent`` gibt es dort kein Prädikat; jede Zeile mit Wert zählt.
+  Erzeugung, Eigenverbrauch und Kilometer sind keine Regel-Felder (Docstring des Moduls).
+* **Jahresertrag je Anlage** aus ``core/spez_ertrag.lade_spez_jahresertraege`` — keine eigene Formel.
+
+Der Speicher ist je Prozess; ``zuruecksetzen()`` leert ihn (Tests).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from dataclasses import dataclass
+from datetime import datetime, timezone
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.mengen_plausibel import wp_strom_zaehlt_zeile, wp_waerme_zaehlt_zeile
+from core.spez_ertrag import SpezJahresertrag, lade_spez_jahresertraege, nur_abgeschlossene_monate
+from models import Anlage, Monatswert
+
+#: So lange gilt ein geladener Bestand (Sekunden).
+HALTEZEIT_S = 600
+
+Monat = tuple[int, int]
+
+
+@dataclass(frozen=True)
+class AnlageZeile:
+    id: int
+    region: str
+    kwp: float
+    speicher_kwh: float | None
+    bkw_wp: float | None
+    ausrichtung: str
+    hat_speicher: bool
+    hat_waermepumpe: bool
+    hat_eauto: bool
+    hat_wallbox: bool
+    hat_balkonkraftwerk: bool
+
+
+@dataclass(frozen=True)
+class MonatsZeile:
+    anlage_id: int
+    monat: Monat
+    ertrag_kwh: float | None
+    eigenverbrauch_kwh: float | None
+    #: ``None``, wenn nicht gesendet oder nach Regel W/V nicht zählend.
+    wp_strom_kwh: float | None
+    #: Heizung + Warmwasser; ``None``, wenn beides fehlt oder nach Regel W nicht zählend.
+    wp_waerme_kwh: float | None
+    eauto_km: float | None
+    autarkie_prozent: float | None
+    eigenverbrauch_prozent: float | None
+
+
+@dataclass
+class Bestand:
+    anlagen: dict[int, AnlageZeile]
+    monate: list[MonatsZeile]
+    jahresertrag: dict[int, SpezJahresertrag]
+    geladen_am: datetime
+
+    def __post_init__(self) -> None:
+        self.je_anlage: dict[int, dict[Monat, MonatsZeile]] = {}
+        for z in self.monate:
+            self.je_anlage.setdefault(z.anlage_id, {})[z.monat] = z
+        self.je_monat: dict[Monat, list[MonatsZeile]] = {}
+        for z in self.monate:
+            self.je_monat.setdefault(z.monat, []).append(z)
+        self.anzahl_je_monat: dict[Monat, int] = {m: len(zs) for m, zs in self.je_monat.items()}
+
+    @property
+    def alle_monate(self) -> list[Monat]:
+        return sorted(self.anzahl_je_monat)
+
+
+def _waerme(mw) -> float | None:
+    if mw.wp_heizwaerme_kwh is None and mw.wp_warmwasser_kwh is None:
+        return None
+    return (mw.wp_heizwaerme_kwh or 0.0) + (mw.wp_warmwasser_kwh or 0.0)
+
+
+async def _laden(db: AsyncSession) -> Bestand:
+    anlagen_orm = (await db.execute(select(Anlage))).scalars().all()
+    anlagen = {
+        a.id: AnlageZeile(
+            id=a.id, region=a.region, kwp=a.kwp, speicher_kwh=a.speicher_kwh, bkw_wp=a.bkw_wp,
+            ausrichtung=a.ausrichtung,
+            hat_speicher=a.speicher_kwh is not None and a.speicher_kwh > 0,
+            hat_waermepumpe=bool(a.hat_waermepumpe), hat_eauto=bool(a.hat_eauto),
+            hat_wallbox=bool(a.hat_wallbox), hat_balkonkraftwerk=bool(a.hat_balkonkraftwerk),
+        )
+        for a in anlagen_orm
+    }
+    orm_je_id = {a.id: a for a in anlagen_orm}
+    zeilen = (await db.execute(select(Monatswert).where(nur_abgeschlossene_monate()))).scalars().all()
+    monate = []
+    for mw in zeilen:
+        anlage = orm_je_id.get(mw.anlage_id)
+        strom = mw.wp_stromverbrauch_kwh if wp_strom_zaehlt_zeile(mw, anlage) else None
+        waerme = _waerme(mw) if wp_waerme_zaehlt_zeile(mw) else None
+        monate.append(MonatsZeile(
+            anlage_id=mw.anlage_id, monat=(mw.jahr, mw.monat), ertrag_kwh=mw.ertrag_kwh,
+            eigenverbrauch_kwh=mw.eigenverbrauch_kwh, wp_strom_kwh=strom, wp_waerme_kwh=waerme,
+            eauto_km=mw.eauto_km, autarkie_prozent=mw.autarkie_prozent,
+            eigenverbrauch_prozent=mw.eigenverbrauch_prozent,
+        ))
+    jahresertrag = await lade_spez_jahresertraege(db)
+    return Bestand(anlagen=anlagen, monate=monate, jahresertrag=jahresertrag,
+                   geladen_am=datetime.now(timezone.utc))
+
+
+_speicher: tuple[float, Bestand] | None = None
+_sperre = asyncio.Lock()
+
+
+async def lade_bestand(db: AsyncSession) -> Bestand:
+    """Den gehaltenen Bestand oder einen frisch geladenen (älter als ``HALTEZEIT_S``)."""
+    global _speicher
+    async with _sperre:
+        if _speicher is None or time.monotonic() - _speicher[0] > HALTEZEIT_S:
+            _speicher = (time.monotonic(), await _laden(db))
+        return _speicher[1]
+
+
+def zuruecksetzen() -> None:
+    """Den gehaltenen Bestand verwerfen (Tests)."""
+    global _speicher
+    _speicher = None

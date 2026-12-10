@@ -7,19 +7,21 @@ genau dort ist am 06.09. schon einmal eine Stelle liegengeblieben, ohne dass es
 jemandem auffiel (`benchmark.py::berechne_wp_kpis`, s. den Bericht zu N-454).
 
 **Bewusst klein gehalten:** eine `conftest.py`, SQLite in-memory, keine
-`pytest.ini` (die Tests tragen `@pytest.mark.asyncio` selbst), keine CI-Datei,
-kein venv im Repo. Gefahren wird mit dem vorhandenen venv des Add-on-Repos —
-es erfüllt jede Zeile der `requirements.txt` außer `asyncpg`, das für SQLite
-nicht gebraucht wird:
+`pytest.ini` (die Tests tragen `@pytest.mark.asyncio` selbst), keine CI-Datei.
+**Eigene Umgebung seit 10.12.2026** («Community-Site: Neu», Schritt A1):
+`backend/venv` aus `requirements.txt` + `requirements-dev.txt` (nicht im Git;
+Anleitung im Kopf von `requirements-dev.txt`). Sie trägt auch `asyncpg` — die
+Nachmessung an der PostgreSQL-Kopie (`tools/dz_nachmessung.py`) braucht es.
+Gefahren wird über das Gate des Repos (`scripts/gate.sh`) oder direkt:
 
     cd backend && DATABASE_URL="sqlite+aiosqlite:///:memory:" \\
-      /home/gernot/claude/eedc-homeassistant/eedc/backend/venv/bin/python \\
-      -m pytest tests -q -p no:cacheprovider
+      venv/bin/python -m pytest tests -q -p no:cacheprovider
 
 ⚠ **Was SQLite nicht leistet:** Es ist nicht PostgreSQL. `coalesce`, `sum`,
 `case`, `distinct` und `ALTER TABLE … ADD COLUMN` verhalten sich gleich; keiner
 der geprüften Ausdrücke dividiert in SQL (die Plausibilität ist als Ungleichung
-formuliert). Der echte Postgres-Lauf bleibt der Deploy.
+formuliert). Gegen PostgreSQL laufen die Nachmessung an der lokalen Kopie des Bestands
+(`tools/dz_nachmessung.py`, im Gate) und der Deploy.
 """
 from __future__ import annotations
 

@@ -1,0 +1,17 @@
+# EEDC Community Server — Werkzeuge für Tests und Gate (nicht im Image; das Dockerfile liest nur requirements.txt).
+#
+# Eigene Umgebung des Repos (seit «Community-Site: Neu», Schritt A1, 10.12.2026). Bis dahin liefen die Tests mit der
+# Umgebung des Add-ons; der fehlt `asyncpg`, ohne das der Server nicht gegen PostgreSQL läuft (Nachmessung an der Kopie).
+#
+#   cd backend && uv venv --python 3.11 venv
+#   VIRTUAL_ENV=venv uv pip install -r requirements.txt -r requirements-dev.txt
+#
+# Versionen wie in der Umgebung des Add-ons (eedc-homeassistant/eedc/backend/venv, gemessen 10.12.2026).
+
+pytest==9.1.1
+pytest-asyncio==1.4.0
+aiosqlite==0.22.1
+
+# Starlettes TestClient lädt zuerst `httpx2` und warnt sonst (StarletteDeprecationWarning) — eine Warnung in der
+# Summenzeile. Nur Testseite; der Server nutzt weiter `httpx` aus requirements.txt.
+httpx2==2.16.0

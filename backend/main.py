@@ -15,6 +15,7 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from core import settings, init_db
 from api import submit_router, stats_router, benchmark_router, statistics_router, components_router, trends_router
+from dz.vorschau import richte_vorschau_ein
 
 
 @asynccontextmanager
@@ -63,8 +64,16 @@ async def health():
     return {"status": "ok", "version": "0.1.0"}
 
 
+# «Community-Site: Neu» (bis zum Umschalten): neue Seite und Routen nur unter dem
+# Vorschau-Pfad aus DZ_VORSCHAU_PFAD — vor der Catch-all, unabhängig von static/.
+richte_vorschau_ein(app)
+
+
 # Statische Dateien (Frontend)
-static_path = Path(__file__).parent / "static"
+static_path = (
+    Path(settings.oberflaeche_ordner) if settings.oberflaeche_ordner
+    else Path(__file__).parent / "static"
+)
 assets_path = static_path / "assets"
 index_path = static_path / "index.html"
 

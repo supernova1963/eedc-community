@@ -33,6 +33,10 @@ node_modules/
 dist/
 build/
 *.egg-info/
+# Oberfläche: der Workflow baut sie selbst (npm run build); Quellen in frontend/public/ und frontend/src/
+# («Community-Site: Neu», Schritt A1, 10.12.2026)
+backend/static/
+backend/static-dz/
 
 # Logs
 *.log

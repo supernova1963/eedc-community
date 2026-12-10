@@ -79,6 +79,8 @@ anwendbar.
 * ``api/stats.py::get_regionen_statistiken`` (Wärme je kWh Strom, Ø Heimladung,
   Ø Wallbox und PV-Anteil).
 * ``api/components.py::get_eauto_by_usage`` (PV-Anteil, Verbrauch je 100 km).
+* ``dz/bestand.py::_laden`` (Zeilen-Form; «Community-Site: Neu», 10.12.2026) — Wärmepumpen-Strom und
+  Wärme für Summen der neuen Seite (Route «Lage»).
 
 Nicht betroffen (faltet kein Regel-Feld): Speicher-, BKW-, Ertrags-, Autarkie-,
 kWp- und Trend-Auswertungen; ``sonstiges_verbrauch_kwh`` faltet heute niemand.
