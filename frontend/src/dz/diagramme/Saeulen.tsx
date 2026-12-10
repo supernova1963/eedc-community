@@ -1,11 +1,12 @@
 // Säulen (Verteilung, Anlagengröße, Erzeugung je Monat) wie im Mockup: je Säule eine Höhe nach dem Wert der Antwort,
-// darunter die Beschriftung. Eine Säule ohne Wert (unter der Mindestgruppe) ist eine Lücke mit «weniger als 3 Anlagen»;
+// darunter die Beschriftung. Eine Säule ohne Wert (unter der Mindestgruppe) ist eine Lücke mit «keine Anlage» bzw. «weniger
+// als 3 Anlagen» (`wert.tsx`);
 // eine markierte Säule (gewählte Klasse) trägt die zweite Farbe. Der Baustein setzt nur Höhen und Achsen; Zahlen und
 // Zustände kommen über wert.tsx, Farben aus dz.css.
 import { zahl } from '../format'
 import type { Wert } from '../typen'
 import { useMindestgruppe, wenigerAls, wertSatz, zahlOderLuecke } from '../wert'
-import { achsenEnde, laenge, prozentText } from './Balken'
+import { achsenEnde, achsenEndeAnzahl, laenge, prozentText } from './Balken'
 
 export interface Saeule {
   schluessel: string
@@ -21,11 +22,14 @@ interface Props {
   format: (x: number) => string
   beschreibung: string
   hoehe?: number
+  /** Die Werte sind Anlagenzahlen: Achsenmarken ganze, verschiedene Zahlen (`achsenEndeAnzahl`). */
+  anzahl?: boolean
 }
 
-export function Saeulen({ saeulen, format, beschreibung, hoehe = 170 }: Props) {
+export function Saeulen({ saeulen, format, beschreibung, hoehe = 170, anzahl = false }: Props) {
   const m = useMindestgruppe()
-  const ende = achsenEnde(Math.max(0, ...saeulen.map((s) => zahlOderLuecke(s.w) ?? 0)))
+  const groesster = Math.max(0, ...saeulen.map((s) => zahlOderLuecke(s.w) ?? 0))
+  const ende = anzahl ? achsenEndeAnzahl(groesster) : achsenEnde(groesster)
   const satz = `${beschreibung}: ${saeulen.map((s) => `${s.name} ${wertSatz(s.w, format, m)}`).join('; ')}`
   const luecken = saeulen.some((s) => zahlOderLuecke(s.w) === null)
   return (

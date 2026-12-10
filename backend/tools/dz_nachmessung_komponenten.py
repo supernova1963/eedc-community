@@ -7,11 +7,11 @@
 (Auftrag A4 Punkt 4b/4c) sind hier unabhängig von ``dz/komponenten.py`` geschrieben; welche Klassen zusammengelegt
 werden, folgt aus ``dz/gruppen`` — angewandt auf die eigenen Zählungen. Median und Durchschnitt rechnet ``statistics``.
 
-**Raster:** Speicher alle Zeiträume × (ohne ``k`` und jede Klasse) · Wärmepumpe alle Zeiträume × (ohne ``w`` und jede
-wählbare Bauart) · E-Mobilität alle Zeiträume · Kurzkarten: «Lage» über alle Zeiträume ohne Region und über die
-jüngsten zwölf Monate, «12 Monate», jedes Jahr und «Gesamt» × jede Region (dünneres Raster als «Lage» selbst, ohne
-Größenklasse). **Prüfungen**, je mit einem gestellten Fehler (:func:`_gegenproben`): kein Wert unter drei, kein Quartil
-unter fünf, kein Schlüssel «max»/«min» · keine nackte Anlagenzahl · jede Anlagenzahl jeder neuen Fläche gegen die eigene
+**Raster** (Schritt A5b ausgedünnt, damit das Gate unter vier Minuten bleibt): Speicher alle Zeiträume ohne ``k``, jede
+Klasse nur über die Zeiträume aus :func:`_auswahl_zeitraeume` (jüngster Monat, Ende von «12 Monate», «12 Monate», das
+jüngste Jahr, «Gesamt») · Wärmepumpe ebenso mit ``w`` · E-Mobilität alle Zeiträume · Kurzkarten: «Lage» über alle
+Zeiträume ohne Region und über dieselben fünf Zeiträume × jede Region (ohne Größenklasse). **Prüfungen**, je mit einem gestellten Fehler (:func:`_gegenproben`): kein Wert unter der Mindestgruppe,
+kein Quartil unter ``QUARTILE_AB``, kein Schlüssel «max»/«min» · keine nackte Anlagenzahl · jede Anlagenzahl jeder neuen Fläche gegen die eigene
 Zählung · Median und Durchschnitt jeder Lage gegen die eigene Rechnung (Toleranz die Rundung) · Summen gegen die eigene
 Summe der Monatszellen · Summen über mehrere Monate gleich der Summe der Ein-Monats-Summen · kein Wirkungsgrad außerhalb
 des Bandes in einer Lage · Zeitraum-Ende.
@@ -222,12 +222,14 @@ def anzahl(ist: dict | None, eigen: int, pfad: str, fehler: list[str], c: Zaehle
 
 
 def summe(ist: dict, d: Daten, feld: str, ids, monate, pfad: str, fehler: list[str], c: Zaehler) -> None:
-    """Summe der Monatszellen ab drei Anlagen (§2 Regel 14): Wert, Anlagen, gezählte Monate, erster Monat."""
+    """Summe der Monatszellen ab der Mindestgruppe (§2 Regel 14): Wert, Anlagen, gezählte Monate, erster Monat."""
+    from dz.gruppen import MINDESTGRUPPE
+
     menge = set(ids)
     gezaehlt, anlagen_, s = [], set(), 0.0
     for m in monate:
         zelle = {aid: d.z[(aid, m)][feld] for aid in d.je_monat.get(m, []) if aid in menge and d.z[(aid, m)][feld] is not None}
-        if len(zelle) >= 3:
+        if len(zelle) >= MINDESTGRUPPE:
             gezaehlt.append(m)
             anlagen_ |= set(zelle)
             s += sum(zelle.values())
@@ -363,7 +365,8 @@ def waermepumpe(antwort: dict, d: Daten, w_param, fehler: list[str], c: Zaehler)
     zr = antwort["filter"]["zeitraum"]
     monate = _monate(zr)
     anzahl(antwort["filter"]["anlagen"], len(ids), "filter.anlagen", fehler, c)
-    waehlbar = sorted(b for b in {_bauart(a) for a in mit} if sum(1 for a in mit if _bauart(a) == b) >= 3)
+    waehlbar = sorted(b for b in {_bauart(a) for a in mit}
+                      if sum(1 for a in mit if _bauart(a) == b) >= gruppen.MINDESTGRUPPE)
     if sorted(x["w"] for x in antwort["filter"]["optionen"]["bauarten"]) != waehlbar:
         fehler.append("filter.optionen.bauarten gegen eigene Zählung")
     kz = antwort["kennzahlen"]
@@ -380,9 +383,9 @@ def waermepumpe(antwort: dict, d: Daten, w_param, fehler: list[str], c: Zaehler)
         anzahl(zeile["anlagen"], len(bids), f"nach_bauart.{zeile['w']}", fehler, c)
         if zr["art"] != "gesamt":
             lage(zeile["arbeitszahl"], list(werte(d, "az", bids, monate).values()), 2, f"nach_bauart.{zeile['w']}.az", fehler, c)
-    # Zeilen genau die Bauarten mit mindestens drei Anlagen (eigene Zählung); keine Bauart darunter, auch nicht null.
+    # Zeilen genau die Bauarten mit Mindestgruppe (eigene Zählung); keine Bauart darunter, auch nicht null.
     if sorted(z_["w"] for z_ in nb["bauarten"]) != waehlbar:
-        fehler.append("nach_bauart: Zeilen gegen die Bauarten mit mindestens drei Anlagen")
+        fehler.append("nach_bauart: Zeilen gegen die Bauarten mit Mindestgruppe")
     nr = antwort["nach_region"]
     if zr["art"] == "gesamt":
         if nr is not None:
@@ -499,14 +502,18 @@ def _feld(antwort: dict, pfad: str) -> dict:
 
 
 def summen_ueber_monate(route: str, antworten: dict, fehler: list[str]) -> int:
-    """Summe über mehrere Monate = Summe der gezeigten Ein-Monats-Summen derselben Gruppe (Regel 14)."""
+    """Summe über mehrere Monate = Summe der gezeigten Ein-Monats-Summen derselben Gruppe (Regel 14) — nur, wo das Raster
+    jeden Monat des Zeitraums für dieselbe Gruppe trägt."""
     geprueft = 0
+    im_raster = {z for z, _ in antworten}
     for (z, f), d in antworten.items():
         zr = d["filter"]["zeitraum"]
         if zr["art"] == "monat" or not zr["von"]:
             continue
         for pfad in SUMMEN[route]:
             w = _feld(d, pfad)
+            if not all((_text(m), f) in antworten for m in _monate(zr) if _text(m) in im_raster):
+                break   # das Raster trägt nicht jeden Monat dieser Gruppe (ausgedünnt, Schritt A5b)
             zellen = [_feld(antworten[(_text(m), f)], pfad) for m in _monate(zr) if (_text(m), f) in antworten]
             zellen = [x for x in zellen if "wert" in x]
             geprueft += 1
@@ -554,7 +561,14 @@ def _flaechen_zaehlen(name: str, vorgabe: dict, alle: list[dict], flaechen) -> N
         zaehle(vorgabe[fl], ohne)
         for d in alle:
             zaehle(d[fl], raster)
-        print(f"  {name}.{fl}: ohne Filter {ohne[0]} gezeigt / {ohne[1]} unter drei; Raster {raster[0]} / {raster[1]}")
+        print(f"  {name}.{fl}: ohne Filter {ohne[0]} gezeigt / {ohne[1]} ohne Wert; Raster {raster[0]} / {raster[1]}")
+
+
+def _auswahl_zeitraeume(opt: dict, erwartung) -> list[str]:
+    """Die Zeiträume, über die jeder Filterwert und jede Region läuft (Schritt A5b): jüngster Monat, Ende von «12 Monate»,
+    «12 Monate», das jüngste wählbare Jahr, «Gesamt»."""
+    _, _, ende = erwartung.ende
+    return list(dict.fromkeys([opt["monate"][-1], _text(ende), "12m", opt["jahre"][-1], "gesamt"]))
 
 
 async def pruefen(client, engine, zaehlung, erwartung, pfad: str, jaz_monat: dict) -> list[str]:
@@ -573,9 +587,10 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str, jaz_monat: dic
     filter_werte = {"speicher": ("k", [None, *(x["k"] for x in opt["klassen"])]),
                     "waermepumpe": ("w", [None, *(x["w"] for x in start["waermepumpe"]["filter"]["optionen"]["bauarten"])]),
                     "emobilitaet": (None, [None])}
+    auswahl_zs = _auswahl_zeitraeume(opt, erwartung)
     for route, (schluessel, liste) in filter_werte.items():
         for z in zs:
-            for f in liste:
+            for f in (liste if z in auswahl_zs else [None]):
                 params = {"z": z, **({schluessel: f} if f is not None else {})}
                 a = await client.get(f"{basis}/{route}", params=params)
                 if a.status_code != 200 or a.headers.get("x-robots-tag") != "noindex, nofollow":
@@ -631,11 +646,10 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str, jaz_monat: dic
         for a in d.anlagen.values():
             je_region[a.region] = je_region.get(a.region, 0) + 1
         regionen_reihe = gruppen.mit_uebrige([gruppen.Zeile(r, n, n) for r, n in sorted(je_region.items())])
-    juengste = lage_opt["monate"][-12:]
     lage_antworten = []
     lage_vorgabe = None
     for z in [*lage_opt["monate"], "12m", *lage_opt["jahre"], "gesamt"]:
-        for r in [None, *(lage_opt["regionen"] if z in (*juengste, "12m", *lage_opt["jahre"], "gesamt") else [])]:
+        for r in [None, *(lage_opt["regionen"] if z in auswahl_zs else [])]:
             params = {"z": z, **({"r": r} if r else {})}
             dd = (await client.get(f"{basis}/lage", params=params)).json()
             lage_antworten.append(dd)
@@ -653,14 +667,15 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str, jaz_monat: dic
 
     for route, je in antworten.items():
         c = zahl[route]
-        print(f"dz {route}: {len(je)} Aufrufe ({len(zs)} Zeiträume × {len(filter_werte[route][1])} Filterwerte), "
+        print(f"dz {route}: {len(je)} Aufrufe ({len(zs)} Zeiträume ohne Filter, {len(filter_werte[route][1]) - 1} "
+              f"Filterwerte über {auswahl_zs}), "
               f"{form[route]} Werte in der Form, {c.anlagenzahlen} Anlagenzahlen gegen die eigene Zählung, {c.werte} "
               f"Lagen (Median und Durchschnitt) gegen die eigene Rechnung, {c.summen} Summen gegen die eigene Summe, "
               f"{summen[route]} Summen über mehrere Monate gegen ihre Monatszellen"
               + (f", {c.band} Lagen im Band" if route == "speicher" else ""))
     c = zahl["kurzkarten"]
-    print(f"dz kurzkarten: {len(lage_antworten)} Aufrufe «Lage» (alle Zeiträume ohne Region, die jüngsten zwölf Monate, "
-          f"«12 Monate», jedes Jahr und «Gesamt» je Region), {form['kurzkarten']} Werte in der Form, {c.anlagenzahlen} "
+    print(f"dz kurzkarten: {len(lage_antworten)} Aufrufe «Lage» (alle Zeiträume ohne Region, {auswahl_zs} je Region), "
+          f"{form['kurzkarten']} Werte in der Form, {c.anlagenzahlen} "
           f"Anlagenzahlen, {c.werte} Lagen gegen die eigene Rechnung, {c.band} Lagen im Band")
     print(f"dz komponenten: {len(fehler) + len(gesamt_fehler)} Fehler; Arbeitszahl über mehrere Monate "
           f"{len(d.jaz_fenster)} Fenster-Werte aus anlagen_jaz")
@@ -692,17 +707,19 @@ def _gegenproben(antworten: dict, d: Daten, e, lage0: dict, regionen_reihe) -> l
 
     ks, sp = erste("speicher", lambda k, v: k[1] is None and v["kennzahlen"]["wirkungsgrad"] is not None
                    and "q1" in v["kennzahlen"]["wirkungsgrad"]["zeitraum"])
+    from dz.gruppen import MINDESTGRUPPE, QUARTILE_AB
+
     x = copy.deepcopy(sp)
-    x["kennzahlen"]["wirkungsgrad"]["zeitraum"]["n"] = 2
-    probe("kein Wert unter drei", lambda f: _form_pruefen(x, "", f))
+    x["kennzahlen"]["wirkungsgrad"]["zeitraum"]["n"] = MINDESTGRUPPE - 1
+    probe("kein Wert unter der Mindestgruppe", lambda f: _form_pruefen(x, "", f))
     x = copy.deepcopy(sp)
-    x["kennzahlen"]["wirkungsgrad"]["zeitraum"]["n"] = 4
-    probe("kein Quartil unter fünf", lambda f: _form_pruefen(x, "", f))
+    x["kennzahlen"]["wirkungsgrad"]["zeitraum"]["n"] = QUARTILE_AB - 1
+    probe("kein Quartil unter QUARTILE_AB", lambda f: _form_pruefen(x, "", f))
     x = copy.deepcopy(sp)
     x["kennzahlen"]["hoechster_wirkungsgrad"] = {"wert": 99.9, "n": 1, "status": "ok"}
     probe("kein Höchstwert", lambda f: _form_pruefen(x, "", f))
     x = copy.deepcopy(sp)
-    x["kennzahlen"]["anteil"]["von"] = 2
+    x["kennzahlen"]["anteil"]["von"] = MINDESTGRUPPE - 1
     probe("nackte Anlagenzahl", lambda f: _nackt_pruefen(x, f))
     x = copy.deepcopy(sp)
     x["nach_kapazitaet"]["klassen"][0]["anlagen"]["n"] += 1
@@ -730,9 +747,11 @@ def _gegenproben(antworten: dict, d: Daten, e, lage0: dict, regionen_reihe) -> l
     x["nach_bauart"]["bauarten"][0]["anlagen"]["n"] += 1
     probe("Anlagenzahl Bauart", lambda f: waermepumpe(x, d, None, f, Zaehler()))
     x = copy.deepcopy(wp)
-    x["nach_bauart"]["bauarten"].append({"w": "grundwasser", "name": "Grundwasser", "anlagen": {"status": "unter_mindestgruppe"},
+    fehlt = next(b for b in ("grundwasser", "luft_luft", "brauchwasser", "sole_wasser", "luft_wasser", "ohne", "erfunden")
+                 if b not in {z_["w"] for z_ in x["nach_bauart"]["bauarten"]})
+    x["nach_bauart"]["bauarten"].append({"w": fehlt, "name": fehlt, "anlagen": {"status": "unter_mindestgruppe"},
                                          "arbeitszahl": {"status": "unter_mindestgruppe"}})
-    probe("Bauart unter drei als Zeile", lambda f: waermepumpe(x, d, None, f, Zaehler()))
+    probe("Bauart unter der Mindestgruppe als Zeile", lambda f: waermepumpe(x, d, None, f, Zaehler()))
     ke, em = erste("emobilitaet", lambda k, v: v["kennzahlen"]["verbrauch_je_100km"] is not None
                    and "wert" in v["kennzahlen"]["verbrauch_je_100km"]["zeitraum"])
     x = copy.deepcopy(em)

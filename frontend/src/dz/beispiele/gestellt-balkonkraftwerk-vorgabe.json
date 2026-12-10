@@ -1,8 +1,8 @@
 {
  "kopf": {
   "stand": "2030-04-02T08:00:00+00:00",
-  "mindestgruppe": 3,
-  "quartile_ab": 5,
+  "mindestgruppe": 1,
+  "quartile_ab": 2,
   "anlagen": {
    "wert": 100,
    "n": 100,
@@ -370,7 +370,21 @@
     "von": 20
    },
    {
+    "region": "HB",
+    "wert": 50.0,
+    "n": 2,
+    "status": "ok",
+    "von": 4
+   },
+   {
     "region": "HE",
+    "wert": 20.0,
+    "n": 2,
+    "status": "ok",
+    "von": 10
+   },
+   {
+    "region": "MV",
     "status": "unter_mindestgruppe"
    },
    {
@@ -388,18 +402,18 @@
     "von": 20
    },
    {
+    "region": "SL",
+    "wert": 25.0,
+    "n": 1,
+    "status": "ok",
+    "von": 4
+   },
+   {
     "region": "XX",
     "status": "unter_mindestgruppe"
    }
   ],
-  "uebrige": {
-   "region": "uebrige",
-   "regionen": 3,
-   "wert": 40.0,
-   "n": 4,
-   "status": "uebrige",
-   "von": 10
-  },
+  "uebrige": null,
   "regionen_ohne_wert": 1
  },
  "nach_groesse": {

@@ -1,8 +1,8 @@
 {
  "kopf": {
   "stand": "2030-12-02T08:00:00+00:00",
-  "mindestgruppe": 3,
-  "quartile_ab": 5,
+  "mindestgruppe": 1,
+  "quartile_ab": 2,
   "anlagen": {
    "wert": 14,
    "n": 14,
@@ -164,7 +164,9 @@
      "wert": 5.2,
      "mittelwert": 5.2,
      "n": 3,
-     "status": "ok"
+     "status": "ok",
+     "q1": 5.1,
+     "q3": 5.3
     }
    }
   ],

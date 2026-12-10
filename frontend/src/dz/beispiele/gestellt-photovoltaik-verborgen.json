@@ -1,8 +1,8 @@
 {
  "kopf": {
   "stand": "2030-04-02T08:00:00+00:00",
-  "mindestgruppe": 3,
-  "quartile_ab": 5,
+  "mindestgruppe": 1,
+  "quartile_ab": 2,
   "anlagen": {
    "wert": 100,
    "n": 100,
@@ -21,13 +21,10 @@
  },
  "filter": {
   "z": "2030-03",
-  "r": "NW",
-  "g": "7-10",
-  "mit_summen": false,
+  "r": "SL",
+  "g": "ueber-25",
   "anlagen": {
-   "wert": 4,
-   "n": 4,
-   "status": "ok"
+   "status": "unter_mindestgruppe"
   },
   "zeitraum": {
    "wert": "2030-03",
@@ -41,10 +38,8 @@
    "regionen": [
     "BW",
     "BY",
-    "HE",
-    "NI",
     "NW",
-    "uebrige"
+    "SL"
    ],
    "groessen": [
     {
@@ -55,16 +50,6 @@
     {
      "g": "7-10",
      "name": "über 7 bis 10 kWp",
-     "status": "ok"
-    },
-    {
-     "g": "10-15",
-     "name": "über 10 bis 15 kWp",
-     "status": "ok"
-    },
-    {
-     "g": "15-25",
-     "name": "über 15 bis 25 kWp",
      "status": "ok"
     },
     {
@@ -125,66 +110,37 @@
  "kennzahlen": {
   "jahresertrag": {
    "lage": {
-    "wert": 900,
-    "mittelwert": 890,
-    "n": 4,
-    "status": "ok"
+    "status": "unter_mindestgruppe"
    },
    "davon_hochgerechnet": {
     "status": "unter_mindestgruppe"
    }
   },
   "kwp": {
-   "wert": 8.5,
-   "mittelwert": 8.5,
-   "n": 4,
-   "status": "ok"
+   "status": "unter_mindestgruppe"
   },
   "neigung_grad": {
-   "wert": 30,
-   "mittelwert": 30,
-   "n": 4,
-   "status": "ok"
+   "status": "unter_mindestgruppe"
   },
   "haeufigste_ausrichtung": {
-   "wert": 3,
-   "n": 3,
-   "status": "ok",
-   "ausrichtung": "süd"
+   "status": "unter_mindestgruppe"
   },
-  "bester_monat": {
-   "monat": "2030-02",
-   "wert": 40.0,
-   "mittelwert": 40.0,
-   "n": 4,
-   "status": "ok"
-  },
-  "schwaechster_monat": {
-   "monat": "2030-01",
-   "wert": 20.0,
-   "mittelwert": 20.0,
-   "n": 3,
-   "status": "ok"
-  }
+  "bester_monat": null,
+  "schwaechster_monat": null
  },
  "verteilung_jahresertrag": {
   "klassen": [
    {
     "klasse": "alle",
     "name": "alle",
-    "wert": 4,
-    "n": 4,
-    "status": "zusammengelegt"
+    "status": "unter_mindestgruppe"
    }
   ]
  },
  "nach_ausrichtung": [
   {
    "ausrichtung": "süd",
-   "wert": 1050,
-   "mittelwert": 1030,
-   "n": 3,
-   "status": "ok"
+   "status": "unter_mindestgruppe"
   },
   {
    "ausrichtung": "süd-ost",
@@ -347,73 +303,43 @@
    },
    {
     "monat": "2029-06",
-    "wert": 100.0,
-    "mittelwert": 100.0,
-    "n": 3,
-    "status": "ok"
+    "status": "unter_mindestgruppe"
    },
    {
     "monat": "2029-07",
-    "wert": 100.0,
-    "mittelwert": 100.0,
-    "n": 3,
-    "status": "ok"
+    "status": "unter_mindestgruppe"
    },
    {
     "monat": "2029-08",
-    "wert": 100.0,
-    "mittelwert": 100.0,
-    "n": 3,
-    "status": "ok"
+    "status": "unter_mindestgruppe"
    },
    {
     "monat": "2029-09",
-    "wert": 100.0,
-    "mittelwert": 100.0,
-    "n": 3,
-    "status": "ok"
+    "status": "unter_mindestgruppe"
    },
    {
     "monat": "2029-10",
-    "wert": 100.0,
-    "mittelwert": 100.0,
-    "n": 3,
-    "status": "ok"
+    "status": "unter_mindestgruppe"
    },
    {
     "monat": "2029-11",
-    "wert": 100.0,
-    "mittelwert": 100.0,
-    "n": 3,
-    "status": "ok"
+    "status": "unter_mindestgruppe"
    },
    {
     "monat": "2029-12",
-    "wert": 100.0,
-    "mittelwert": 100.0,
-    "n": 3,
-    "status": "ok"
+    "status": "unter_mindestgruppe"
    },
    {
     "monat": "2030-01",
-    "wert": 100.0,
-    "mittelwert": 100.0,
-    "n": 3,
-    "status": "ok"
+    "status": "unter_mindestgruppe"
    },
    {
     "monat": "2030-02",
-    "wert": 100.0,
-    "mittelwert": 100.0,
-    "n": 3,
-    "status": "ok"
+    "status": "unter_mindestgruppe"
    },
    {
     "monat": "2030-03",
-    "wert": 100.0,
-    "mittelwert": 100.0,
-    "n": 3,
-    "status": "ok"
+    "status": "unter_mindestgruppe"
    }
   ],
   "jahre": [
@@ -435,54 +361,32 @@
    {
     "jahr": 2030,
     "bis": "2030-02",
-    "wert": 90.0,
-    "mittelwert": 90.0,
-    "n": 3,
-    "status": "ok"
+    "status": "unter_mindestgruppe"
    }
   ],
   "jahr": 2030,
-  "bester_monat": {
-   "monat": "2030-02",
-   "wert": 100.0,
-   "mittelwert": 100.0,
-   "n": 3,
-   "status": "ok"
-  },
-  "schwaechster_monat": {
-   "monat": "2030-01",
-   "wert": 100.0,
-   "mittelwert": 100.0,
-   "n": 3,
-   "status": "ok"
-  }
+  "bester_monat": null,
+  "schwaechster_monat": null
  },
  "anlagengroesse": {
   "klassen": [
    {
-    "klasse": "bis-10",
-    "name": "bis 10 kWp",
-    "wert": 8,
-    "n": 8,
+    "klasse": "bis-7",
+    "name": "bis 7 kWp",
+    "wert": 1,
+    "n": 1,
     "status": "zusammengelegt"
    },
    {
-    "klasse": "10-15",
-    "name": "über 10 bis 15 kWp",
-    "wert": 7,
-    "n": 7,
-    "status": "ok"
-   },
-   {
-    "klasse": "ueber-15",
-    "name": "über 15 kWp",
-    "wert": 5,
-    "n": 5,
+    "klasse": "ueber-7",
+    "name": "über 7 kWp",
+    "wert": 1,
+    "n": 1,
     "status": "zusammengelegt"
    }
   ],
   "markiert": [
-   "bis-10"
+   "ueber-7"
   ]
  },
  "nach_inbetriebnahme": [
@@ -490,10 +394,7 @@
    "klasse": "alle",
    "name": "alle",
    "lage": {
-    "wert": 900,
-    "mittelwert": 890,
-    "n": 4,
-    "status": "zusammengelegt"
+    "status": "unter_mindestgruppe"
    },
    "davon_hochgerechnet": {
     "status": "unter_mindestgruppe"

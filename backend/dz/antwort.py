@@ -1,8 +1,11 @@
 """Die eine Form für jeden Wert der neuen Seite (Bau-Konzept §2 Regel 3, 6, 7).
 
     {"wert": …, "n": …, "status": "ok" | "zusammengelegt" | "uebrige"}      gezeigter Wert
-    {"wert": median, "mittelwert": …, "q1": …, "q3": …, "n": …, "status": …}  Lage, Quartile ab fünf Anlagen
-    {"status": "unter_mindestgruppe"}                                      unter drei Anlagen, auch bei null
+    {"wert": median, "mittelwert": …, "q1": …, "q3": …, "n": …, "status": …}  Lage, Quartile ab ``QUARTILE_AB`` Anlagen
+    {"status": "unter_mindestgruppe"}                                      unter ``MINDESTGRUPPE`` Anlagen, auch bei null
+
+Seit Schritt A5b (Gernot 10.12.2026) ist die Mindestgruppe eins und das Band ab zwei Anlagen: ``unter_mindestgruppe``
+heißt dann «keine Anlage», und ein Wert kann der einer einzelnen Anlage sein — er trägt seine Anlagenzahl.
 
 Was unter der Mindestgruppe liegt, steht nicht in der Antwort — nicht nur nicht auf der Seite. Kein
 Höchst- und kein Kleinstwert, nirgends (§2 Regel 6). Die Schwellen und Regeln kommen aus ``gruppen.py``.
@@ -36,7 +39,7 @@ def anzahl(n: int, status: str = STATUS_OK, **zusatz) -> dict:
 
 
 def verteilung(werte: Sequence[float], status: str = STATUS_OK, *, stellen: int = 2) -> dict:
-    """Median (als ``wert``), Durchschnitt (``mittelwert``) und Anlagenzahl; Quartile erst ab fünf Anlagen.
+    """Median (als ``wert``), Durchschnitt (``mittelwert``) und Anlagenzahl; Quartile erst ab ``QUARTILE_AB`` Anlagen.
 
     Alle Lagewerte mit derselben Zahl von Stellen.
     """

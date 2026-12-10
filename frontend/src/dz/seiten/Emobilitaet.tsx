@@ -15,7 +15,7 @@ import { Seitenrahmen } from '../teile/Seitenrahmen'
 import { zeitraumText } from '../teile/Zeitraum'
 import type { EmobilitaetAntwort, Jahresgang, Wert, Zeitraum } from '../typen'
 import { EIGENE_FILTER, useFilter, type FilterWechsel } from '../useFilter'
-import { WertAnzahl, WertN, WertText, WertZahl, durchschnitt, gezaehlteMonate, zahlOderLuecke } from '../wert'
+import { WertAnzahl, WertN, WertText, WertZahl, durchschnitt, gezaehlteMonate, ohneAnlage, zahlOderLuecke } from '../wert'
 
 const proz = (x: number) => prozent(x, 1)
 const kwh = (x: number) => mitEinheit(x, 'kWh')
@@ -89,8 +89,8 @@ function NachFahrleistung({ a, zu12 }: { a: EmobilitaetAntwort; zu12: () => void
         </table>
       </div>
       <p className="fn">
-        Die Fahrleistung einer Anlage ist der Durchschnitt ihrer Monate mit gefahrenen Kilometern. Eine Klasse mit weniger
-        als {a.kopf.mindestgruppe} Anlagen ist mit ihrem Nachbarn zusammengelegt.
+        Die Fahrleistung einer Anlage ist der Durchschnitt ihrer Monate mit gefahrenen Kilometern. Eine Klasse
+        {' '}{ohneAnlage(a.kopf.mindestgruppe)} ist mit ihrem Nachbarn zusammengelegt.
       </p>
     </Flaeche>
   )
@@ -159,14 +159,14 @@ function Inhalt({ a, setze }: { a: EmobilitaetAntwort; setze: (w: FilterWechsel)
       <div className="row">
         <Jahresgangflaeche klasse="p w2" titel="Anteil Sonne an der Wallbox im Jahresgang" unter="Median der Anlagen mit Wallbox je Monat, in Prozent"
           jg={a.pv_anteil_wallbox_je_monat} format={proz}
-          fn={`Ein Teil der Anlagen meldet durchgehend 0 %. Ob dort nicht aus PV geladen oder der PV-Anteil nicht gemessen wird, ist nicht unterscheidbar. Ein Monat mit weniger als ${m} Anlagen bleibt eine Lücke.`} />
+          fn={`Ein Teil der Anlagen meldet durchgehend 0 %. Ob dort nicht aus PV geladen oder der PV-Anteil nicht gemessen wird, ist nicht unterscheidbar. Ein Monat ${ohneAnlage(m)} bleibt eine Lücke.`} />
         <Jahresgangflaeche klasse="p w1" titel="Verbrauch je 100 km" unter="Median je Monat, kWh"
           jg={a.verbrauch_je_monat} format={je100}
           fn="Gerechnet aus Ladung und gefahrenen Kilometern, mit Ladeverlusten." />
       </div>
       <div className="g g2">
         <Jahresgangflaeche klasse="p" titel="Ladevorgänge je Monat" unter="Median der Anlagen mit Wallbox"
-          jg={lv.ladevorgaenge} format={(x) => zahl(x)} fn={`Ein Monat mit weniger als ${m} Anlagen bleibt eine Lücke.`} />
+          jg={lv.ladevorgaenge} format={(x) => zahl(x)} fn={`Ein Monat ${ohneAnlage(m)} bleibt eine Lücke.`} />
         <Jahresgangflaeche klasse="p" titel="Energie je Ladevorgang" unter="Median der Anlagen mit Wallbox, kWh"
           jg={lv.energie_je_ladevorgang} format={kwh1} fn="Ladung an der Wallbox geteilt durch die Zahl der Ladevorgänge." />
       </div>

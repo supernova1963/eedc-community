@@ -17,7 +17,9 @@ import { Seitenrahmen } from '../teile/Seitenrahmen'
 import { zeitraumText } from '../teile/Zeitraum'
 import type { Groesse, LageAntwort, Summen, Wert, Zeitraum } from '../typen'
 import { EIGENE_FILTER, useFilter } from '../useFilter'
-import { WertAnzahl, WertText, WertZahl, durchschnitt, gezaehlteMonate, vonAnlagen, zahlOderLuecke } from '../wert'
+import {
+  WertAnzahl, WertText, WertZahl, durchschnitt, gezaehlteMonate, ohneAnlage, ohneDatenImZeitraum, vonAnlagen, wenigerAls, zahlOderLuecke,
+} from '../wert'
 
 /** Derselbe Zeitraum ein Jahr früher, als Beschriftung; das Vorjahr nennt der Server (`jahresgang.vorjahr`). */
 function vorjahrText(zr: Zeitraum, vorjahr: number | null): string {
@@ -139,26 +141,16 @@ function SummenKacheln({ s, zr }: { s: Summen; zr: Zeitraum }) {
 }
 
 /** Speicher: Summe mit Median daneben. Steht die Gruppe in der Reihe der Speicher-Summe im Rest (§2 Regel 5), trägt
- *  die Summe «übrige» und der Median seine eigene Anlagenzahl. */
+ *  die Summe «übrige» und der Median seine eigene Anlagenzahl. Trägt die Summe keinen Wert, hat die Kachel keinen Fuß. */
 function SpeicherKachel({ s }: { s: Summen }) {
   const kwh = (x: number) => <>{zahl(x, 1)}<small>kWh</small></>
   return (
     <Zahlkachel titel="Speicher"
-      fuss={<><WertAnzahl w={s.speicher_kwh} />, Median {s.speicher_kwh.status === 'uebrige'
+      fuss={zahlOderLuecke(s.speicher_kwh) === null ? undefined : <><WertAnzahl w={s.speicher_kwh} />, Median {s.speicher_kwh.status === 'uebrige'
         ? <WertText w={s.speicher_kwh_median} format={(x) => mitEinheit(x, 'kWh', 1)} />
         : <WertZahl w={s.speicher_kwh_median} format={(x) => mitEinheit(x, 'kWh', 1)} />}</>}>
       <WertZahl w={s.speicher_kwh} format={kwh} />
     </Zahlkachel>
-  )
-}
-
-/** Region und Größe zugleich: keine Summen (die Antwort trägt `summen: null`). */
-function OhneSummen() {
-  return (
-    <div className="p w2 ohne-summen">
-      <p className="big">Summen gibt es für die ganze Community, ein Bundesland oder eine Größenklasse.</p>
-      <p className="fn">Mit Region und Größe zugleich zeigt die Seite Mediane, Durchschnitte und Anlagenzahlen.</p>
-    </div>
   )
 }
 
@@ -196,7 +188,7 @@ function Jahresgang({ a }: { a: LageAntwort }) {
         format={(x) => mitEinheit(x, 'kWh/kWp', 1)}
         beschreibung={`Ertrag je kWp und Monat, ${jg.jahr} gegen ${jg.vorjahr}`}
       />
-      <p className="fn">Ein Monat mit weniger als {m} Anlagen bleibt eine Lücke in der Linie.</p>
+      <p className="fn">Ein Monat {ohneAnlage(m)} bleibt eine Lücke in der Linie.</p>
     </Flaeche>
   )
 }
@@ -237,7 +229,7 @@ function AnlagenMitDaten({ a }: { a: LageAntwort }) {
         tickFormat={(x) => x.slice(-4)}
         beschreibung={`Anlagen mit Daten je Monat, ${monatsname(reihe[0].monat)} bis ${monatsname(reihe[reihe.length - 1].monat)}`}
       />
-      <p className="fn">Monate mit weniger als {a.kopf.mindestgruppe} Anlagen bleiben eine Lücke.</p>
+      <p className="fn">Monate {ohneAnlage(a.kopf.mindestgruppe)} bleiben eine Lücke.</p>
     </Flaeche>
   )
 }
@@ -271,9 +263,10 @@ function KurzZeile({ name, w, format }: { name: string; w: Wert | null; format: 
   )
 }
 
-/** Unterzeile einer Kurzkarte: «80 von 100 Anlagen» aus der Form der Ausstattung — oder «weniger als 3 Anlagen». */
+/** Unterzeile einer Kurzkarte: «80 von 100 Anlagen» aus der Form der Ausstattung — oder «keine Anlage» bzw. «weniger als 3
+ *  Anlagen» (`wert.tsx`). */
 function vonSatz(w: Wert, mindestgruppe: number): string {
-  return w.status !== 'unter_mindestgruppe' ? `${zahl(w.n)} von ${anlagen(w.von ?? 0)}` : `weniger als ${mindestgruppe} Anlagen`
+  return w.status !== 'unter_mindestgruppe' ? `${zahl(w.n)} von ${anlagen(w.von ?? 0)}` : wenigerAls(mindestgruppe)
 }
 
 /** Die drei Kurzkarten (Schritt A4): dieselben Werte wie die Seiten, für die Auswahl dieser Seite. Jede Karte verlinkt auf
@@ -313,12 +306,25 @@ function Kurzkarten({ a }: { a: LageAntwort }) {
   )
 }
 
+/** Die Auswahl hat Anlagen (`filter.anlagen` trägt einen Wert), der Ertrag je kWp im Zeitraum aber keinen: ein Hinweis
+ *  über den Flächen. Nur nach dem Status der zwei Werte der Antwort; bei «Gesamt» trägt die Antwort keine Monatszahl. */
+function OhneDaten({ a }: { a: LageAntwort }) {
+  const ertrag = a.monatszahl.ertrag_je_kwp
+  if (zahlOderLuecke(a.filter.anlagen) === null || ertrag === null || zahlOderLuecke(ertrag.zeitraum) !== null) return null
+  return (
+    <div className="note leer-auswahl ohne-daten" role="status">
+      <span>{ohneDatenImZeitraum(a.kopf.mindestgruppe, zeitraumText(a.filter.zeitraum))}</span>
+    </div>
+  )
+}
+
 function Inhalt({ a, r }: { a: LageAntwort; r: string | null }) {
   return (
     <>
+      <OhneDaten a={a} />
       <div className="row">
         <Ertrag a={a} />
-        {a.summen ? <SummenKacheln s={a.summen} zr={a.filter.zeitraum} /> : <OhneSummen />}
+        <SummenKacheln s={a.summen} zr={a.filter.zeitraum} />
       </div>
       <div className="row">
         <Jahresgang a={a} />

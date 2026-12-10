@@ -1,12 +1,17 @@
 // Die eine Stelle für die Antwortform aus backend/dz/antwort.py. Keine Fläche unterscheidet die Zustände selbst:
 //
 //   ok                    → Zahl mit Anlagenzahl
-//   unter_mindestgruppe   → «weniger als 3 Anlagen» (die Zahl aus `kopf.mindestgruppe`), ohne Wert
+//   unter_mindestgruppe   → «keine Anlage» bei Mindestgruppe eins (seit Schritt A5b), sonst «weniger als 3 Anlagen» —
+//                           die Zahl aus `kopf.mindestgruppe`; ohne Wert
 //   zusammengelegt        → Zahl mit Anlagenzahl und dem Namen der zusammengelegten Klasse (ganze Spanne)
 //   uebrige               → Zahl mit Anlagenzahl und dem Wort «übrige»
 //
 // Diagramme bekommen von hier eine Zahl oder eine Lücke (`zahlOderLuecke`), die Spanne Median und Quartile
 // (`lageWerte`) — beides nur, wenn die Antwort den Wert trägt. Die Oberfläche prüft nirgends selbst die Mindestgruppe.
+//
+// Hier stehen auch die Sätze, die die Mindestgruppe nennen (Schritt A5b, «ein Ort für die Sätze»): jede Seite bildet sie
+// über diese Funktionen aus `kopf.mindestgruppe`, damit sie bei jeder Schwelle stimmen — bei eins «keine Anlage» bzw.
+// «ohne Anlage», sonst «weniger als 3 Anlagen». Keine Seite schreibt die Zahl selbst.
 import { createContext, useContext, type ReactNode } from 'react'
 
 import { anlagen, zahl } from './format'
@@ -54,10 +59,78 @@ export function useMindestgruppe(): number | null {
   return useContext(MindestgruppeKontext)
 }
 
-/** Satz für einen Wert unter der Mindestgruppe. */
-export function wenigerAls(mindestgruppe: number | null): string {
-  return mindestgruppe === null ? 'zu wenige Anlagen' : `weniger als ${mindestgruppe} Anlagen`
+/** Ein Gegenstand, den ein Satz zählt: Einzahl mit «kein»/«keine» und Mehrzahl. */
+export interface Wort {
+  kein: string
+  mehrzahl: string
 }
+
+export const ANLAGE: Wort = { kein: 'keine Anlage', mehrzahl: 'Anlagen' }
+export const BALKONKRAFTWERK: Wort = { kein: 'kein Balkonkraftwerk', mehrzahl: 'Balkonkraftwerke' }
+
+/** Satz für einen Wert unter der Mindestgruppe: «keine Anlage» (Mindestgruppe eins) oder «weniger als 3 Anlagen». */
+export function wenigerAls(mindestgruppe: number | null, wort: Wort = ANLAGE): string {
+  if (mindestgruppe === null) return `zu wenige ${wort.mehrzahl}`
+  return mindestgruppe <= 1 ? wort.kein : `weniger als ${mindestgruppe} ${wort.mehrzahl}`
+}
+
+/** Im Satz hinter einem Gegenstand: «ohne Anlage» (Mindestgruppe eins) oder «mit weniger als 3 Anlagen» — etwa «Ein Monat
+ *  ohne Anlage bleibt eine Lücke in der Linie». */
+export function ohneAnlage(mindestgruppe: number | null): string {
+  if (mindestgruppe === null) return 'mit zu wenigen Anlagen'
+  return mindestgruppe <= 1 ? 'ohne Anlage' : `mit weniger als ${mindestgruppe} Anlagen`
+}
+
+/** «ab einer Anlage» oder «ab 3 Anlagen». */
+export function abAnlagen(anzahl: number): string {
+  return anzahl <= 1 ? 'ab einer Anlage' : `ab ${anzahl} Anlagen`
+}
+
+/** «mindestens einer Anlage» oder «mindestens 3 Anlagen» (im Satz nach «mit»). */
+export function mindestensAnlagen(mindestgruppe: number | null): string {
+  if (mindestgruppe === null || mindestgruppe <= 1) return 'mindestens einer Anlage'
+  return `mindestens ${mindestgruppe} Anlagen`
+}
+
+/** Satz für Vorlesegeräte am Meldestand: «60 von 100 Anlagen haben den November 2026 gemeldet» — ohne Zahl «Keine Anlage
+ *  hat …» bzw. «weniger als 3 Anlagen haben …». */
+export function meldeSatz(anzahlText: string | null, mindestgruppe: number | null, monat: string): string {
+  if (anzahlText !== null) return `${anzahlText} haben den ${monat} gemeldet`
+  if (mindestgruppe !== null && mindestgruppe <= 1) return `Keine Anlage hat den ${monat} gemeldet`
+  return `${wenigerAls(mindestgruppe)} haben den ${monat} gemeldet`
+}
+
+/** Satz im Fuß der Seite (Entwurf, Bau-Konzept §2 Regel 10); leer ohne Antwort. */
+export function fussSatz(mindestgruppe: number | null): string {
+  if (mindestgruppe === null) return ''
+  return mindestgruppe <= 1
+    ? 'Jede Zahl nennt, auf wie vielen Anlagen sie beruht — manchmal ist es eine einzige. '
+    : `Jede gezeigte Zahl beruht auf mindestens ${mindestgruppe} Anlagen. `
+}
+
+/** Satz, wenn die gewählte Region und Größe zusammen keinen Wert tragen («Lage», «Photovoltaik»). */
+export function auswahlOhneWert(mindestgruppe: number | null): string {
+  if (mindestgruppe === null) return 'Zu wenige Anlagen mit dieser Auswahl'
+  return mindestgruppe <= 1 ? 'Keine Anlage mit dieser Auswahl' : `Weniger als ${mindestgruppe} Anlagen mit dieser Auswahl`
+}
+
+/** «Lage»: die Auswahl hat Anlagen, aber im Zeitraum trägt keine den Ertrag (`zeitraumText`, etwa «im November 2026»). */
+export function ohneDatenImZeitraum(mindestgruppe: number | null, zeitraum: string): string {
+  if (mindestgruppe !== null && mindestgruppe <= 1) return `Keine Anlage dieser Auswahl hat Daten ${zeitraum}.`
+  return `${mindestgruppe === null ? 'Zu wenige' : `Weniger als ${mindestgruppe}`} Anlagen dieser Auswahl haben Daten ${zeitraum}.`
+}
+
+/** Rechner: wann die Gruppe erweitert wird — «Keine Anlage» bzw. «Zu wenige Anlagen» (am Satzanfang, sonst klein). */
+export function erweitertSatz(mindestgruppe: number | null, satzanfang = true): string {
+  const satz = mindestgruppe !== null && mindestgruppe <= 1 ? 'keine Anlage' : 'zu wenige Anlagen'
+  return satzanfang ? satz.charAt(0).toUpperCase() + satz.slice(1) : satz
+}
+
+/** Rechner: Satz für eine Vergleichsgruppe aus einer Anlage (die Zahl kommt aus der Antwort). */
+export const EINZELNE_ANLAGE = 'Die Vergleichsgruppe ist eine einzelne Anlage.'
+
+/** Rechner: Satz, wenn kein Merkmal wegfällt und die Gruppe mehr als eine Anlage hat. */
+export const GENUG_ANLAGEN = 'Genug Anlagen für alle gewählten Merkmale. Je kleiner die Gruppe, desto breiter die Spanne.'
 
 function Zusatz({ w }: { w: Gezeigt }) {
   const gruppe = useContext(GruppennameKontext)
@@ -84,7 +157,7 @@ interface Props {
   format: (x: number) => ReactNode
 }
 
-/** Nur die Zahl (mit «übrige» oder Klassenname) — oder «weniger als 3 Anlagen». */
+/** Nur die Zahl (mit «übrige» oder Klassenname) — oder «keine Anlage» bzw. «weniger als 3 Anlagen». */
 export function WertZahl({ w, format }: Props) {
   const m = useMindestgruppe()
   if (!gezeigt(w)) return <span className="unter">{wenigerAls(m)}</span>

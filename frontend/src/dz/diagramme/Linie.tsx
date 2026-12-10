@@ -1,6 +1,7 @@
 // Linie (Recharts): Fadenkreuz und Werte-Anzeige am Zeiger und per Tastatur (Pfeiltasten, `accessibilityLayer`).
 // Die Anzeige nennt je Reihe Wert, Einheit und Anlagenzahl; ein Punkt unter der Mindestgruppe ist eine Lücke in
-// der Linie, die Anzeige sagt «weniger als 3 Anlagen». Ein Punkt, den die Antwort nicht trägt, fehlt ganz.
+// der Linie, die Anzeige sagt «keine Anlage» bzw. «weniger als 3 Anlagen» (`wert.tsx`). Ein Punkt, den die Antwort nicht
+// trägt, fehlt ganz.
 // Mit `band` zeichnet die Linie zu einer Reihe die mittlere Hälfte der Anlagen (Quartile aus der Antwort) als Fläche —
 // nur, wo die Antwort Quartile trägt (ab `kopf.quartile_ab` Anlagen); gerechnet wird nichts.
 import { Area, CartesianGrid, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'

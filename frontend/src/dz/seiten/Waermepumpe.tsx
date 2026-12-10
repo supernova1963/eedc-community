@@ -17,7 +17,7 @@ import { Seitenrahmen } from '../teile/Seitenrahmen'
 import { zeitraumText } from '../teile/Zeitraum'
 import type { WaermepumpeAntwort, Wert } from '../typen'
 import { EIGENE_FILTER, useFilter, type FilterWechsel } from '../useFilter'
-import { WertAnzahl, WertN, WertText, WertZahl, durchschnitt, gezaehlteMonate, zahlOderLuecke } from '../wert'
+import { WertAnzahl, WertN, WertText, WertZahl, durchschnitt, gezaehlteMonate, mindestensAnlagen, ohneAnlage, zahlOderLuecke } from '../wert'
 
 const az = (x: number) => zahl(x, 2)
 const kwh = (x: number) => zahl(x)
@@ -79,7 +79,7 @@ function NachBauart({ a, zu12 }: { a: WaermepumpeAntwort; zu12: () => void }) {
           </tbody>
         </table>
       </div>
-      <p className="fn">{PASSIV} Wählbar sind Bauarten mit mindestens {a.kopf.mindestgruppe} Anlagen.</p>
+      <p className="fn">{PASSIV} Wählbar sind Bauarten mit {mindestensAnlagen(a.kopf.mindestgruppe)}.</p>
     </Flaeche>
   )
 }
@@ -98,10 +98,11 @@ function NachRegion({ a, zu12 }: { a: WaermepumpeAntwort; zu12: () => void }) {
         <>
           <Rangbalken zeilen={zeilen} format={az} formatLang={(x) => `Arbeitszahl ${az(x)}`} einheit="Zahl"
             beschreibung="Arbeitszahl nach Region" />
-          <p className="fn">
-            Regionen mit weniger als {a.kopf.mindestgruppe} Anlagen mit Wert stehen in «übrige»
-            {nr.uebrige ? `, hier ${zahl(nr.uebrige.regionen)} Regionen` : ''}.
-          </p>
+          {nr.uebrige ? (
+            <p className="fn">
+              Regionen {ohneAnlage(a.kopf.mindestgruppe)} mit Wert stehen in «übrige», hier {zahl(nr.uebrige.regionen)} Regionen.
+            </p>
+          ) : null}
         </>
       )}
     </Flaeche>
@@ -151,7 +152,7 @@ function StromJeMonat({ a }: { a: WaermepumpeAntwort }) {
     <Flaeche klasse="p w1" titel="Strom je Monat" unter={`Median der Anlagen mit Wärmepumpe, kWh, ${jg.jahr} gegen ${jg.vorjahr}`}>
       <Linie punkte={jahresgangPunkte(jg)} reihen={jahresgangReihen(jg)} format={(x) => mitEinheit(x, 'kWh')}
         beschreibung={`Strom der Wärmepumpe je Monat, ${jg.jahr} gegen ${jg.vorjahr}`} />
-      <p className="fn">Ein Monat mit weniger als {a.kopf.mindestgruppe} Anlagen bleibt eine Lücke in der Linie.</p>
+      <p className="fn">Ein Monat {ohneAnlage(a.kopf.mindestgruppe)} bleibt eine Lücke in der Linie.</p>
     </Flaeche>
   )
 }

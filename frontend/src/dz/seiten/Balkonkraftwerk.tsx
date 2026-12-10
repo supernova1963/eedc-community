@@ -17,7 +17,7 @@ import { Seitenrahmen } from '../teile/Seitenrahmen'
 import { zeitraumText } from '../teile/Zeitraum'
 import type { BalkonkraftwerkAntwort, Groesse, Wert } from '../typen'
 import { EIGENE_FILTER, useFilter } from '../useFilter'
-import { WertAnzahl, WertText, WertZahl, durchschnitt, gezaehlteMonate, zahlOderLuecke } from '../wert'
+import { BALKONKRAFTWERK, WertAnzahl, WertText, WertZahl, durchschnitt, gezaehlteMonate, ohneAnlage, wenigerAls, zahlOderLuecke } from '../wert'
 
 const kwh = (x: number) => mitEinheit(x, 'kWh', 1)
 const jeKwp = (x: number) => mitEinheit(x, 'kWh/kWp', 1)
@@ -95,7 +95,7 @@ function Verbreitung({ a }: { a: BalkonkraftwerkAntwort }) {
         beschreibung="Anteil der Anlagen mit Balkonkraftwerk je Region" />
       <p className="fn">
         «Anl.» ist die Zahl der Anlagen mit Balkonkraftwerk{uebrige ? `; «übrige» fasst ${zahl(uebrige.regionen)} kleine Regionen zusammen` : ''}.
-        {ohne > 0 ? ` ${ohne === 1 ? 'Eine Region hat' : `${zahl(ohne)} Regionen haben`} weniger als ${a.kopf.mindestgruppe} Balkonkraftwerke und ${ohne === 1 ? 'steht' : 'stehen'} hier ohne Wert.` : ''}
+        {ohne > 0 ? ` ${ohne === 1 ? 'Eine Region hat' : `${zahl(ohne)} Regionen haben`} ${wenigerAls(a.kopf.mindestgruppe, BALKONKRAFTWERK)} und ${ohne === 1 ? 'steht' : 'stehen'} hier ohne Wert.` : ''}
       </p>
     </Flaeche>
   )
@@ -121,7 +121,7 @@ function BalkonGegenDach({ a }: { a: BalkonkraftwerkAntwort }) {
         format={jeKwp}
         beschreibung={`Ertrag je kWp von Balkonkraftwerken und Dachanlagen je Monat ${bd.jahr}`}
       />
-      <p className="fn">Ein Monat mit weniger als {a.kopf.mindestgruppe} Anlagen bleibt eine Lücke in der Linie.</p>
+      <p className="fn">Ein Monat {ohneAnlage(a.kopf.mindestgruppe)} bleibt eine Lücke in der Linie.</p>
     </Flaeche>
   )
 }

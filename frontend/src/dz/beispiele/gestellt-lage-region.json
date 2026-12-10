@@ -1,8 +1,8 @@
 {
  "kopf": {
   "stand": "2030-04-02T08:00:00+00:00",
-  "mindestgruppe": 3,
-  "quartile_ab": 5,
+  "mindestgruppe": 1,
+  "quartile_ab": 2,
   "anlagen": {
    "wert": 100,
    "n": 100,
@@ -23,7 +23,6 @@
   "z": "12m",
   "r": "NW",
   "g": null,
-  "mit_summen": true,
   "anlagen": {
    "wert": 20,
    "n": 20,
@@ -41,10 +40,12 @@
    "regionen": [
     "BW",
     "BY",
+    "HB",
     "HE",
+    "MV",
     "NI",
     "NW",
-    "uebrige"
+    "SL"
    ],
    "groessen": [
     {
@@ -185,14 +186,14 @@
   "wp_waerme_kwh": {
    "wert": 60000.0,
    "n": 9,
-   "status": "uebrige",
+   "status": "ok",
    "monate_gezaehlt": 10,
    "erster_monat": "2029-05"
   },
   "wp_strom_kwh": {
    "wert": 20000.0,
    "n": 9,
-   "status": "uebrige",
+   "status": "ok",
    "monate_gezaehlt": 10,
    "erster_monat": "2029-05"
   },
@@ -354,6 +355,15 @@
     "q3": 1050
    },
    {
+    "region": "HB",
+    "wert": 880,
+    "mittelwert": 870,
+    "n": 3,
+    "status": "ok",
+    "q1": 840,
+    "q3": 910
+   },
+   {
     "region": "HE",
     "wert": 950,
     "mittelwert": 930,
@@ -361,6 +371,13 @@
     "status": "ok",
     "q1": 900,
     "q3": 1000
+   },
+   {
+    "region": "MV",
+    "wert": 910,
+    "mittelwert": 910,
+    "n": 1,
+    "status": "ok"
    },
    {
     "region": "NI",
@@ -379,18 +396,18 @@
     "status": "ok",
     "q1": 900,
     "q3": 1000
+   },
+   {
+    "region": "SL",
+    "wert": 930,
+    "mittelwert": 930,
+    "n": 2,
+    "status": "ok",
+    "q1": 920,
+    "q3": 940
    }
   ],
-  "uebrige": {
-   "region": "uebrige",
-   "regionen": 3,
-   "wert": 900,
-   "mittelwert": 880,
-   "n": 6,
-   "status": "uebrige",
-   "q1": 850,
-   "q3": 950
-  }
+  "uebrige": null
  },
  "anlagen_mit_daten": [
   {
@@ -673,7 +690,9 @@
     "wert": 92.0,
     "mittelwert": 91.0,
     "n": 4,
-    "status": "ok"
+    "status": "ok",
+    "q1": 87.4,
+    "q3": 96.6
    }
   },
   "waermepumpe": {

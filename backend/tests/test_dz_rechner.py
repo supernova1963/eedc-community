@@ -58,6 +58,7 @@ def _gruppe(antwort: dict) -> tuple:
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 async def test_gruppe_zaehlt_an_anlagen_mit_ertrag_und_verbreitert(db, rufe):
     m = await _welt(db)
     jung, vor = _t(m[-1]), _t(m[-2])
@@ -98,6 +99,7 @@ async def test_gruppe_zaehlt_an_anlagen_mit_ertrag_und_verbreitert(db, rufe):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 async def test_vorgabe_422_bauteile_und_autarkie(db, rufe):
     m = await _welt(db)
     a = (await rufe("", "rechner")).json()
@@ -151,6 +153,31 @@ async def test_vorgabe_422_bauteile_und_autarkie(db, rufe):
     # Gegenprobe zum Gleichstand der Vorgabe: mit einer weiteren Anlage bis 10 kWp haben beide Klassen sieben — die untere.
     await _anlage(db, region="NW", kwp=9.0, monate={x: {"ertrag_kwh": 100.0} for x in m})
     assert (await rufe("", "rechner")).json()["filter"]["optionen"]["groesse_vorgabe"] == "bis-10"
+
+
+@pytest.mark.asyncio
+async def test_schwelle_eins_erweitert_erst_bei_null_anlagen_mit_ertrag(db, rufe):
+    """Schritt A5b an den echten Konstanten (Gernot 10.12.2026: «Auch im Rechner ab einer Anlage»): der Rechner erweitert
+    erst, wenn keine Anlage mit Ertrag im Zeitraum passt; eine Gruppe aus einer Anlage mit Daten bleibt stehen."""
+    m = await _welt(db)
+    jung = _t(m[-1])
+    # NW, süd, Speicher bis 10, Wärmepumpe: im jüngsten Monat zählen zwei (A3 ohne Ertrag) — nichts fällt weg.
+    a = (await rufe(f"?z={jung}&g=10-15&r=NW&a=süd&sp=bis-10&wp=ja", "rechner")).json()
+    assert _gruppe(a) == ("10-15", False, [], 3, 2)
+    # Eine Anlage mit Daten (SL, F1): die Gruppe bleibt, ein Wert aus einer Anlage trägt seine Anlagenzahl, kein Band.
+    sl = (await rufe(f"?z={jung}&g=10-15&r=SL", "rechner")).json()
+    assert _gruppe(sl) == ("10-15", False, [], 1, 1)
+    assert sl["leistung"]["ertrag_je_kwp"] == {"wert": 8.33, "mittelwert": 8.33, "n": 1, "status": "ok"}
+    assert _pruefe_form(sl) > 10
+    # «über 15 kWp» mit einer zählenden Anlage (D1) wird nicht mehr verbreitert.
+    assert _gruppe((await rufe(f"?z={jung}&g=ueber-15&a=süd", "rechner")).json()) == ("ueber-15", False, [], 3, 1)
+    # Gegenprobe: SL hat keine Anlage nach Süden — null zählende, die Region fällt weg.
+    weg = (await rufe(f"?z={jung}&g=10-15&r=SL&a=süd", "rechner")).json()
+    assert _gruppe(weg) == ("10-15", False, ["r"], 6, 5)
+    # Wählbar ab einer Anlage: SL als Region, West als Ausrichtung; «übrige» gibt es nicht.
+    opt = {x["merkmal"]: [w["schluessel"] for w in x["werte"]] for x in a["filter"]["optionen"]["merkmale"]}
+    assert opt["r"] == ["BY", "HE", "NW", "SL"] and opt["a"] == ["süd", "west", "ost-west", "gemischt"]
+    assert (await rufe("?r=uebrige", "rechner")).status_code == 422
 
 
 @pytest.mark.asyncio

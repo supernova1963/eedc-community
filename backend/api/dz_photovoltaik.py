@@ -1,7 +1,9 @@
 """Route «Photovoltaik» der neuen Seite (Bau-Konzept §3; Schritt A3) — am Router ``api/dz.py``.
 
 Filter ``z``, ``r``, ``g`` wie «Lage»; die Gruppe ist die Auswahl aus ``r`` und ``g``. Jeder Wert läuft über die
-Antwortform (``dz/antwort.py``): eine Zahl ab drei Anlagen, Quartile ab fünf (einfache Regel, Bau-Konzept §2).
+Antwortform (``dz/antwort.py``): eine Zahl ab der Mindestgruppe, Quartile ab ``QUARTILE_AB`` (seit Schritt A5b ab einer
+bzw. zwei Anlagen, Bau-Konzept §2). Die Listen der Filterzeile sind auf Region × Größe mit Anlage eingeschränkt
+(``filter.waehlbare_werte``).
 **Jahresertrag** ist überall der Wert aus ``core/spez_ertrag`` (``bestand.jahresertrag``), nichts neu hochgerechnet;
 Wert je Anlage und Lage mit Hochrechnung stehen seit Schritt A5 in ``dz/seite.py`` (der Rechner ruft dieselben).
 Kein Höchst- und kein Kleinstwert, keine größte oder kleinste Anlage (§2 Regel 6).
@@ -153,7 +155,7 @@ async def get_photovoltaik(
     gruppe_ids = [a.id for a in bestand.anlagen.values() if filt.enthaelt(a)]
     return {
         "kopf": kopf(bestand, opt),
-        "filter": filter_ausgabe(filt, opt, gruppe_ids),
+        "filter": filter_ausgabe(bestand, filt, opt, gruppe_ids),
         "kennzahlen": _kennzahlen(bestand, filt, opt, gruppe_ids),
         "verteilung_jahresertrag": {"klassen": _klassen_saeulen(
             gruppen.JAHRESERTRAG, [w for w, _ in jahresertrag_je_anlage(bestand, gruppe_ids).values()])},

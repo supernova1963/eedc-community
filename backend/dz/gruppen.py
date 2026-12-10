@@ -4,10 +4,12 @@ Hier stehen Mindestgruppe, Quartil-Schwelle, Klassenreihen, Zusammenlegung, Zeil
 Erweiterung im Rechner, «vorläufig» und das Ende eines Zeitraums. Keine Route prüft die Mindestgruppe selbst;
 die Antwortform (``antwort.py``) liest die Konstanten von hier.
 
-**Einfache Regel** (Gernot 10.12.2026, Bau-Konzept §2): Eine Zahl erscheint ab drei Anlagen, Quartile ab fünf
-— bei drei Anlagen wären Median und Quartile die drei Einzelwerte (§2 Regel 3). Kleine Regionen stehen in
-«übrige» (§2 Regel 5, 14, 19); kein Wert einer einzelnen Anlage (§2 Regel 6). Gegen das Verrechnen mehrerer
-Zahlen gibt es keine eigene Regel.
+**Schwelle gekippt** (Gernot 10.12.2026 abends, Schritt A5b; ersetzt «ab drei, Quartile ab fünf» der einfachen
+Regel, Bau-Konzept §2): Eine Zahl erscheint, sobald eine Anlage sie trägt («Jetzt kippen: ab einer Anlage»), auch im
+Rechner («Auch im Rechner ab einer Anlage»); Quartile ab zwei Anlagen («Band ab zwei Anlagen»). Jeder Wert trägt seine
+Anlagenzahl. Die Gruppenlogik unten bleibt stehen und hängt nur an den zwei Konstanten: mit Mindestgruppe eins greifen
+Zusammenlegung, Zeile «übrige» und Erweiterung nur noch bei null Anlagen (Status weiter ``unter_mindestgruppe``).
+Gegen das Verrechnen mehrerer Zahlen und gegen das Erkennen einer Anlage gibt es keine eigene Regel.
 """
 
 from __future__ import annotations
@@ -15,11 +17,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Callable, Collection, Hashable, Iterable, Sequence
 
-#: Mindestgruppe: so viele Anlagen trägt jeder gezeigte Wert mindestens (§2 Regel 3).
-MINDESTGRUPPE = 3
+#: Mindestgruppe: so viele Anlagen trägt jeder gezeigte Wert mindestens (§2 Regel 3; Gernot 10.12.2026: «Jetzt
+#: kippen: ab einer Anlage» — vorher drei).
+MINDESTGRUPPE = 1
 
-#: Quartile gibt es erst ab so vielen Anlagen; darunter nur Median und Anlagenzahl (§2 Regel 3).
-QUARTILE_AB = 5
+#: Quartile gibt es erst ab so vielen Anlagen; darunter nur Median und Anlagenzahl (§2 Regel 3; Gernot 10.12.2026:
+#: «Band ab zwei Anlagen» — vorher fünf).
+QUARTILE_AB = 2
 
 #: «Vorläufig» endet, sobald der jüngste Monat so viel der Anlagenzahl des Vormonats erreicht (§2 Regel 7),
 #: als Bruch, damit der Vergleich ganzzahlig bleibt: n · NENNER ≥ Vormonat · ZAEHLER.
@@ -289,8 +293,8 @@ def mit_uebrige(zeilen: Sequence[Zeile]) -> ReiheMitUebrige:
     ``zeilen`` in der Reihenfolge der Reihe (Klassen von unten; Regionen nach dem Kürzel). Gruppen unter der
     Mindestgruppe gehen in den Rest. Liegt der Rest über null und unter der Mindestgruppe, rückt die kleinste
     gezeigte Gruppe nach (kleinste Anlagenzahl dieser Zahlenreihe; bei Gleichstand die erste der Reihe), bis der
-    Rest leer ist oder die Mindestgruppe erreicht. So ergibt Gesamt minus Gezeigtes nie die Summe von weniger als
-    drei Anlagen. Gilt auch, wenn nur eine Gruppe abgefragt wird — der Aufrufer reicht immer die ganze Reihe.
+    Rest leer ist oder die Mindestgruppe erreicht. So ergibt Gesamt minus Gezeigtes nie die Summe von weniger Anlagen
+    als der Mindestgruppe (mit Mindestgruppe eins: der Rest ist leer oder trägt nur Gruppen ohne Anlage). Gilt auch, wenn nur eine Gruppe abgefragt wird — der Aufrufer reicht immer die ganze Reihe.
     Bleibt der Rest darunter, weil keine Gruppe mehr nachrücken kann, verbirgt ihn die Antwortform.
     """
     position = {z.schluessel: i for i, z in enumerate(zeilen)}
@@ -486,7 +490,7 @@ def ist_vorlaeufig(anzahl_je_monat: dict[Monat, int]) -> bool:
     """Nur der jüngste Monat kann «vorläufig» sein — solange er unter 80 % der Anlagenzahl des Vormonats liegt.
 
     «Der Folgemonat erscheint» heißt: er hat selbst die Mindestgruppe erreicht und ist damit der jüngste
-    Monat; ein Folgemonat mit einer oder zwei Anlagen ändert nichts. Ein älterer Monat wird nie vorläufig.
+    Monat; ein Folgemonat unter der Mindestgruppe ändert nichts. Ein älterer Monat wird nie vorläufig.
     """
     juengster = juengster_monat(anzahl_je_monat)
     if juengster is None:

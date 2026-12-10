@@ -60,8 +60,8 @@ describe('Seite «Photovoltaik»', () => {
     // Ausrichtung: nur Zeilen mit Wert, absteigend nach Median; der Satz zu den fehlenden.
     const ausrichtung = flaeche('Jahresertrag nach Ausrichtung')
     expect(Array.from(ausrichtung.querySelectorAll('.hrow .nm')).map((n) => n.textContent)).toEqual(
-      ['Süd', 'Süd-West', 'Süd-Ost', 'West', 'Gemischt', 'Ost-West'])
-    expect(within(ausrichtung).getByText('Ausrichtungen mit weniger als 3 Anlagen fehlen.')).toBeInTheDocument()
+      ['Süd', 'Süd-West', 'Süd-Ost', 'Ost', 'West', 'Gemischt', 'Ost-West', 'Nord'])   // Nord: eine Anlage, Ost: zwei
+    expect(within(ausrichtung).getByText('Ausrichtungen ohne Anlage fehlen.')).toBeInTheDocument()
     // Monatsraster: Feld je Monat, leere Felder, vorläufiger Monat gekennzeichnet, sieben Stufen.
     const raster = flaeche('Ertrag gegen langjähriges Soll')
     expect(raster.querySelectorAll('.hc')).toHaveLength(48)
@@ -70,6 +70,23 @@ describe('Seite «Photovoltaik»', () => {
     expect(raster.querySelector('[data-monat="2028-06"]')?.className).toContain('s4')   // 110 % → Stufe «bis 110»
     expect(raster.querySelectorAll('.ramp i')).toHaveLength(7)
     expect(abrufe).toEqual(['/api/dz/photovoltaik'])
+  })
+
+  it('Einzahl: «Davon hochgerechnet» mit einer Anlage sagt «1 Anlage», mit mehreren «Anlagen»', async () => {
+    const eine = JSON.parse(JSON.stringify(pvVorgabe))
+    eine.kennzahlen.jahresertrag.davon_hochgerechnet = { wert: 1, n: 1, status: 'ok' }
+    oeffnen('/photovoltaik', () => eine)
+    expect(await screen.findByText('Jahresertrag, Median')).toBeInTheDocument()
+    const kachel = screen.getByText('Davon hochgerechnet').closest('.k')!
+    expect(kachel.querySelector('.kv')?.textContent).toBe('1Anlage')
+  })
+
+  it('Gegenprobe Einzahl: mehrere hochgerechnete Anlagen tragen «Anlagen»', async () => {
+    const drei = JSON.parse(JSON.stringify(pvVorgabe))
+    drei.kennzahlen.jahresertrag.davon_hochgerechnet = { wert: 3, n: 3, status: 'ok' }
+    oeffnen('/photovoltaik', () => drei)
+    expect(await screen.findByText('Jahresertrag, Median')).toBeInTheDocument()
+    expect(screen.getByText('Davon hochgerechnet').closest('.k')!.querySelector('.kv')?.textContent).toBe('3Anlagen')
   })
 
   it('Region über «12 Monate»: Zeitraum-Satz ohne den vorläufigen Monat, Säulen der Region', async () => {
@@ -82,19 +99,25 @@ describe('Seite «Photovoltaik»', () => {
     expect(abrufe).toEqual(['/api/dz/photovoltaik?z=12m&r=NW'])
   })
 
-  it('Verborgene Werte: «weniger als 3 Anlagen», markierte Säule der gewählten Größe', async () => {
-    oeffnen('/photovoltaik?r=NW&g=7-10', () => pvVerborgen)
+  it('Kombination ohne Anlage: «keine Anlage», «Keine Anlage mit dieser Auswahl», markierte Säule, eingeschränkte Listen', async () => {
+    oeffnen('/photovoltaik?r=SL&g=ueber-25', () => pvVerborgen)
     expect(await screen.findByText('Jahresertrag, Median')).toBeInTheDocument()
+    expect(screen.getByText('Keine Anlage mit dieser Auswahl.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Region und Größe zurücksetzen' })).toBeInTheDocument()
     const groesse = flaeche('Anlagengröße')
     const markiert = groesse.querySelectorAll('[data-markiert="ja"]')
     expect(markiert).toHaveLength(1)
-    expect(markiert[0].getAttribute('title')).toContain('bis 10')
+    expect(markiert[0].getAttribute('title')).toContain('über 7')
     expect(text()).toContain('Die Säulen zeigen alle Größen; die gewählte Größe ist hervorgehoben.')
-    expect(within(flaeche('Jahresertrag nach Ausrichtung')).getAllByText('Süd')).toHaveLength(1)
-    // Jahr ohne Wert im Sonnenjahr, Felder ohne Wert im Raster, «Davon hochgerechnet» verborgen.
-    expect(text()).toContain('weniger als 3 Anlagen')
+    expect(within(flaeche('Jahresertrag nach Ausrichtung')).queryAllByText('Süd')).toHaveLength(0)
+    // Felder ohne Wert im Raster, Kacheln ohne Wert: «keine Anlage».
+    expect(text()).toContain('keine Anlage')
+    expect(text()).not.toMatch(/weniger als \d/)
     expect(flaeche('Ertrag gegen langjähriges Soll').querySelectorAll('.hc.leer').length).toBeGreaterThan(20)
-    expect(text()).toContain('Photovoltaik · Nordrhein-Westfalen')
+    expect(text()).toContain('Photovoltaik · Saarland')
+    // Die Listen der Antwort: nur Klassen mit Anlage in der Region, dazu die gewählte.
+    const groessen = Array.from(screen.getByRole('combobox', { name: 'Größe' }).querySelectorAll('option')).map((o) => o.textContent)
+    expect(groessen).toEqual(['Alle Größen', 'bis 7 kWp', 'über 7 bis 10 kWp', 'über 25 kWp'])
   })
 })
 
@@ -114,9 +137,10 @@ describe('Seite «Balkonkraftwerk»', () => {
     expect(flaeche('Erzeugung je Monat').querySelectorAll('.col')).toHaveLength(3)
     // Verbreitung (Teil 1 von A4): Zeilen ohne Wert fehlen, der Satz nennt die Zahl der Antwort (`regionen_ohne_wert`).
     const verbreitung = flaeche('Verbreitung nach Region')
-    expect(within(verbreitung).queryByText('weniger als 3 Anlagen')).toBeNull()
-    expect(verbreitung.querySelectorAll('.hrow:not(.hhead)')).toHaveLength(5)   // vier Regionen mit Wert und «übrige»; HE und XX ohne Wert fehlen
-    expect(verbreitung.textContent?.replace(/[  ]/g, ' ')).toContain('Eine Region hat weniger als 3 Balkonkraftwerke und steht hier ohne Wert.')
+    expect(within(verbreitung).queryByText('keine Anlage')).toBeNull()
+    expect(verbreitung.querySelectorAll('.hrow:not(.hhead)')).toHaveLength(7)   // sieben Regionen mit Wert, kein «übrige»; MV und XX ohne Wert fehlen
+    expect(verbreitung.textContent).not.toContain('übrige')
+    expect(verbreitung.textContent?.replace(/[\u00a0\u202f]/g, ' ')).toContain('Eine Region hat kein Balkonkraftwerk und steht hier ohne Wert.')
     // Nach Größe (Teil 1 von A4): der Wert ist selbst eine Anlagenzahl — eine Zahlenspalte, keine Spalte «Anl.».
     const groesse = flaeche('Nach Größe')
     expect(groesse.querySelector('.hrows.eine-zahl')).not.toBeNull()
@@ -139,12 +163,12 @@ describe('Seite «Balkonkraftwerk»', () => {
     expect(text()).toContain('Balkonkraftwerk · Module bis 800 Wp')
   })
 
-  it('Verborgene Werte: Lücken in den Säulen mit «weniger als 3 Anlagen»', async () => {
+  it('Werte ohne Anlage: Lücken in den Säulen mit «keine Anlage»', async () => {
     oeffnen('/balkonkraftwerk?b=ueber-2000', () => bkwVerborgen)
     expect(await screen.findByText('Anlagen mit Balkonkraftwerk')).toBeInTheDocument()
     const saeulen = flaeche('Erzeugung je Monat')
     expect(saeulen.querySelectorAll('.col.luecke')).toHaveLength(2)
-    expect(within(saeulen).getByText('Säulen ohne Balken: weniger als 3 Anlagen.')).toBeInTheDocument()
+    expect(within(saeulen).getByText('Säulen ohne Balken: keine Anlage.')).toBeInTheDocument()
     expect(document.querySelector('.segbar')).toBeNull()   // «nur Balkonkraftwerk» verborgen: kein Teilbalken
   })
 })

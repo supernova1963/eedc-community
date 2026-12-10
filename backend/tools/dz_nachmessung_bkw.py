@@ -2,7 +2,7 @@
 
 Raster: jeder Zeitraum (alle wählbaren Monate, «12 Monate», jedes Jahr, «Gesamt») × jede Klasse der Modulleistung
 (ohne ``b`` und jede wählbare Klasse). Prüfungen je Antwort, je mit einem gestellten Fehler (:func:`_gegenproben`):
-kein Wert unter drei, kein Quartil unter fünf, kein Schlüssel «max»/«min» · keine nackte Anlagenzahl · jede Anlagenzahl
+kein Wert unter der Mindestgruppe, kein Quartil unter ``QUARTILE_AB``, kein Schlüssel «max»/«min» · keine nackte Anlagenzahl · jede Anlagenzahl
 jeder Fläche gegen die eigene Zählung · Zeitraum-Ende · die Summe über mehrere Monate gleich der Summe der
 Ein-Monats-Summen derselben Klasse · Ein-Monats-Summen gegen eine eigene SQL-Summe · Median und Durchschnitt der
 Erzeugung je Gerät je Monat gegen SQL (``percentile_cont``, ``avg``).
@@ -240,7 +240,7 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str) -> list[str]:
         zaehle(vorgabe[name], ohne)
         for d in antworten.values():
             zaehle(d[name], raster)
-        print(f"  {name}: ohne Filter {ohne[0]} gezeigt / {ohne[1]} unter drei; Raster {raster[0]} / {raster[1]}")
+        print(f"  {name}: ohne Filter {ohne[0]} gezeigt / {ohne[1]} ohne Wert; Raster {raster[0]} / {raster[1]}")
     return fehler
 
 
@@ -257,17 +257,19 @@ def _gegenproben(antworten: dict, bk: _Bkw, e, sql: dict) -> list[tuple[str, boo
     km = next(k for k, d in antworten.items() if k[1] is None and d["filter"]["zeitraum"]["art"] == "monat"
               and "q1" in (d["kennzahlen"]["erzeugung_je_geraet"] or {}).get("zeitraum", {}))
     d = antworten[km]
+    from dz.gruppen import MINDESTGRUPPE, QUARTILE_AB
+
     a = copy.deepcopy(d)
-    a["kennzahlen"]["erzeugt_kwh"]["n"] = 2
-    probe("kein Wert unter drei", lambda f: _form_pruefen(a, "", f))
+    a["kennzahlen"]["erzeugt_kwh"]["n"] = MINDESTGRUPPE - 1
+    probe("kein Wert unter der Mindestgruppe", lambda f: _form_pruefen(a, "", f))
     q = copy.deepcopy(d)
-    q["kennzahlen"]["erzeugung_je_geraet"]["zeitraum"]["n"] = 4
-    probe("kein Quartil unter fünf", lambda f: _form_pruefen(q, "", f))
+    q["kennzahlen"]["erzeugung_je_geraet"]["zeitraum"]["n"] = QUARTILE_AB - 1
+    probe("kein Quartil unter QUARTILE_AB", lambda f: _form_pruefen(q, "", f))
     h = copy.deepcopy(d)
     h["kennzahlen"]["hoechster_monatswert"] = {"wert": 1.0, "n": 1, "status": "ok"}
     probe("kein höchster Monatswert", lambda f: _form_pruefen(h, "", f))
     nk = copy.deepcopy(d)
-    nk["kennzahlen"]["anteil"]["von"] = 2
+    nk["kennzahlen"]["anteil"]["von"] = MINDESTGRUPPE - 1
     probe("nackte Anlagenzahl", lambda f: _nackt_pruefen(nk, f))
     ro = copy.deepcopy(d)
     ro["verbreitung_nach_region"]["regionen_ohne_wert"] += 1

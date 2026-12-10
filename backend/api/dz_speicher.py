@@ -4,7 +4,7 @@ Filter ``z`` (Zeitraum wie «Lage») und ``k`` (Klasse der Kapazität, Reihe ``g
 an allen Anlagen mit Speicher); ``r``, ``g`` und ``b`` kennt diese Route nicht. Die Gruppe sind die Anlagen mit Speicher,
 mit ``k`` die der Klasse. Werte je Anlage aus ``dz/komponenten.py`` (Wirkungsgrad mit dem Band aus
 ``api/components.py``, Vollzyklen als Näherung Entladung ÷ Kapazität). Jeder Wert läuft über die Antwortform
-(``dz/antwort.py``): eine Zahl ab drei Anlagen, Quartile ab fünf. Kein größter und kein kleinster Speicher, kein
+(``dz/antwort.py``): eine Zahl ab der Mindestgruppe, Quartile ab ``QUARTILE_AB``. Kein größter und kein kleinster Speicher, kein
 niedrigster und kein höchster Wirkungsgrad (§2 Regel 6); kein Quotient aus den Summen von Ladung und Entladung.
 """
 

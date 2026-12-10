@@ -49,8 +49,6 @@ export interface FilterAntwort {
   z: string
   r: string | null
   g: string | null
-  /** Summen gibt es ohne Filter, je Region und je Größe — nicht bei Region und Größe zugleich. */
-  mit_summen: boolean
   /** Anlagen der gewählten Gruppe (Meldestand). */
   anlagen: Wert
   zeitraum: Zeitraum
@@ -79,7 +77,7 @@ export interface Monatszahl {
   eigenverbrauch_prozent: Groesse | null
 }
 
-/** Ohne Filter, je Region und je Größe; jede Summe als Zeile ihrer Reihe mit «übrige». */
+/** Ohne Filter, je Region, je Größe und bei beiden zugleich; jede Summe als Zeile ihrer Reihe mit «übrige». */
 export interface Summen {
   anlagen: Wert
   kwp: Wert
@@ -132,7 +130,8 @@ export interface LageAntwort {
   kopf: Kopf
   filter: FilterAntwort
   monatszahl: Monatszahl
-  summen: Summen | null
+  /** Summen gibt es immer, seit Schritt A5b auch bei Region und Größe zugleich. */
+  summen: Summen
   jahresgang: Jahresgang | null
   jahresertrag_nach_region: JahresertragNachRegion
   anlagen_mit_daten: MonatsWert[]

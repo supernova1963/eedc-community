@@ -12,7 +12,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useRoute } from '../api'
 import { Linie, type LinienPunkt, type LinienReihe } from '../diagramme/Linie'
 import { Skala } from '../diagramme/Skala'
-import { anlagen, mitEinheit, monatsKuerzel, monatsname, prozent, zahl } from '../format'
+import { anlagen, anlagenWort, mitEinheit, monatsKuerzel, monatsname, prozent, zahl } from '../format'
 import { regionsname } from '../regionen'
 import { Filterzeile } from '../teile/Filterzeile'
 import { Flaeche } from '../teile/Flaeche'
@@ -20,7 +20,10 @@ import { Seitenrahmen } from '../teile/Seitenrahmen'
 import { zeitraumText } from '../teile/Zeitraum'
 import type { MonatsWert, RechnerAntwort, RechnerMerkmal, Wert } from '../typen'
 import { EIGENE_FILTER, useFilter, type Filter, type FilterWechsel } from '../useFilter'
-import { WertAnzahl, WertN, WertZahl, durchschnitt, useMindestgruppe, wenigerAls, zahlOderLuecke } from '../wert'
+import {
+  EINZELNE_ANLAGE, GENUG_ANLAGEN, WertAnzahl, abAnlagen, WertN, WertZahl, durchschnitt, erweitertSatz, ohneAnlage, useMindestgruppe, wenigerAls,
+  zahlOderLuecke,
+} from '../wert'
 
 /** Feste, runde Grenzen der Skalen je Kennzahl (Mockup); kein Wert der Antwort dient als Rand. Mengen im Zeitraum haben
  *  eine Spanne für einen Monat und eine für mehrere Monate. */
@@ -63,16 +66,21 @@ export function satzDerGruppe(g: RechnerAntwort['gruppe']): string {
   return teile.join(' · ')
 }
 
+/** Hinweis zur Gruppe: erweitert (mit den weggelassenen Merkmalen), eine einzelne Anlage mit Daten (Schritt A5b; die Zahl
+ *  kommt aus der Antwort, `gruppe.mit_daten` bzw. bei «Gesamt» `gruppe.anlagen`) oder genug Anlagen. Die Sätze stehen in
+ *  `wert.tsx`. */
 function Hinweis({ a }: { a: RechnerAntwort }) {
   const g = a.gruppe
   const weg = g.weggelassen.map((w) => w.name)
   if (!weg.length && !g.groessenklasse.verbreitert) {
-    return <p className="fn">Genug Anlagen für alle gewählten Merkmale. Je kleiner die Gruppe, desto breiter die Spanne.</p>
+    const zaehlend = g.mit_daten ?? g.anlagen
+    const einzeln = zaehlend.status !== 'unter_mindestgruppe' && zaehlend.n === 1
+    return <p className="fn">{einzeln ? EINZELNE_ANLAGE : GENUG_ANLAGEN}</p>
   }
   const daten = g.mit_daten !== null ? ' und Daten im Zeitraum' : ''
   return (
     <p className="fn hinweis-erweitert" role="note">
-      Zu wenige Anlagen mit genau diesen Merkmalen{daten}.
+      {erweitertSatz(a.kopf.mindestgruppe)} mit genau diesen Merkmalen{daten}.
       {weg.length ? <> Nicht berücksichtigt: {weg.join(', ')}.</> : null}
       {g.groessenklasse.verbreitert ? <> Die Größe umfasst deshalb «{g.groessenklasse.name}».</> : null}
     </p>
@@ -124,8 +132,8 @@ function Merkmale({ a, filter, setze }: { a: RechnerAntwort; filter: Filter; set
         )
       })}
       <p className="fn">
-        Die Größenklassen folgen den Grenzen bei 2, 7, 10, 15, 25, 30 und 40 kWp; eine Klasse mit {wenigerAls(m)} ist mit ihrem
-        Nachbarn zusammengelegt. Gibt es zu einer Auswahl zu wenige Anlagen mit Daten im Zeitraum, lässt die
+        Die Größenklassen folgen den Grenzen bei 2, 7, 10, 15, 25, 30 und 40 kWp; eine Klasse {ohneAnlage(m)} ist mit ihrem
+        Nachbarn zusammengelegt. Gibt es zu einer Auswahl {erweitertSatz(m, false)} mit Daten im Zeitraum, lässt die
         Seite Merkmale weg — zuerst die Region, dann Ausrichtung, E-Auto, Wärmepumpe und Speicher — und sagt, welche.
       </p>
     </Flaeche>
@@ -139,7 +147,7 @@ function Vergleichsgruppe({ a, gemerkt, merken, loesen }: {
     <Flaeche titel="Vergleichsgruppe" unter={satzDerGruppe(a.gruppe)}>
       <div className="vg">
         <div>
-          <div className="hero"><WertZahl w={a.gruppe.anlagen} format={(x) => <>{zahl(x)}<small>Anlagen</small></>} /></div>
+          <div className="hero"><WertZahl w={a.gruppe.anlagen} format={(x) => <>{zahl(x)}<small>{anlagenWort(x)}</small></>} /></div>
           <MitDaten a={a} />
         </div>
         <Hinweis a={a} />
@@ -306,7 +314,7 @@ function Leistung({ a, b, bFehler }: { a: RechnerAntwort; b: RechnerAntwort | nu
         {zeilen(a, b).map((z) => <ErgebnisZeile key={z.schluessel} z={z} suche={search} />)}
       </div>
       <p className="fn">
-        Zeilen zu Speicher, Wärmepumpe und E-Auto erscheinen nur mit Wert{m !== null ? ` (ab ${m} Anlagen der Gruppe)` : ''}; jede
+        Zeilen zu Speicher, Wärmepumpe und E-Auto erscheinen nur mit Wert{m !== null ? ` (${abAnlagen(m)} der Gruppe)` : ''}; jede
         führt zu ihrer Seite. Die eigene Anlage zeigt eedc in der App.
       </p>
     </Flaeche>
@@ -347,7 +355,7 @@ function Jahresgaenge({ a, b }: { a: RechnerAntwort; b: RechnerAntwort | null })
         {legende}
         <Linie punkte={jahresgangPunkte(a, b, 'ertrag_je_kwp')} reihen={reihen} band="akt" format={(x) => mitEinheit(x, 'kWh/kWp', 1)}
           beschreibung={`Ertrag je kWp je Monat ${jg.jahr}`} />
-        <p className="fn">Ein Monat mit {wenigerAls(m)} bleibt eine Lücke in der Linie.</p>
+        <p className="fn">Ein Monat {ohneAnlage(m)} bleibt eine Lücke in der Linie.</p>
       </Flaeche>
       <Flaeche titel="Autarkie je Monat" unter={`Median der Vergleichsgruppe ${jg.jahr}, gesendete Autarkie in Prozent`}>
         {legende}

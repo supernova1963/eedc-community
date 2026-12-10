@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 
 import { anlagen, zahl } from '../format'
 import type { Wert } from '../typen'
-import { WertAnzahl, WertN, WertZahl, lageWerte, useMindestgruppe, wenigerAls, wertSatz, zahlOderLuecke } from '../wert'
+import { WertAnzahl, WertN, WertZahl, lageWerte, meldeSatz, useMindestgruppe, wertSatz, zahlOderLuecke } from '../wert'
 
 /** Obere Grenze einer Achse ab 0: die nächste «runde» Zahl über dem größten Wert. */
 export function achsenEnde(groesster: number): number {
@@ -14,6 +14,13 @@ export function achsenEnde(groesster: number): number {
     if (f * stufe >= groesster) return f * stufe
   }
   return 10 * stufe
+}
+
+/** Achsenende für Anlagenzahlen: eine gerade ganze Zahl ab zwei, damit die drei Marken (Ende, Hälfte, 0) ganze,
+ *  verschiedene Zahlen sind («2 · 1 · 0» statt «1 · 1 · 0»). */
+export function achsenEndeAnzahl(groesster: number): number {
+  const ende = Math.ceil(achsenEnde(groesster))
+  return Math.max(2, ende % 2 ? ende + 1 : ende)
 }
 
 /** Länge eines Balkens in Prozent der Achse. */
@@ -97,7 +104,7 @@ export function Messbalken({ titel, w, von, monat, zusatz }: MessProps) {
   const m = useMindestgruppe()
   const x = zahlOderLuecke(w)
   const text = x === null ? null : von !== null ? `${zahl(x)} von ${anlagen(von)}` : anlagen(x)
-  const satz = `${text ?? wenigerAls(m)} haben den ${monat} gemeldet`
+  const satz = meldeSatz(text, m, monat)
   const fuellung = von !== null ? laenge(x, von) : x === null ? 0 : 100
   return (
     <div className="mess">

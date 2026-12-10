@@ -71,3 +71,19 @@ async def db() -> AsyncSession:
     async with session_factory() as session:
         yield session
     await engine.dispose()
+
+
+@pytest.fixture
+def schwellen_drei_fuenf(monkeypatch):
+    """Die Gruppenlogik mit gesetzten Schwellen prüfen — Mindestgruppe drei, Quartile ab fünf.
+
+    Seit Schritt A5b (Gernot 10.12.2026: «Jetzt kippen: ab einer Anlage», «Band ab zwei Anlagen») ist die
+    Mindestgruppe eins; Zusammenlegung, Zeile «übrige» mit Nachrücken, Summen über Monate, Erweiterung und
+    «vorläufig» greifen dann nur noch bei null Anlagen. Die Tests ihres Mechanismus setzen die Schwellen deshalb
+    selbst, damit sie an keiner Konstante hängen. ``gruppen`` liest beide Konstanten zur Laufzeit.
+    """
+    from dz import gruppen
+
+    monkeypatch.setattr(gruppen, "MINDESTGRUPPE", 3)
+    monkeypatch.setattr(gruppen, "QUARTILE_AB", 5)
+    return gruppen

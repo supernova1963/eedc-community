@@ -3,7 +3,7 @@
 Filter ``z`` (Zeitraum wie «Lage») und ``b`` (Klasse der Modulleistung, Reihe ``gruppen.BALKONKRAFTWERK``, zusammengelegt
 an allen Anlagen mit Balkonkraftwerk und Modulleistung über null); ``r`` und ``g`` kennt diese Route nicht. Die Gruppe
 sind die Anlagen mit Balkonkraftwerk, mit ``b`` die der Klasse. Jeder Wert läuft über die Antwortform
-(``dz/antwort.py``): eine Zahl ab drei Anlagen, Quartile ab fünf. Kein höchster Monatswert (§2 Regel 6).
+(``dz/antwort.py``): eine Zahl ab der Mindestgruppe, Quartile ab ``QUARTILE_AB``. Kein höchster Monatswert (§2 Regel 6).
 
 ``ertrag_kwh`` enthält bei Anlagen mit Balkonkraftwerk dessen Erzeugung (``schemas.py``); die Linie «Dach» liest
 deshalb nur Anlagen ohne Balkonkraftwerk.
@@ -72,7 +72,7 @@ def _kennzahlen(bestand: Bestand, zr: Zeitraum, gruppe_ids: list[int]) -> dict:
                  if z.anlage_id in menge and z.bkw_erzeugung_kwh is not None}
         if werte:
             je_monat[m] = werte
-    summe = gruppen.reihe_ueber_monate(je_monat)   # eine Monatszelle zählt ab drei Anlagen (§2 Regel 14)
+    summe = gruppen.reihe_ueber_monate(je_monat)   # eine Monatszelle zählt ab der Mindestgruppe (§2 Regel 14)
     return {
         "anteil": antwort.wert(100.0 * mit / alle if alle else 0.0, mit, stellen=1, von=alle),
         "erzeugt_kwh": antwort.wert(summe.summe, len(summe.anlagen), stellen=1, monate_gezaehlt=len(summe.monate),
@@ -123,7 +123,7 @@ def _balkon_gegen_dach(bestand: Bestand, zr: Zeitraum, gruppe_ids: list[int]) ->
 
 def _verbreitung_nach_region(bestand: Bestand, opt: Optionen) -> dict:
     """Anteil mit Balkonkraftwerk je Zeile der Regionen-Reihe (gezeigte Regionen und «übrige»), unabhängig von ``z``
-    und ``b``; verborgen, wenn weniger als drei eines haben (§2 Regel 12).
+    und ``b``; verborgen unter der Mindestgruppe mit Balkonkraftwerk (§2 Regel 12).
 
     ``regionen_ohne_wert`` (Schritt A4): die Zahl der Regionen, deren Zeile keinen Wert trägt — gezeigte Regionen unter
     der Mindestgruppe und, wenn «übrige» keinen Wert trägt, deren Regionen; «ohne Zuordnung» (``gruppen.OHNE_ZUORDNUNG``)

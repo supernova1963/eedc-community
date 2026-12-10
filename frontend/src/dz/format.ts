@@ -74,7 +74,12 @@ export function datum(iso: string): string {
   return `${t}.${m}.${j}`
 }
 
+/** Das Wort zu einer Anlagenzahl: «Anlage» bei eins, sonst «Anlagen» (neben einer großen Zahl, `<small>`). */
+export function anlagenWort(n: number): string {
+  return n === 1 ? 'Anlage' : 'Anlagen'
+}
+
 /** Anzahl mit Wort («1 Anlage», «60 Anlagen»). */
 export function anlagen(n: number): string {
-  return `${zahl(n)}${VOR_EINHEIT}${n === 1 ? 'Anlage' : 'Anlagen'}`
+  return `${zahl(n)}${VOR_EINHEIT}${anlagenWort(n)}`
 }

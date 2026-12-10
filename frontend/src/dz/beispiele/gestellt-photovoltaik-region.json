@@ -1,8 +1,8 @@
 {
  "kopf": {
   "stand": "2030-04-02T08:00:00+00:00",
-  "mindestgruppe": 3,
-  "quartile_ab": 5,
+  "mindestgruppe": 1,
+  "quartile_ab": 2,
   "anlagen": {
    "wert": 100,
    "n": 100,
@@ -23,7 +23,6 @@
   "z": "12m",
   "r": "NW",
   "g": null,
-  "mit_summen": true,
   "anlagen": {
    "wert": 20,
    "n": 20,
@@ -41,10 +40,12 @@
    "regionen": [
     "BW",
     "BY",
+    "HB",
     "HE",
+    "MV",
     "NI",
     "NW",
-    "uebrige"
+    "SL"
    ],
    "groessen": [
     {
@@ -217,7 +218,12 @@
   },
   {
    "ausrichtung": "ost",
-   "status": "unter_mindestgruppe"
+   "status": "ok",
+   "wert": 920,
+   "mittelwert": 920,
+   "n": 2,
+   "q1": 900,
+   "q3": 940
   },
   {
    "ausrichtung": "west",
@@ -225,7 +231,10 @@
   },
   {
    "ausrichtung": "nord",
-   "status": "unter_mindestgruppe"
+   "status": "ok",
+   "wert": 610,
+   "mittelwert": 610,
+   "n": 1
   },
   {
    "ausrichtung": "nord-ost",
@@ -240,7 +249,9 @@
    "wert": 850,
    "mittelwert": 830,
    "n": 3,
-   "status": "ok"
+   "status": "ok",
+   "q1": 808,
+   "q3": 892
   },
   {
    "ausrichtung": "gemischt",
@@ -266,70 +277,90 @@
     "wert": 98.0,
     "mittelwert": 97.0,
     "n": 3,
-    "status": "ok"
+    "status": "ok",
+    "q1": 93.1,
+    "q3": 102.9
    },
    {
     "monat": "2027-04",
     "wert": 103.0,
     "mittelwert": 102.0,
     "n": 3,
-    "status": "ok"
+    "status": "ok",
+    "q1": 97.8,
+    "q3": 108.2
    },
    {
     "monat": "2027-05",
     "wert": 108.0,
     "mittelwert": 107.0,
     "n": 3,
-    "status": "ok"
+    "status": "ok",
+    "q1": 102.6,
+    "q3": 113.4
    },
    {
     "monat": "2027-06",
     "wert": 108.0,
     "mittelwert": 107.0,
     "n": 3,
-    "status": "ok"
+    "status": "ok",
+    "q1": 102.6,
+    "q3": 113.4
    },
    {
     "monat": "2027-07",
     "wert": 103.0,
     "mittelwert": 102.0,
     "n": 3,
-    "status": "ok"
+    "status": "ok",
+    "q1": 97.8,
+    "q3": 108.2
    },
    {
     "monat": "2027-08",
     "wert": 103.0,
     "mittelwert": 102.0,
     "n": 3,
-    "status": "ok"
+    "status": "ok",
+    "q1": 97.8,
+    "q3": 108.2
    },
    {
     "monat": "2027-09",
     "wert": 98.0,
     "mittelwert": 97.0,
     "n": 3,
-    "status": "ok"
+    "status": "ok",
+    "q1": 93.1,
+    "q3": 102.9
    },
    {
     "monat": "2027-10",
     "wert": 93.0,
     "mittelwert": 92.0,
     "n": 3,
-    "status": "ok"
+    "status": "ok",
+    "q1": 88.3,
+    "q3": 97.7
    },
    {
     "monat": "2027-11",
     "wert": 83.0,
     "mittelwert": 82.0,
     "n": 3,
-    "status": "ok"
+    "status": "ok",
+    "q1": 78.8,
+    "q3": 87.2
    },
    {
     "monat": "2027-12",
     "wert": 78.0,
     "mittelwert": 77.0,
     "n": 3,
-    "status": "ok"
+    "status": "ok",
+    "q1": 74.1,
+    "q3": 81.9
    },
    {
     "monat": "2028-01",
@@ -570,7 +601,9 @@
     "wert": 104.0,
     "mittelwert": 103.0,
     "n": 3,
-    "status": "ok"
+    "status": "ok",
+    "q1": 98.8,
+    "q3": 109.2
    }
   ],
   "jahre": [

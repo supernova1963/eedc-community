@@ -1,14 +1,19 @@
 """Gruppenlogik der neuen Seite (``dz/gruppen.py``, ``dz/antwort.py``) — «Community-Site: Neu», Schritt A1.
 
-Einfache Regel (Bau-Konzept Fassung 5, §2): Mindestgruppe drei, Quartile ab fünf (§2 Regel 3), Durchschnitt
-neben dem Median, Zeile «übrige» mit Nachrücken (§2 Regel 5), «vorläufig» (§2 Regel 7) und das Ende von «12 Monate»
-(§2 Regel 11), Zusammenlegung und Erweiterung (§5). Reine Funktionen, keine Datenbank; jede Regel mit Gegenprobe
-im selben Test.
+Durchschnitt neben dem Median, Zeile «übrige» mit Nachrücken (§2 Regel 5), «vorläufig» (§2 Regel 7) und das Ende von
+«12 Monate» (§2 Regel 11), Zusammenlegung und Erweiterung (§5). Reine Funktionen, keine Datenbank; jede Regel mit
+Gegenprobe im selben Test.
+
+Seit Schritt A5b (Gernot 10.12.2026) ist die Mindestgruppe eins, Quartile ab zwei. Die Tests des Mechanismus setzen
+die Schwellen selbst auf drei und fünf (Fixture ``schwellen_drei_fuenf``), damit sie an keiner Konstante hängen; die
+Tests unten unter «Schwelle eins» prüfen die echten Konstanten.
 """
 from __future__ import annotations
 
+import pytest
+
 from dz import antwort, gruppen
-from dz.gruppen import GROESSE, MINDESTGRUPPE, QUARTILE_AB, Zeile
+from dz.gruppen import GROESSE, Zeile
 
 
 def _schluessel(klassen):
@@ -18,6 +23,7 @@ def _schluessel(klassen):
 # ── Zusammenlegung (§5 Regeln 1 bis 4) ─────────────────────────────────────────────────────────────
 
 
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 def test_zusammenlegung_oben():
     # Erfundene Besetzung: 10 · 20 · 30 · 40 · 30 · 5 · 3 · 1 → «über 40» (1) geht mit «über 30 bis 40» (3) auf.
     klassen = gruppen.zusammenlegen(GROESSE, [10, 20, 30, 40, 30, 5, 3, 1])
@@ -31,6 +37,7 @@ def test_zusammenlegung_oben():
     assert _schluessel(gruppen.zusammenlegen(GROESSE, [5, 5, 5, 5, 5, 5, 1, 1]))[-1] == "ueber-25"
 
 
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 def test_zusammenlegung_unten():
     klassen = gruppen.zusammenlegen(GROESSE, [1, 1, 5, 5, 5, 5, 5, 5])
     assert klassen[0].schluessel == "bis-10"
@@ -40,6 +47,7 @@ def test_zusammenlegung_unten():
     assert gruppen.zusammenlegen(GROESSE, [3, 3, 5, 5, 5, 5, 5, 5])[0].schluessel == "bis-2"
 
 
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 def test_zusammenlegung_innen_kleinerer_nachbar_und_gleichstand():
     # Innere Klasse (2) mit dem kleineren Nachbarn (4 statt 5).
     klassen = gruppen.zusammenlegen(GROESSE, [5, 2, 4, 5, 5, 5, 5, 5])
@@ -50,6 +58,7 @@ def test_zusammenlegung_innen_kleinerer_nachbar_und_gleichstand():
     assert _schluessel(klassen)[:2] == ["bis-7", "7-10"]
 
 
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 def test_zusammenlegung_mehrere_innere_kleinste_zuerst():
     # 10 · 2 · 3 · 2 · 4 · …: die kleinste innere zuerst, bei Gleichstand die untere (Index 1) — sie geht mit
     # dem kleineren Nachbarn (3) auf; neu gezählt geht die verbleibende (2) mit 4 statt mit 5.
@@ -69,11 +78,12 @@ def test_klassen_bis_einschliesslich_und_speicher():
     assert s.index(1.31) == 3
 
 
-# ── Antwortform: Mindestgruppe, Quartile ab fünf ───────────────────────────────────────────────────
+# ── Antwortform: Mindestgruppe, Quartile (gesetzt drei und fünf) ───────────────────────────────────────────────────
 
 
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 def test_quartile_ab_fuenf_und_unter_mindestgruppe():
-    assert (MINDESTGRUPPE, QUARTILE_AB) == (3, 5)
+    assert (gruppen.MINDESTGRUPPE, gruppen.QUARTILE_AB) == (3, 5)
     assert antwort.verteilung([1.0, 2.0]) == {"status": gruppen.STATUS_UNTER}
     assert antwort.verteilung([]) == {"status": gruppen.STATUS_UNTER}
     # Durchschnitt: das arithmetische Mittel derselben Werteliste, ab drei Anlagen wie der Median.
@@ -97,6 +107,7 @@ def _gesamt_minus_gezeigt(zeilen, ergebnis):
     return sum(z.summe for z in zeilen) - sum(z.summe for z in ergebnis.gezeigt.values())
 
 
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 def test_uebrige_rest_leer_und_rest_ab_drei():
     zeilen = [Zeile("A", 50.0, 5), Zeile("B", 30.0, 3)]
     e = gruppen.mit_uebrige(zeilen)
@@ -108,6 +119,7 @@ def test_uebrige_rest_leer_und_rest_ab_drei():
     assert e.im_rest == ["B", "C"]
 
 
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 def test_uebrige_nachruecken_kleinste_und_gleichstand():
     # Rest eine Anlage → die kleinste gezeigte Gruppe (4) rückt nach.
     zeilen = [Zeile("A", 40.0, 4), Zeile("B", 90.0, 9), Zeile("C", 7.0, 1)]
@@ -142,6 +154,7 @@ def _klasse(kwp):
     return gruppen.klasse_fuer(_ROH, GROESSE, kwp)
 
 
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 def test_erweiterung_je_stufe():
     reihenfolge = gruppen.ERWEITERUNG_REIHENFOLGE
     for stufe in range(len(reihenfolge)):
@@ -157,6 +170,7 @@ def test_erweiterung_je_stufe():
     assert e.weggelassen == [] and sorted(e.anlage_ids) == [1, 2, 3]
 
 
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 def test_erweiterung_groessenklasse_faellt_nie_weg_wird_verbreitert():
     """Schritt A5 (Gernot 10.12.2026, «Nachbar mit mehr Anlagen»): verbreitert wird zur Nachbarklasse mit mehr
     zählenden Anlagen (Gleichstand: die untere) — nicht mehr zur kleineren nach Regel 3 der Zusammenlegung."""
@@ -182,6 +196,7 @@ def test_erweiterung_groessenklasse_faellt_nie_weg_wird_verbreitert():
     assert sorted(e.anlage_ids) == [1, 2, 3] and e.groessenklasse.schluessel == "10-15" and not e.verbreitert
 
 
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 def test_erweiterung_verbreitert_schritt_fuer_schritt_oberste_und_unterste_klasse():
     """Oberste und unterste Klasse haben nur einen Nachbarn; Schritt für Schritt, bis die Mindestgruppe zählt. Reicht die ganze
     Reihe nicht, bleibt es bei der weitesten Gruppe."""
@@ -200,6 +215,7 @@ def test_erweiterung_verbreitert_schritt_fuer_schritt_oberste_und_unterste_klass
     assert e.groessenklasse.schluessel == "alle" and sorted(e.anlage_ids) == [1, 2] and e.verbreitert
 
 
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 def test_erweiterung_zaehlt_an_der_uebergebenen_menge():
     """Gezählt wird an den übergebenen Anlagen (Rechner: mit Ertrag im Zeitraum); eine Anlage ohne Ertrag zählt nicht,
     gehört aber zur Gruppe. Ohne Menge zählt jede Anlage."""
@@ -223,6 +239,7 @@ def test_erweiterung_zaehlt_an_der_uebergebenen_menge():
     assert gruppen.erweitern(anlagen, {}, _klasse(12.0), _ROH).groessenklasse.schluessel == "7-15"
 
 
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 def test_speicher_im_rechner_ohne_bis_10_ueber_10():
     s = gruppen.SPEICHER_RECHNER
     assert [s.spanne(i, i).name for i in range(s.anzahl)] == ["ohne", "bis 10 kWh", "über 10 kWh"]
@@ -240,6 +257,7 @@ def test_speicher_im_rechner_ohne_bis_10_ueber_10():
 OKT, NOV, DEZ = (2026, 10), (2026, 11), (2026, 12)
 
 
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 def test_vorlaeufig():
     # Unter 80 % des Vormonats (erfunden: 60 von 100, Schwelle 80).
     assert gruppen.ist_vorlaeufig({OKT: 100, NOV: 60})
@@ -258,6 +276,7 @@ def test_vorlaeufig():
     assert not gruppen.ist_vorlaeufig({(2026, 9): 100, OKT: 10, NOV: 90})
 
 
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 def test_ende_ohne_vorlaeufigen_monat():
     """§2 Regel 11: «12 Monate» und das laufende Jahr enden am jüngsten Monat, wenn er nicht vorläufig ist, sonst
     an seinem Vormonat."""
@@ -270,6 +289,7 @@ def test_ende_ohne_vorlaeufigen_monat():
 # ── Summen über mehrere Monate (§2 Regel 14) ───────────────────────────────────────────────────────
 
 
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 def test_reihe_ueber_monate_je_monat_eigene_zelle_oder_rest():
     # Anlagen 1–5 Gruppe A, 6–8 Gruppe B, 9 (Januar) bzw. 9–11 (Februar) Gruppe C.
     gruppe = {**{i: "A" for i in range(1, 6)}, **{i: "B" for i in range(6, 9)}, **{i: "C" for i in range(9, 12)}}
@@ -296,6 +316,7 @@ def test_reihe_ueber_monate_je_monat_eigene_zelle_oder_rest():
     assert (nur_jan.status, nur_jan.summe) == ("uebrige", 13.0)
 
 
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 def test_zusammenlegung_kapazitaet_und_fahrleistung():
     """Schritt A4: die zwei neuen Klassenreihen — Grenzen «bis einschließlich», Zusammenlegung nach §5 (erfundene
     Besetzungen)."""
@@ -312,3 +333,44 @@ def test_zusammenlegung_kapazitaet_und_fahrleistung():
     assert f.index(500.0) == 0 and f.index(500.5) == 1 and f.index(1000.0) == 1 and f.index(1000.1) == 2
     assert _schluessel(gruppen.zusammenlegen(f, [2, 10, 20])) == ["bis-1000", "ueber-1000"]
     assert [x.name for x in gruppen.zusammenlegen(f, [3, 10, 20])] == ["bis 500 km", "über 500 bis 1 000 km", "über 1 000 km"]
+
+
+# ── Schwelle eins, Quartile ab zwei (Schritt A5b, echte Konstanten) ─────────────────────────────────
+
+
+def test_konstanten_schwelle_eins_band_ab_zwei():
+    """Gernot 10.12.2026: «Jetzt kippen: ab einer Anlage», «Band ab zwei Anlagen» — ein Wert aus einer Anlage erscheint
+    mit seiner Anlagenzahl, Quartile ab zwei, bei einer Anlage keine; ohne Anlage kein Wert."""
+    assert (gruppen.MINDESTGRUPPE, gruppen.QUARTILE_AB) == (1, 2)
+    eine = antwort.verteilung([7.5])
+    assert eine == {"wert": 7.5, "mittelwert": 7.5, "n": 1, "status": "ok"}   # keine Quartile
+    zwei = antwort.verteilung([1.0, 3.0])
+    assert (zwei["q1"], zwei["wert"], zwei["q3"], zwei["n"]) == (1.5, 2.0, 2.5, 2)
+    assert antwort.wert(42.0, 1) == {"wert": 42.0, "n": 1, "status": "ok"}
+    assert antwort.anzahl(1) == {"wert": 1, "n": 1, "status": "ok"}
+    # Gegenprobe: ohne Anlage kein Wert, keine Zahl.
+    assert antwort.verteilung([]) == antwort.wert(42.0, 0) == antwort.anzahl(0) == {"status": gruppen.STATUS_UNTER}
+
+
+def test_schwelle_eins_klassen_und_uebrige_nur_bei_null():
+    """Mit Mindestgruppe eins: eine leere Klasse wird zusammengelegt, eine Klasse mit einer Anlage nicht; eine Gruppe mit
+    einer Anlage hat ihre eigene Zeile, keine «übrige»; die Erweiterung greift erst bei null zählenden Anlagen."""
+    klassen = gruppen.zusammenlegen(GROESSE, [1, 4, 0, 6, 1, 0, 0, 1])
+    # «über 7 bis 10» (0) geht mit dem kleineren Nachbarn auf; die leeren «über 25 bis 30» und «über 30 bis 40» gehen
+    # mit «über 15 bis 25» (eine Anlage) auf; die Klassen mit einer Anlage bleiben je eine eigene oder tragen die Spanne.
+    assert _schluessel(klassen) == ["bis-2", "2-10", "10-15", "15-40", "ueber-40"]
+    assert klassen[0].status == klassen[-1].status == gruppen.STATUS_OK
+    # Gegenprobe: ohne leere Klasse bleibt jede stehen.
+    assert len(gruppen.zusammenlegen(GROESSE, [1] * 8)) == 8
+    e = gruppen.mit_uebrige([Zeile("A", 50.0, 5), Zeile("B", 7.0, 1), Zeile("C", 0.0, 0)])
+    assert set(e.gezeigt) == {"A", "B"} and e.uebrige.n == 0 and e.im_rest == ["C"]
+    assert e.zeile_fuer("B") == (e.gezeigt["B"], gruppen.STATUS_OK)
+    # Erweiterung: eine zählende Anlage reicht, null nicht.
+    anlagen = [_anlage(1), _anlage(2, region="BY")]
+    e = gruppen.erweitern(anlagen, _WAHL, _klasse(12.0), _ROH)
+    assert e.weggelassen == [] and e.anlage_ids == [1] and not e.verbreitert
+    e = gruppen.erweitern(anlagen, _WAHL, _klasse(12.0), _ROH, zaehlt={2})
+    assert e.weggelassen == ["region"] and sorted(e.zaehlende_ids) == [2]
+    # «Vorläufig»: ein Folgemonat mit einer Anlage ist der jüngste Monat (er hat die Mindestgruppe).
+    assert gruppen.juengster_monat({OKT: 100, NOV: 90, DEZ: 1}) == DEZ
+    assert gruppen.ende_ohne_vorlaeufigen({OKT: 100, NOV: 90, DEZ: 1}) == NOV

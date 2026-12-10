@@ -74,7 +74,8 @@ def text(m: tuple[int, int]) -> str:
 
 
 def vergleich(erwartet: int, ist: dict | None, pfad: str, fehler: list[str]) -> int:
-    """Anlagenzahl einer Antwort gegen die eigene Zählung: unter drei ``unter_mindestgruppe``, sonst ``n`` gleich."""
+    """Anlagenzahl einer Antwort gegen die eigene Zählung: unter der Mindestgruppe ``unter_mindestgruppe``, sonst ``n``
+    gleich."""
     from dz.gruppen import MINDESTGRUPPE, STATUS_UNTER
 
     if ist is None:

@@ -180,7 +180,7 @@ def verteilung(bestand: Bestand, k: Kennzahl, ids: Iterable[int], monate: Sequen
 
 
 def lage_im_zeitraum(bestand: Bestand, k: Kennzahl, ids: Sequence[int], zr: Zeitraum) -> dict | None:
-    """``zeitraum`` und ``vorjahr`` (Median, Durchschnitt, Quartile ab fünf, Anlagenzahl); bei ``gesamt`` ``None``."""
+    """``zeitraum`` und ``vorjahr`` (Median, Durchschnitt, Quartile ab ``QUARTILE_AB``, Anlagenzahl); bei ``gesamt`` ``None``."""
     if zr.art == ART_GESAMT or not zr.monate:
         return None
     return {"zeitraum": verteilung(bestand, k, ids, zr.monate), "vorjahr": verteilung(bestand, k, ids, zr.vorjahr or ())}
@@ -208,7 +208,7 @@ def jahresgang(bestand: Bestand, opt: Optionen, k: Kennzahl, ids: Sequence[int],
 
 def summe_im_zeitraum(bestand: Bestand, feld: str, ids: Iterable[int], monate: Sequence[Monat],
                       stellen: int = 1) -> dict:
-    """Summe eines Monatsfelds der Gruppe: Summe der Monatszellen ab drei Anlagen, über mehrere Monate die Summe der
+    """Summe eines Monatsfelds der Gruppe: Summe der Monatszellen ab der Mindestgruppe, über mehrere Monate die Summe der
     gezeigten Monatszellen mit ``monate_gezaehlt`` und ``erster_monat`` (§2 Regel 14, ``gruppen.reihe_ueber_monate``)."""
     menge = set(ids)
     je_monat = {}
@@ -225,7 +225,7 @@ def summe_im_zeitraum(bestand: Bestand, feld: str, ids: Iterable[int], monate: S
 
 
 def anteil(mit: int, von: int) -> dict:
-    """Anteil der Anlagen mit einem Merkmal (Form der Ausstattung, §2 Regel 12): verborgen unter drei mit Merkmal."""
+    """Anteil der Anlagen mit einem Merkmal (Form der Ausstattung, §2 Regel 12): verborgen unter der Mindestgruppe mit Merkmal."""
     return antwort.wert(prozent_von(mit, von) if von else 0.0, mit, stellen=1, von=von)
 
 

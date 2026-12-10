@@ -18,7 +18,7 @@ import { Seitenrahmen } from '../teile/Seitenrahmen'
 import { zeitraumText } from '../teile/Zeitraum'
 import type { MonatsWert, SpeicherAntwort, Wert } from '../typen'
 import { EIGENE_FILTER, useFilter, type FilterWechsel } from '../useFilter'
-import { WertAnzahl, WertN, WertText, WertZahl, durchschnitt, gezaehlteMonate, lageWerte, useMindestgruppe, wenigerAls, zahlOderLuecke } from '../wert'
+import { WertAnzahl, WertN, WertText, WertZahl, durchschnitt, gezaehlteMonate, lageWerte, ohneAnlage, useMindestgruppe, zahlOderLuecke } from '../wert'
 
 const kwh1 = (x: number) => zahl(x, 1)
 const proz = (x: number) => prozent(x, 1)
@@ -114,11 +114,12 @@ function Kapazitaet({ a }: { a: SpeicherAntwort }) {
       <Saeulen
         saeulen={v.klassen.map((k) => ({ schluessel: k.klasse, name: k.name.replace(' kWh', ''), w: k, markiert: k.klasse === v.markiert }))}
         format={(x) => anlagen(x)}
+        anzahl
         beschreibung="Verteilung der Speicherkapazität"
       />
       <p className="fn">
-        Die Säulen zeigen alle Anlagen mit Speicher{v.markiert ? '; die gewählte Klasse ist hervorgehoben' : ''}. Eine Klasse mit
-        weniger als {a.kopf.mindestgruppe} Anlagen ist mit ihrem Nachbarn zusammengelegt.
+        Die Säulen zeigen alle Anlagen mit Speicher{v.markiert ? '; die gewählte Klasse ist hervorgehoben' : ''}. Eine Klasse
+        {' '}{ohneAnlage(a.kopf.mindestgruppe)} ist mit ihrem Nachbarn zusammengelegt.
       </p>
     </Flaeche>
   )
@@ -144,8 +145,8 @@ function AutarkieNachSpeicher({ a }: { a: SpeicherAntwort }) {
       </div>
       <Linie punkte={punkte} reihen={reihen} format={(x) => prozent(x, 1)} beschreibung={`Autarkie je Monat ${an.jahr} nach Speicher je kWp`} />
       <p className="fn">
-        Alle Anlagen, auch ohne Speicher; die Autarkie ist der Wert, den eedc je Monat sendet. Eine Klasse mit weniger als
-        {' '}{m ?? 3} Anlagen ist mit ihrem Nachbarn zusammengelegt; ein Monat mit {wenigerAls(m)} bleibt eine Lücke.
+        Alle Anlagen, auch ohne Speicher; die Autarkie ist der Wert, den eedc je Monat sendet. Eine Klasse {ohneAnlage(m)} ist
+        mit ihrem Nachbarn zusammengelegt; ein Monat {ohneAnlage(m)} bleibt eine Lücke.
       </p>
     </Flaeche>
   )
@@ -181,7 +182,7 @@ function JeMonat({ a }: { a: SpeicherAntwort }) {
         <Flaeche titel="Wirkungsgrad je Monat" unter={`Median der Anlagen mit Speicher, ${wirkungsgrad.jahr} gegen ${wirkungsgrad.vorjahr}`}>
           <Linie punkte={jahresgangPunkte(wirkungsgrad)} reihen={jahresgangReihen(wirkungsgrad)} format={proz}
             beschreibung={`Wirkungsgrad je Monat, ${wirkungsgrad.jahr} gegen ${wirkungsgrad.vorjahr}`} />
-          <p className="fn">Ein Monat mit weniger als {a.kopf.mindestgruppe} Anlagen bleibt eine Lücke in der Linie.</p>
+          <p className="fn">Ein Monat {ohneAnlage(a.kopf.mindestgruppe)} bleibt eine Lücke in der Linie.</p>
         </Flaeche>
       ) : null}
       {zyklen ? (

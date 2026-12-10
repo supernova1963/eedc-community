@@ -3,11 +3,15 @@ import type { ReactNode } from 'react'
 import { describe, expect, it } from 'vitest'
 
 import { Messbalken, Rangbalken, Spanne } from './diagramme/Balken'
+import { Saeulen } from './diagramme/Saeulen'
 import { Kennzeile, Zahlkachel } from './diagramme/Kachel'
 import { mitEinheit, zahl } from './format'
 import { Statusleiste } from './teile/Statusleiste'
 import type { Kopf, Wert } from './typen'
-import { GruppennameKontext, MindestgruppeKontext, WertText, WertZahl } from './wert'
+import {
+  BALKONKRAFTWERK, GruppennameKontext, MindestgruppeKontext, WertText, WertZahl, abAnlagen, auswahlOhneWert, erweitertSatz, fussSatz,
+  meldeSatz, mindestensAnlagen, ohneAnlage, ohneDatenImZeitraum, wenigerAls,
+} from './wert'
 import beispiel from './beispiele/gestellt-lage-vorgabe.json'
 
 const UNTER: Wert = { status: 'unter_mindestgruppe' }
@@ -86,6 +90,69 @@ describe('wert.tsx — die vier Zustände der Antwortform', () => {
     const mitQ = mit(3, <Spanne w={{ status: 'ok', wert: 80.0, n: 60, q1: 70.04, q3: 90.0 }} format={lang} beschreibung="Ertrag" quartileAb={5} />)
     expect(mitQ.probe.querySelector('[data-teil="band"]')).not.toBeNull()
     expect(mitQ.probe.textContent).toContain('70,0')
+  })
+})
+
+describe('wert.tsx — die Sätze an einer Stelle (Schritt A5b): bei Mindestgruppe eins neu, bei drei wie bisher', () => {
+  it('Mindestgruppe eins: «keine Anlage», «ohne Anlage», Fuß «manchmal ist es eine einzige», keine Ziffer', () => {
+    expect(wenigerAls(1)).toBe('keine Anlage')
+    expect(wenigerAls(1, BALKONKRAFTWERK)).toBe('kein Balkonkraftwerk')
+    expect(`Ein Monat ${ohneAnlage(1)} bleibt eine Lücke in der Linie.`).toBe('Ein Monat ohne Anlage bleibt eine Lücke in der Linie.')
+    expect(`Eine Klasse ${ohneAnlage(1)} ist mit ihrem Nachbarn zusammengelegt.`).toBe('Eine Klasse ohne Anlage ist mit ihrem Nachbarn zusammengelegt.')
+    expect(`Ausrichtungen ${ohneAnlage(1)} fehlen.`).toBe('Ausrichtungen ohne Anlage fehlen.')
+    expect(fussSatz(1)).toBe('Jede Zahl nennt, auf wie vielen Anlagen sie beruht — manchmal ist es eine einzige. ')
+    expect(auswahlOhneWert(1)).toBe('Keine Anlage mit dieser Auswahl')
+    expect(erweitertSatz(1)).toBe('Keine Anlage')
+    expect(erweitertSatz(1, false)).toBe('keine Anlage')
+    expect(mindestensAnlagen(1)).toBe('mindestens einer Anlage')
+    expect(abAnlagen(1)).toBe('ab einer Anlage')
+    expect(meldeSatz(null, 1, 'November 2030')).toBe('Keine Anlage hat den November 2030 gemeldet')
+    expect(ohneDatenImZeitraum(1, 'im November 2030')).toBe('Keine Anlage dieser Auswahl hat Daten im November 2030.')
+    expect(ohneDatenImZeitraum(3, 'im November 2030')).toBe('Weniger als 3 Anlagen dieser Auswahl haben Daten im November 2030.')
+    const { probe } = mit(1, <Flaechen w={UNTER} />)
+    expect(probe.textContent).toContain('keine Anlage')
+    expect(probe.textContent).not.toContain('weniger als')
+    expect(ziffern(probe.textContent)).toHaveLength(0)
+  })
+
+  it('Gegenprobe Mindestgruppe drei (gestellte Antwort): die bisherigen Sätze mit der Zahl aus dem Kopf', () => {
+    expect(wenigerAls(3)).toBe('weniger als 3 Anlagen')
+    expect(wenigerAls(3, BALKONKRAFTWERK)).toBe('weniger als 3 Balkonkraftwerke')
+    expect(ohneAnlage(3)).toBe('mit weniger als 3 Anlagen')
+    expect(fussSatz(3)).toBe('Jede gezeigte Zahl beruht auf mindestens 3 Anlagen. ')
+    expect(fussSatz(null)).toBe('')
+    expect(auswahlOhneWert(3)).toBe('Weniger als 3 Anlagen mit dieser Auswahl')
+    expect(erweitertSatz(3)).toBe('Zu wenige Anlagen')
+    expect(mindestensAnlagen(3)).toBe('mindestens 3 Anlagen')
+    expect(abAnlagen(2)).toBe('ab 2 Anlagen')
+    expect(meldeSatz(null, 3, 'Mai 2030')).toBe('weniger als 3 Anlagen haben den Mai 2030 gemeldet')
+    expect(meldeSatz('60 von 100 Anlagen', 1, 'Mai 2030')).toBe('60 von 100 Anlagen haben den Mai 2030 gemeldet')
+  })
+
+  it('Band ab zwei Anlagen, kein Band bei einer (die Quartile kommen aus der Antwort)', () => {
+    const zwei = mit(1, <Spanne w={{ status: 'ok', wert: 80.0, n: 2, q1: 75.0, q3: 85.0 }} format={lang} beschreibung="Ertrag" quartileAb={2} />)
+    expect(zwei.probe.querySelector('[data-teil="band"]')).not.toBeNull()
+    zwei.unmount()
+    const eine = mit(1, <Spanne w={{ status: 'ok', wert: 80.0, n: 1 }} format={lang} beschreibung="Ertrag" quartileAb={2} />)
+    expect(eine.probe.querySelector('[data-teil="band"]')).toBeNull()
+    expect(eine.probe.querySelector('[data-teil="median"]')).not.toBeNull()
+    eine.unmount()
+    const ein = mit(1, <WertText w={{ status: 'ok', wert: 7.5, n: 1 }} format={kurz} />)
+    expect(ein.probe.textContent?.replace(/[\u00a0\u202f]/g, ' ')).toBe('7,5 · 1 Anlage')
+  })
+})
+
+describe('Säulen: Achsenmarken einer Anlagenzahl', () => {
+  const saeulen = [{ schluessel: 'a', name: 'a', w: { status: 'ok', wert: 1, n: 1 } as Wert }]
+  const marken = (probe: HTMLElement) => Array.from(probe.querySelectorAll('.yax span')).map((s) => s.textContent)
+  it('Höchstwert eins: ganze, verschiedene Marken «2 · 1 · 0»', () => {
+    const { probe } = mit(1, <Saeulen saeulen={saeulen} format={(x) => zahl(x)} beschreibung="Probe" anzahl />)
+    expect(marken(probe)).toEqual(['2', '1', '0'])
+  })
+  it('Gegenprobe: ohne `anzahl` (Mengen wie kWh) bleibt die Achse wie bisher', () => {
+    const { probe } = mit(1, <Saeulen saeulen={saeulen} format={(x) => zahl(x)} beschreibung="Probe" />)
+    expect(marken(probe)[0]).toBe('1')
+    expect(marken(probe)).toHaveLength(3)
   })
 })
 

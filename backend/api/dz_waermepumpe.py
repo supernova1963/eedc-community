@@ -1,7 +1,7 @@
 """Route «Wärmepumpe» der neuen Seite (Bau-Konzept §3; Schritt A4) — am Router ``api/dz.py``.
 
 Filter ``z`` (Zeitraum wie «Lage») und ``w`` (Bauart, ``anlagen.wp_art``; ohne Angabe der eigene Wert ``ohne``); wählbar
-sind die Bauarten mit mindestens drei Anlagen (``gruppen.erreicht_mindestgruppe``), ein unbekannter oder nicht wählbarer
+sind die Bauarten mit der Mindestgruppe (``gruppen.erreicht_mindestgruppe``), ein unbekannter oder nicht wählbarer
 Wert ergibt 422. Die Gruppe sind die Anlagen mit Wärmepumpe, mit ``w`` die der Bauart.
 
 **Arbeitszahl nur aus ``core/wp_jaz.py``** (Zeilen-Form, über ``dz/komponenten.py``): passiv gekühlte Anlagen tragen
@@ -71,7 +71,7 @@ def _nach_bauart(bestand: Bestand, zr: Zeitraum, reihe, gewaehlt: str | None) ->
 
 async def get_waermepumpe(
     z: str | None = Query(None, description="Zeitraum: JJJJ-MM · 12m · JJJJ · gesamt (ohne: jüngster Monat)"),
-    w: str | None = Query(None, description="Bauart der Wärmepumpe (wählbar ab drei Anlagen; «ohne» ohne Angabe)"),
+    w: str | None = Query(None, description="Bauart der Wärmepumpe (wählbar ab der Mindestgruppe; «ohne» ohne Angabe)"),
     db: AsyncSession = Depends(get_db),
 ):
     """Seite «Wärmepumpe»: alle Flächen in einer Antwort."""

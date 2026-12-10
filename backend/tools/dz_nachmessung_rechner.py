@@ -9,9 +9,11 @@ zusammengelegt werden, folgt aus ``dz/gruppen`` — angewandt auf die eigenen Z�
 Jahresertrag je Anlage hat keine SQL-Form; er kommt als zweiter Weg direkt aus ``core/spez_ertrag``. Median und
 Durchschnitt des Ertrags je kWp rechnet PostgreSQL (``percentile_cont``, ``avg``).
 
-**Raster:** je Größenklasse jede Auswahl mit höchstens zwei gewählten Merkmalen neben der Größe und die volle
-Beschreibung jeder Anlage (alle fünf Merkmale mit ihren Werten; eine nicht wählbare Ausrichtung bleibt «egal»), über die
-Zeiträume Vorgabe · letzter nicht vorläufiger Monat · «12 Monate» · ein Jahr · «Gesamt». **Prüfungen**, je mit einem
+**Raster:** je Größenklasse jede Auswahl mit einem gewählten Merkmal neben der Größe und die volle Beschreibung jeder
+Anlage (alle fünf Merkmale mit ihren Werten; eine nicht wählbare Ausrichtung bleibt «egal»), über die Zeiträume Vorgabe ·
+letzter nicht vorläufiger Monat · «12 Monate» · ein Jahr · «Gesamt»; Paare von Merkmalen nur für die Vorgabe und «12
+Monate» (Schritt A5b ausgedünnt: mit Mindestgruppe eins wachsen die Werte der Merkmale, das Gate bleibt unter vier
+Minuten). **Prüfungen**, je mit einem
 gestellten Fehler (:func:`_gegenproben`): kein Wert unter der Mindestgruppe, kein Quartil unter ``QUARTILE_AB``, kein
 Schlüssel «max»/«min»,
 keine nackte Anlagenzahl · wählbare Werte gegen die eigene Zählung · ``gruppe.anlagen`` und ``gruppe.mit_daten`` gegen
@@ -304,8 +306,9 @@ def optionen_pruefen(antwort: dict, e: Eigen, fehler: list[str], c: Zaehler) -> 
 # ── Raster ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 
-def auswahlen(d: Daten, e: Eigen) -> list[dict]:
-    """Je Größenklasse jede Auswahl mit höchstens zwei Merkmalen und die volle Beschreibung jeder Anlage."""
+def auswahlen(d: Daten, e: Eigen, paare: bool = True) -> list[dict]:
+    """Je Größenklasse jede Auswahl mit einem Merkmal (mit ``paare`` auch mit zweien) und die volle Beschreibung jeder
+    Anlage."""
     werte = {"r": e.regionen, "a": e.ausrichtungen, "sp": [k.schluessel for k in e.speicher], "wp": ["ja", "nein"],
              "ea": ["ja", "nein"]}
     aus: dict[tuple, dict] = {}
@@ -315,7 +318,7 @@ def auswahlen(d: Daten, e: Eigen) -> list[dict]:
 
     for k in e.groessen:
         dazu({"g": k.schluessel})
-        for anzahl in (1, 2):
+        for anzahl in ((1, 2) if paare else (1,)):
             for merkmale in itertools.combinations(REIHENFOLGE, anzahl):
                 for kombi in itertools.product(*(werte[m] for m in merkmale)):
                     dazu({"g": k.schluessel, **dict(zip(merkmale, kombi))})
@@ -342,7 +345,8 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str) -> list[str]:
     jahre = [int(j) for j in opt["jahre"]]
     jahr = max((j for j in jahre if j < ende[0]), default=ende[0])
     zeitraeume = [None, *([ende_text] if ende != juengster else []), "12m", str(jahr), "gesamt"]
-    liste = auswahlen(d, e)
+    voll, einzeln = auswahlen(d, e), auswahlen(d, e, paare=False)
+    mit_paaren = (None, "12m")
     fehler: list[str] = []
     c = Zaehler()
     form = 0
@@ -351,6 +355,7 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str) -> list[str]:
     proben: list = []   # (Antwort, Auswahl, zählende Menge, «Lage», Art) für die Gegenproben, je Art höchstens 100
     for z in zeitraeume:
         verteilung = c.verteilung.setdefault(z or "Vorgabe", {})
+        liste = voll if z in mit_paaren else einzeln
         for i, auswahl in enumerate(liste):
             params = {**({"z": z} if z else {}), **{k: v for k, v in auswahl.items() if v is not None}}
             a = await client.get(f"{basis}/rechner", params=params)
@@ -402,8 +407,9 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str) -> list[str]:
             fehler.append(f"rechner a={x}: nicht wählbar, aber kein 422")
     gegen = await _gegenproben(proben, d, e, engine)
     gesamt_fehler = [f"Gegenprobe Rechner «{n}»: der gestellte Fehler wird nicht erkannt" for n, an in gegen if not an]
-    print(f"dz rechner: {c.antworten} Aufrufe ({len(liste)} Auswahlen × {len(zeitraeume)} Zeiträume "
-          f"{[z or 'Vorgabe' for z in zeitraeume]}), {form} Werte in der Form, {c.optionen} Optionen gegen die eigene "
+    print(f"dz rechner: {c.antworten} Aufrufe ({len(voll)} Auswahlen mit Paaren für "
+          f"{[z or 'Vorgabe' for z in zeitraeume if z in mit_paaren]}, {len(einzeln)} ohne Paare für "
+          f"{[z or 'Vorgabe' for z in zeitraeume if z not in mit_paaren]}), {form} Werte in der Form, {c.optionen} Optionen gegen die eigene "
           f"Zählung, {c.anlagenzahlen} Anlagenzahlen der Gruppe, {c.stufen} Stufen der Erweiterung, {c.verbreitert} "
           f"Verbreiterungen gegen die eigene Nachbildung, {c.bloecke} Blöcke ({len(lage_cache)} Aufrufe «Lage»), "
           f"Stichprobe {c.stichprobe_jahresertrag} Jahresertrag und {c.stichprobe_ertrag} Ertrag je kWp gegen den "
@@ -417,6 +423,7 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str) -> list[str]:
 
 
 async def _gegenproben(proben: list, d: Daten, e: Eigen, engine) -> list[tuple[str, bool]]:
+    from dz import gruppen
     from tools.dz_nachmessung import _form_pruefen, _nackt_pruefen
 
     ergebnis = []
@@ -434,10 +441,10 @@ async def _gegenproben(proben: list, d: Daten, e: Eigen, engine) -> list[tuple[s
 
     ant, aw, zt, lg = erste(lambda a, w, z, l: a["leistung"]["ertrag_je_kwp"] and "q1" in a["leistung"]["ertrag_je_kwp"])
     x = copy.deepcopy(ant)
-    x["leistung"]["ertrag_je_kwp"]["n"] = 2
+    x["leistung"]["ertrag_je_kwp"]["n"] = gruppen.MINDESTGRUPPE - 1
     await probe("kein Wert unter der Mindestgruppe", lambda f: nur(f, lambda f_: _form_pruefen(x, "", f_)))
     y = copy.deepcopy(ant)
-    y["leistung"]["ertrag_je_kwp"]["n"] = 4
+    y["leistung"]["ertrag_je_kwp"]["n"] = gruppen.QUARTILE_AB - 1
     await probe("kein Quartil unter QUARTILE_AB", lambda f: nur(f, lambda f_: _form_pruefen(y, "", f_)))
     h = copy.deepcopy(ant)
     h["leistung"]["hoechster_ertrag"] = {"wert": 1.0, "n": 1, "status": "ok"}

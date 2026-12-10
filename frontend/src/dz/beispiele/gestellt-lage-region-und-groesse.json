@@ -1,8 +1,8 @@
 {
  "kopf": {
   "stand": "2030-04-02T08:00:00+00:00",
-  "mindestgruppe": 3,
-  "quartile_ab": 5,
+  "mindestgruppe": 1,
+  "quartile_ab": 2,
   "anlagen": {
    "wert": 100,
    "n": 100,
@@ -23,10 +23,9 @@
   "z": "2030-03",
   "r": "NW",
   "g": "7-10",
-  "mit_summen": false,
   "anlagen": {
-   "wert": 8,
-   "n": 8,
+   "wert": 2,
+   "n": 2,
    "status": "ok"
   },
   "zeitraum": {
@@ -44,7 +43,7 @@
     "HE",
     "NI",
     "NW",
-    "uebrige"
+    "SL"
    ],
    "groessen": [
     {
@@ -126,9 +125,11 @@
   "ertrag_je_kwp": {
    "zeitraum": {
     "wert": 85.0,
-    "mittelwert": 80.0,
-    "n": 4,
-    "status": "ok"
+    "mittelwert": 85.0,
+    "n": 2,
+    "status": "ok",
+    "q1": 82.5,
+    "q3": 87.5
    },
    "vorjahr": {
     "status": "unter_mindestgruppe"
@@ -137,30 +138,84 @@
   "autarkie_prozent": {
    "zeitraum": {
     "wert": 45.0,
-    "mittelwert": 44.0,
-    "n": 4,
+    "mittelwert": 45.0,
+    "n": 1,
     "status": "ok"
    },
    "vorjahr": {
-    "status": "unter_mindestgruppe"
+    "wert": 40.0,
+    "mittelwert": 40.0,
+    "n": 1,
+    "status": "ok"
    }
   },
   "eigenverbrauch_prozent": {
    "zeitraum": {
     "wert": 65.0,
-    "mittelwert": 60.0,
-    "n": 4,
-    "status": "ok"
+    "mittelwert": 65.0,
+    "n": 2,
+    "status": "ok",
+    "q1": 62.5,
+    "q3": 67.5
    },
    "vorjahr": {
     "wert": 60.0,
-    "mittelwert": 55.0,
-    "n": 3,
+    "mittelwert": 60.0,
+    "n": 1,
     "status": "ok"
    }
   }
  },
- "summen": null,
+ "summen": {
+  "anlagen": {
+   "wert": 2,
+   "n": 2,
+   "status": "ok"
+  },
+  "kwp": {
+   "wert": 17.0,
+   "n": 2,
+   "status": "ok"
+  },
+  "speicher_kwh": {
+   "wert": 10.0,
+   "n": 1,
+   "status": "ok"
+  },
+  "speicher_kwh_median": {
+   "wert": 10.0,
+   "mittelwert": 10.0,
+   "n": 1,
+   "status": "ok"
+  },
+  "erzeugt_kwh": {
+   "wert": 1445.0,
+   "n": 2,
+   "status": "ok",
+   "monate_gezaehlt": 1,
+   "erster_monat": "2030-03"
+  },
+  "selbst_verbraucht_kwh": {
+   "wert": 620.0,
+   "n": 2,
+   "status": "ok",
+   "monate_gezaehlt": 1,
+   "erster_monat": "2030-03"
+  },
+  "wp_waerme_kwh": {
+   "status": "unter_mindestgruppe"
+  },
+  "wp_strom_kwh": {
+   "status": "unter_mindestgruppe"
+  },
+  "eauto_km": {
+   "wert": 1100.0,
+   "n": 1,
+   "status": "ok",
+   "monate_gezaehlt": 1,
+   "erster_monat": "2030-03"
+  }
+ },
  "jahresgang": {
   "jahr": 2030,
   "monate": [
@@ -172,15 +227,19 @@
     "monat": "2030-02",
     "wert": 20.0,
     "mittelwert": 19.0,
-    "n": 4,
-    "status": "ok"
+    "n": 2,
+    "status": "ok",
+    "q1": 19.0,
+    "q3": 21.0
    },
    {
     "monat": "2030-03",
     "wert": 40.0,
     "mittelwert": 39.0,
-    "n": 4,
-    "status": "ok"
+    "n": 2,
+    "status": "ok",
+    "q1": 38.0,
+    "q3": 42.0
    }
   ],
   "vorjahr": 2029,
@@ -197,64 +256,82 @@
     "monat": "2029-03",
     "wert": 40.0,
     "mittelwert": 39.0,
-    "n": 4,
-    "status": "ok"
+    "n": 2,
+    "status": "ok",
+    "q1": 38.0,
+    "q3": 42.0
    },
    {
     "monat": "2029-04",
     "wert": 60.0,
     "mittelwert": 55.0,
-    "n": 4,
-    "status": "ok"
+    "n": 2,
+    "status": "ok",
+    "q1": 57.0,
+    "q3": 63.0
    },
    {
     "monat": "2029-05",
     "wert": 80.0,
     "mittelwert": 75.0,
-    "n": 4,
-    "status": "ok"
+    "n": 2,
+    "status": "ok",
+    "q1": 76.0,
+    "q3": 84.0
    },
    {
     "monat": "2029-06",
     "wert": 90.0,
     "mittelwert": 85.0,
-    "n": 4,
-    "status": "ok"
+    "n": 2,
+    "status": "ok",
+    "q1": 85.5,
+    "q3": 94.5
    },
    {
     "monat": "2029-07",
     "wert": 90.0,
     "mittelwert": 85.0,
-    "n": 4,
-    "status": "ok"
+    "n": 2,
+    "status": "ok",
+    "q1": 85.5,
+    "q3": 94.5
    },
    {
     "monat": "2029-08",
     "wert": 80.0,
     "mittelwert": 75.0,
-    "n": 4,
-    "status": "ok"
+    "n": 2,
+    "status": "ok",
+    "q1": 76.0,
+    "q3": 84.0
    },
    {
     "monat": "2029-09",
     "wert": 60.0,
     "mittelwert": 55.0,
-    "n": 4,
-    "status": "ok"
+    "n": 2,
+    "status": "ok",
+    "q1": 57.0,
+    "q3": 63.0
    },
    {
     "monat": "2029-10",
     "wert": 40.0,
     "mittelwert": 39.0,
-    "n": 4,
-    "status": "ok"
+    "n": 2,
+    "status": "ok",
+    "q1": 38.0,
+    "q3": 42.0
    },
    {
     "monat": "2029-11",
     "wert": 20.0,
     "mittelwert": 19.0,
-    "n": 4,
-    "status": "ok"
+    "n": 2,
+    "status": "ok",
+    "q1": 19.0,
+    "q3": 21.0
    },
    {
     "monat": "2029-12",
@@ -269,11 +346,29 @@
     "wert": 1050,
     "mittelwert": 1030,
     "n": 4,
-    "status": "ok"
+    "status": "ok",
+    "q1": 998,
+    "q3": 1102
    },
    {
     "region": "BY",
     "status": "unter_mindestgruppe"
+   },
+   {
+    "region": "HB",
+    "wert": 880,
+    "mittelwert": 870,
+    "n": 3,
+    "status": "ok",
+    "q1": 840,
+    "q3": 910
+   },
+   {
+    "region": "MV",
+    "wert": 910,
+    "mittelwert": 910,
+    "n": 1,
+    "status": "ok"
    },
    {
     "region": "NW",
@@ -283,18 +378,18 @@
     "status": "ok",
     "q1": 900,
     "q3": 1000
+   },
+   {
+    "region": "SL",
+    "wert": 930,
+    "mittelwert": 930,
+    "n": 2,
+    "status": "ok",
+    "q1": 920,
+    "q3": 940
    }
   ],
-  "uebrige": {
-   "region": "uebrige",
-   "regionen": 4,
-   "wert": 900,
-   "mittelwert": 880,
-   "n": 6,
-   "status": "uebrige",
-   "q1": 850,
-   "q3": 950
-  }
+  "uebrige": null
  },
  "anlagen_mit_daten": [
   {
@@ -403,101 +498,101 @@
   },
   {
    "monat": "2029-01",
-   "wert": 6,
-   "n": 6,
+   "wert": 2,
+   "n": 2,
    "status": "ok"
   },
   {
    "monat": "2029-02",
-   "wert": 6,
-   "n": 6,
+   "wert": 2,
+   "n": 2,
    "status": "ok"
   },
   {
    "monat": "2029-03",
-   "wert": 6,
-   "n": 6,
+   "wert": 2,
+   "n": 2,
    "status": "ok"
   },
   {
    "monat": "2029-04",
-   "wert": 6,
-   "n": 6,
+   "wert": 2,
+   "n": 2,
    "status": "ok"
   },
   {
    "monat": "2029-05",
-   "wert": 6,
-   "n": 6,
+   "wert": 2,
+   "n": 2,
    "status": "ok"
   },
   {
    "monat": "2029-06",
-   "wert": 6,
-   "n": 6,
+   "wert": 2,
+   "n": 2,
    "status": "ok"
   },
   {
    "monat": "2029-07",
-   "wert": 6,
-   "n": 6,
+   "wert": 2,
+   "n": 2,
    "status": "ok"
   },
   {
    "monat": "2029-08",
-   "wert": 6,
-   "n": 6,
+   "wert": 2,
+   "n": 2,
    "status": "ok"
   },
   {
    "monat": "2029-09",
-   "wert": 6,
-   "n": 6,
+   "wert": 2,
+   "n": 2,
    "status": "ok"
   },
   {
    "monat": "2029-10",
-   "wert": 6,
-   "n": 6,
+   "wert": 2,
+   "n": 2,
    "status": "ok"
   },
   {
    "monat": "2029-11",
-   "wert": 6,
-   "n": 6,
+   "wert": 2,
+   "n": 2,
    "status": "ok"
   },
   {
    "monat": "2029-12",
-   "wert": 6,
-   "n": 6,
+   "wert": 2,
+   "n": 2,
    "status": "ok"
   },
   {
    "monat": "2030-01",
-   "wert": 6,
-   "n": 6,
+   "wert": 2,
+   "n": 2,
    "status": "ok"
   },
   {
    "monat": "2030-02",
-   "wert": 6,
-   "n": 6,
+   "wert": 2,
+   "n": 2,
    "status": "ok"
   },
   {
    "monat": "2030-03",
-   "wert": 6,
-   "n": 6,
+   "wert": 2,
+   "n": 2,
    "status": "ok"
   }
  ],
  "ausstattung": {
   "speicher": {
-   "wert": 50.0,
-   "n": 4,
+   "wert": 100.0,
+   "n": 2,
    "status": "ok",
-   "von": 8
+   "von": 2
   },
   "waermepumpe": {
    "status": "unter_mindestgruppe"
@@ -506,10 +601,10 @@
    "status": "unter_mindestgruppe"
   },
   "wallbox": {
-   "wert": 37.5,
-   "n": 3,
+   "wert": 100.0,
+   "n": 2,
    "status": "ok",
-   "von": 8
+   "von": 2
   },
   "balkonkraftwerk": {
    "status": "unter_mindestgruppe"
@@ -519,15 +614,17 @@
   "speicher": {
    "anteil": {
     "wert": 50.0,
-    "n": 4,
+    "n": 2,
     "status": "ok",
     "von": 8
    },
    "kapazitaet_kwh": {
     "wert": 8.0,
     "mittelwert": 8.0,
-    "n": 4,
-    "status": "ok"
+    "n": 2,
+    "status": "ok",
+    "q1": 7.6,
+    "q3": 8.4
    },
    "wirkungsgrad": {
     "status": "unter_mindestgruppe"
@@ -550,7 +647,7 @@
    },
    "anteil_wallbox": {
     "wert": 37.5,
-    "n": 3,
+    "n": 2,
     "status": "ok",
     "von": 8
    },

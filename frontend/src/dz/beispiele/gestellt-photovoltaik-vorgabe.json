@@ -1,8 +1,8 @@
 {
  "kopf": {
   "stand": "2030-04-02T08:00:00+00:00",
-  "mindestgruppe": 3,
-  "quartile_ab": 5,
+  "mindestgruppe": 1,
+  "quartile_ab": 2,
   "anlagen": {
    "wert": 100,
    "n": 100,
@@ -23,7 +23,6 @@
   "z": "2030-03",
   "r": null,
   "g": null,
-  "mit_summen": true,
   "anlagen": {
    "wert": 100,
    "n": 100,
@@ -41,10 +40,12 @@
    "regionen": [
     "BW",
     "BY",
+    "HB",
     "HE",
+    "MV",
     "NI",
     "NW",
-    "uebrige"
+    "SL"
    ],
    "groessen": [
     {
@@ -269,18 +270,28 @@
   },
   {
    "ausrichtung": "ost",
-   "status": "unter_mindestgruppe"
+   "status": "ok",
+   "wert": 920,
+   "mittelwert": 920,
+   "n": 2,
+   "q1": 900,
+   "q3": 940
   },
   {
    "ausrichtung": "west",
    "wert": 900,
    "mittelwert": 880,
    "n": 4,
-   "status": "ok"
+   "status": "ok",
+   "q1": 855,
+   "q3": 945
   },
   {
    "ausrichtung": "nord",
-   "status": "unter_mindestgruppe"
+   "status": "ok",
+   "wert": 610,
+   "mittelwert": 610,
+   "n": 1
   },
   {
    "ausrichtung": "nord-ost",

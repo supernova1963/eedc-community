@@ -241,9 +241,10 @@ html,body{margin:0}
 .note.fehler{border-style:solid;border-color:var(--acc)}
 .note.fehler p{margin:0 0 10px}
 .note.hinweis-anlage{color:var(--tx)}
+.note.leer-auswahl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;color:var(--tx);border-style:solid;border-color:var(--acc)}
+.filt .note.leer-auswahl{flex-basis:100%;margin:4px 0 0}
 .laedt{color:var(--tx2);font-size:13.5px}
 .linkknopf{background:none;border:0;padding:0;color:var(--tx);font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px;text-align:left}
-.ohne-summen{justify-content:center}
 .summen{grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));margin-bottom:0;align-self:flex-start}
 .summen .kv{overflow-wrap:anywhere}
 /* Linien (Recharts): Farben aus den Variablen, CSS geht vor den Attributen von Recharts */

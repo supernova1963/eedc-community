@@ -10,10 +10,11 @@ ohne ihn ist keine dieser Routen erreichbar.
 
 Jede Route liefert alle Flächen ihrer Seite in einer Antwort; die Filter wirken auf alle Flächen zugleich (E6).
 Jeder Wert hat die Form aus ``dz/antwort.py``; Mindestgruppe, Quartil-Schwelle, Zusammenlegung und Zeile «übrige»
-kommen aus ``dz/gruppen.py`` — hier prüft nichts die Mindestgruppe selbst (einfache Regel, Bau-Konzept §2).
+kommen aus ``dz/gruppen.py`` — hier prüft nichts die Mindestgruppe selbst (Bau-Konzept §2; seit Schritt A5b eine Zahl ab
+einer Anlage, Quartile ab zwei).
 
-Summen ohne Filter, je Region und je Größenklasse, jede als Teil ihrer ganzen Reihe mit Zeile «übrige» (§2 Regel 5,
-14); bei Region und Größe zugleich keine Summen, nur Lagewerte (H4).
+Summen ohne Filter, je Region, je Größenklasse und seit Schritt A5b auch bei Region und Größe zugleich (die Beschränkung
+H4 war eine Schutzregel, Gernot 10.12.2026) — jede als Teil ihrer ganzen Reihe mit Zeile «übrige» (§2 Regel 5, 14).
 """
 
 from __future__ import annotations
@@ -41,15 +42,23 @@ router = APIRouter(prefix="/dz", tags=["Community-Site: Neu"])
 # ── Summen: die ganze Reihe (Regionen oder Größenklassen), darin die abgefragte Zeile (§2 Regel 5) ─────────────
 
 
-def _reihe(filt: Filter, bestand: Bestand) -> tuple[list[str], Callable[[AnlageZeile], str], str, dict[str, str]] | None:
-    """Die Reihe der Summen: Schlüssel in Reihenfolge, Zuordnung, abgefragte Zeile, Status je Zeile.
+def _reihe(filt: Filter, bestand: Bestand) -> tuple[list[str], Callable[[AnlageZeile], str], str, dict[str, str],
+                                                     Callable[[AnlageZeile], bool]] | None:
+    """Die Reihe der Summen: Schlüssel in Reihenfolge, Zuordnung, abgefragte Zeile, Status je Zeile und welche Anlagen
+    zur Reihe beitragen.
 
     ``None`` für die ganze Community. Regionen stehen nach dem Kürzel, Größenklassen von unten; eine zusammengelegte
-    Klasse trägt ihren Status. Mit Region und Größe zugleich ruft niemand die Summen (``Filter.mit_summen``).
+    Klasse trägt ihren Status. Mit Region und Größe zugleich (Schritt A5b) ist die Reihe die der Regionen innerhalb der
+    gewählten Klasse: beitragen nur die Anlagen dieser Klasse.
     """
     if filt.region is not None:
         schluessel = sorted({a.region for a in bestand.anlagen.values()})
-        return schluessel, (lambda a: a.region), filt.region, {}
+        klasse = filt.groesse
+
+        def traegt(a: AnlageZeile) -> bool:
+            return klasse is None or klasse.enthaelt(gruppen.GROESSE.index(a.kwp))
+
+        return schluessel, (lambda a: a.region), filt.region, {}, traegt
     if filt.groesse is not None:
         klassen = filt.groessen
         return (
@@ -57,6 +66,7 @@ def _reihe(filt: Filter, bestand: Bestand) -> tuple[list[str], Callable[[AnlageZ
             lambda a: gruppen.klasse_fuer(klassen, gruppen.GROESSE, a.kwp).schluessel,
             filt.groesse.schluessel,
             {k.schluessel: k.status for k in klassen},
+            lambda a: True,
         )
     return None
 
@@ -66,10 +76,12 @@ def _summe(beitraege: dict[int, float], filt: Filter, bestand: Bestand, stellen:
     reihe = _reihe(filt, bestand)
     if reihe is None:
         return antwort.wert(sum(beitraege.values()), len(beitraege), stellen=stellen)
-    schluessel, zuordnung, gefragt, status_je = reihe
+    schluessel, zuordnung, gefragt, status_je, traegt = reihe
     summen = {k: 0.0 for k in schluessel}
     anzahl = {k: 0 for k in schluessel}
     for aid, beitrag in beitraege.items():
+        if not traegt(bestand.anlagen[aid]):
+            continue
         k = zuordnung(bestand.anlagen[aid])
         summen[k] += beitrag
         anzahl[k] += 1
@@ -95,7 +107,9 @@ def _zeitsumme(je_monat: dict[Monat, dict[int, float]], filt: Filter, bestand: B
     if reihe is None:
         z = gruppen.reihe_ueber_monate(je_monat)
     else:
-        schluessel, zuordnung, gefragt, status_je = reihe
+        schluessel, zuordnung, gefragt, status_je, traegt = reihe
+        je_monat = {m: {aid: w for aid, w in werte.items() if traegt(bestand.anlagen[aid])}
+                    for m, werte in je_monat.items()}
         z = gruppen.reihe_ueber_monate(je_monat, lambda aid: zuordnung(bestand.anlagen[aid]), schluessel, gefragt)
         if z.status == gruppen.STATUS_OK:
             z.status = status_je.get(gefragt, gruppen.STATUS_OK)
@@ -109,7 +123,8 @@ def _zeitsumme(je_monat: dict[Monat, dict[int, float]], filt: Filter, bestand: B
 
 
 def _summen(bestand: Bestand, filt: Filter, gruppe_ids: list[int]) -> dict:
-    """Summen der ganzen Community, einer Region oder einer Größenklasse, je Zahlenreihe über die Zeile «übrige».
+    """Summen der ganzen Community, einer Region, einer Größenklasse oder beider zugleich, je Zahlenreihe über die
+    Zeile «übrige».
 
     Summen aus Stammdaten (Anlagen, kWp, Speicher) haben keine Zeitachse (§2 Regel 5); Summen aus Monatswerten
     sind Summen gezeigter Monatszellen (§2 Regel 14) und nennen ``monate_gezaehlt`` und ``erster_monat``.
@@ -183,7 +198,7 @@ _AUSSTATTUNG = (
 
 
 def _ausstattung(bestand: Bestand, gruppe_ids: list[int]) -> dict:
-    """Anteil der Anlagen mit einem Merkmal; verborgen, wenn weniger als drei es haben (§2 Regel 12)."""
+    """Anteil der Anlagen mit einem Merkmal; verborgen unter der Mindestgruppe mit Merkmal (§2 Regel 12)."""
     von = len(gruppe_ids)
     aus = {}
     for name, feld in _AUSSTATTUNG:
@@ -205,9 +220,9 @@ async def get_lage(
     gruppe_ids = [a.id for a in bestand.anlagen.values() if filt.enthaelt(a)]
     return {
         "kopf": kopf(bestand, opt),
-        "filter": filter_ausgabe(filt, opt, gruppe_ids),
+        "filter": filter_ausgabe(bestand, filt, opt, gruppe_ids),
         "monatszahl": monatszahl(bestand, filt.zeitraum, gruppe_ids),
-        "summen": _summen(bestand, filt, gruppe_ids) if filt.mit_summen else None,
+        "summen": _summen(bestand, filt, gruppe_ids),
         "jahresgang": _jahresgang(bestand, filt, gruppe_ids),
         "jahresertrag_nach_region": _jahresertrag_nach_region(bestand, filt),
         "anlagen_mit_daten": _anlagen_mit_daten(bestand, opt, gruppe_ids),

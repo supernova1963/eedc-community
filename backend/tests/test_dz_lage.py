@@ -73,7 +73,10 @@ def _steht_drin(text: str, zahl: str) -> bool:
 
 
 def _pruefe_form(obj, pfad="") -> int:
-    """Jede Wert-Form rekursiv: unter der Mindestgruppe nur ``status``; Wert ab drei, Quartile ab fünf."""
+    """Jede Wert-Form rekursiv: unter der Mindestgruppe nur ``status``; Wert ab ``MINDESTGRUPPE``, Quartile ab
+    ``QUARTILE_AB`` (zur Laufzeit gelesen — die Tests des Mechanismus setzen drei und fünf)."""
+    from dz.gruppen import MINDESTGRUPPE, QUARTILE_AB
+
     gezaehlt = 0
     if isinstance(obj, dict):
         for k in obj:
@@ -82,13 +85,13 @@ def _pruefe_form(obj, pfad="") -> int:
             assert set(obj) - {"monat", "region", "regionen", "klasse", "name", "ausrichtung", "jahr", "bis"} == {
                 "status"}, pfad
         if "wert" in obj and "n" in obj:
-            assert obj["n"] >= 3, pfad
+            assert obj["n"] >= MINDESTGRUPPE, pfad
             gezaehlt += 1
         if "q1" in obj or "q3" in obj:
-            assert obj["n"] >= 5, pfad
+            assert obj["n"] >= QUARTILE_AB, pfad
             assert "mittelwert" in obj, pfad   # jede Lage trägt den Durchschnitt
         if "mittelwert" in obj:
-            assert obj["n"] >= 3, pfad
+            assert obj["n"] >= MINDESTGRUPPE, pfad
         for k, v in obj.items():
             gezaehlt += _pruefe_form(v, f"{pfad}.{k}")
     elif isinstance(obj, list):
@@ -119,6 +122,7 @@ async def _welt_lage(db):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 async def test_unter_mindestgruppe_steht_nicht_in_der_antwort(db, rufe):
     await _welt_lage(db)
     gepruefte_werte = 0
@@ -153,22 +157,27 @@ async def test_unter_mindestgruppe_steht_nicht_in_der_antwort(db, rufe):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 async def test_summen_je_region_und_groesse_uebrige_und_422(db, rufe):
-    """Einfache Regel: Summen ohne Filter, je Region (auch «uebrige») und je Größenklasse — als Zeile ihrer Reihe mit
-    «übrige» (Regel 5); bei Region und Größe zugleich keine Summen, nur Lagewerte (H4). Jede Lage trägt den
-    Durchschnitt."""
+    """Summen ohne Filter, je Region (auch «uebrige») und je Größenklasse — als Zeile ihrer Reihe mit «übrige» (Regel 5);
+    seit Schritt A5b auch bei Region und Größe zugleich (die Reihe der Regionen innerhalb der Klasse). Jede Lage trägt
+    den Durchschnitt. Mechanismus mit gesetzten Schwellen drei und fünf."""
     await _welt_lage(db)
-    # Region und Größe zugleich: keine Summe; Median und Durchschnitt bleiben.
-    for query in ("?z=2024-02&r=NW&g=bis-10", "?z=12m&r=uebrige&g=ueber-10"):
-        beide = (await rufe(query)).json()
-        assert beide["summen"] is None and beide["filter"]["mit_summen"] is False, query
+    # Region und Größe zugleich: Summen als Zeile der Regionen innerhalb der Klasse; ``mit_summen`` entfällt.
+    beide = (await rufe("?z=2024-02&r=NW&g=bis-10")).json()
+    assert "mit_summen" not in beide["filter"]
+    assert beide["summen"]["anlagen"] == {"wert": 5, "n": 5, "status": "ok"}
+    assert beide["summen"]["eauto_km"] == {"wert": 5000.0, "n": 5, "status": "ok", "monate_gezaehlt": 1,
+                                           "erster_monat": "2024-02"}
+    # «übrige» über «über 10 kWp»: in der Klasse BY (1) im Rest, HE (3) rückt nach — die Zeile «übrige» trägt beide.
+    rest_rg = (await rufe("?z=12m&r=uebrige&g=ueber-10")).json()["summen"]["anlagen"]
+    assert rest_rg == {"wert": 4, "n": 4, "status": "uebrige"}
     frei = (await rufe("?z=2024-02&r=NW&g=bis-10")).json()
     assert frei["monatszahl"]["ertrag_je_kwp"]["zeitraum"]["wert"] == 10.0
     assert frei["monatszahl"]["ertrag_je_kwp"]["zeitraum"]["mittelwert"] == 10.0
     assert frei["filter"]["anlagen"] == {"wert": 5, "n": 5, "status": "ok"}   # Gruppengröße als eigenes Feld
     # Größe allein: Summen der Größenreihe; die zusammengelegte Klasse trägt ihren Status.
     klein = (await rufe("?z=2024-02&g=bis-10")).json()
-    assert klein["filter"]["mit_summen"] is True
     assert klein["summen"]["anlagen"] == {"wert": 5, "n": 5, "status": "zusammengelegt"}   # «bis 10» = drei Rohklassen
     gross = (await rufe("?z=2024-02&g=ueber-10")).json()
     assert {"g": "ueber-10", "name": "über 10 kWp", "status": "zusammengelegt"} in gross["filter"]["optionen"]["groessen"]
@@ -182,7 +191,7 @@ async def test_summen_je_region_und_groesse_uebrige_und_422(db, rufe):
     assert alle["kwp"]["wert"] - klein["summen"]["kwp"]["wert"] - gross["summen"]["kwp"]["wert"] == 0
     # Je Region: Summen, und der Durchschnitt in jeder Lage.
     nw = (await rufe("?z=2024-02&r=NW")).json()
-    assert nw["filter"]["mit_summen"] is True and nw["filter"]["anlagen"] == {"wert": 5, "n": 5, "status": "ok"}
+    assert nw["filter"]["anlagen"] == {"wert": 5, "n": 5, "status": "ok"}
     assert nw["summen"]["anlagen"] == {"wert": 5, "n": 5, "status": "ok"}
     assert set(nw["monatszahl"]["ertrag_je_kwp"]) == {"zeitraum", "vorjahr"}
     for z in ("", "?z=2024-02", "?z=12m", "?z=2024", "?z=gesamt"):
@@ -195,7 +204,8 @@ async def test_summen_je_region_und_groesse_uebrige_und_422(db, rufe):
     gesamt = (await rufe("?z=2024-02")).json()["summen"]
     assert gesamt["eauto_km"]["wert"] - nw["summen"]["eauto_km"]["wert"] == rest["eauto_km"]["wert"]
     assert (await rufe("?z=2024-02&r=uebrige")).json()["filter"]["anlagen"] == {"wert": 4, "n": 4, "status": "ok"}
-    # Unbekannte Werte: 422 mit deutschem Satz.
+    # Unbekannte Werte: 422 mit deutschem Satz; mit Rest nennt der Satz zur Region «uebrige».
+    assert (await rufe("?r=ZZ")).json()["detail"] == "Unbekannte Region «ZZ» — erlaubt sind die gezeigten Regionen und «uebrige»."
     for query in ("z=2023-13", "z=2030", "z=morgen", "r=BY", "r=HE", "r=ZZ", "g=7-10", "g=alle"):
         antwort = await rufe(f"?{query}")
         assert antwort.status_code == 422, query
@@ -204,6 +214,74 @@ async def test_summen_je_region_und_groesse_uebrige_und_422(db, rufe):
 
 
 @pytest.mark.asyncio
+async def test_schwelle_eins_auswahl_eingeschraenkt_und_summen_bei_region_und_groesse(db, rufe, monkeypatch):
+    """Schritt A5b an den echten Konstanten (Gernot 10.12.2026: «Jetzt kippen: ab einer Anlage», «Band ab zwei Anlagen»,
+    «Auswahl einschränken, wenn kein Ergebnis zu erwarten ist»), an derselben Welt wie oben (NW 5 · HE 3 · BY 1).
+
+    Ein Wert aus einer Anlage erscheint mit seiner Anlagenzahl · Quartile ab zwei, bei einer keine · die Region mit einer
+    Anlage hat ihre eigene Zeile, keine «übrige» · eine leere Klasse wird zusammengelegt, die Klasse mit einer Anlage
+    nicht · die Listen sind auf Region × Größe mit Anlage eingeschränkt, der gewählte Wert bleibt · eine Kombination
+    ohne Anlage antwortet 200 ohne Wert · Summen bei Region und Größe zugleich.
+    """
+    await _welt_lage(db)
+    voll = (await rufe("?z=2024-02")).json()
+    assert (voll["kopf"]["mindestgruppe"], voll["kopf"]["quartile_ab"]) == (1, 2)
+    assert voll["filter"]["optionen"]["regionen"] == ["BY", "HE", "NW"]   # BY (1) eigene Zeile, kein «uebrige»
+    assert [(k["g"], k["status"]) for k in voll["filter"]["optionen"]["groessen"]] == [
+        ("bis-10", "zusammengelegt"), ("10-15", "ok"), ("ueber-15", "zusammengelegt")]   # leere Klassen zusammengelegt
+    assert (await rufe("?z=2024-02&r=uebrige")).status_code == 422
+    # Ein Wert aus einer Anlage — mit seiner Anlagenzahl, ohne Band; die Werte der einen Anlage stehen in der Antwort.
+    by = await rufe("?z=2024-02&r=BY")
+    assert _steht_drin(by.text, "98.76") and _pruefe_form(by.json()) > 20
+    mz = by.json()["monatszahl"]
+    assert mz["ertrag_je_kwp"]["zeitraum"] == {"wert": 98.76, "mittelwert": 98.76, "n": 1, "status": "ok"}
+    assert by.json()["summen"]["eauto_km"] == {"wert": 4242.4, "n": 1, "status": "ok", "monate_gezaehlt": 1,
+                                               "erster_monat": "2024-02"}
+    assert by.json()["ausstattung"]["eauto"] == {"wert": 100.0, "n": 1, "status": "ok", "von": 1}
+    # Eingeschränkte Listen: mit r nur die Klassen der Region, mit g nur die Regionen der Klasse.
+    assert [k["g"] for k in by.json()["filter"]["optionen"]["groessen"]] == ["10-15"]
+    assert by.json()["filter"]["optionen"]["regionen"] == ["BY", "HE", "NW"]
+    klein = (await rufe("?z=2024-02&g=bis-10")).json()["filter"]["optionen"]
+    assert klein["regionen"] == ["NW"] and len(klein["groessen"]) == 3
+    # Eine Kombination ohne Anlage (alter Verweis): 200, kein Wert, die gewählten Werte bleiben in ihren Listen.
+    leer = await rufe("?z=2024-02&r=BY&g=bis-10")
+    assert leer.status_code == 200
+    leer = leer.json()
+    assert leer["filter"]["anlagen"] == {"status": "unter_mindestgruppe"}
+    assert [k["g"] for k in leer["filter"]["optionen"]["groessen"]] == ["bis-10", "10-15"]
+    assert leer["filter"]["optionen"]["regionen"] == ["BY", "NW"]
+    assert leer["monatszahl"]["ertrag_je_kwp"]["zeitraum"] == {"status": "unter_mindestgruppe"}
+    assert leer["summen"]["anlagen"] == leer["summen"]["erzeugt_kwh"] == {"status": "unter_mindestgruppe"}
+    # Summen bei Region und Größe: die Zeile der Region innerhalb der Klasse, auch über mehrere Monate.
+    he = (await rufe("?z=2024-02&r=HE&g=ueber-15")).json()["summen"]
+    assert he["anlagen"] == {"wert": 3, "n": 3, "status": "ok"} and he["kwp"] == {"wert": 60.0, "n": 3, "status": "ok"}
+    assert he["eauto_km"] == {"wert": 3000.0, "n": 3, "status": "ok", "monate_gezaehlt": 1, "erster_monat": "2024-02"}
+    jahr = (await rufe("?z=2024&r=HE&g=ueber-15")).json()["summen"]["eauto_km"]
+    assert (jahr["wert"], jahr["monate_gezaehlt"], jahr["erster_monat"]) == (9000.0, 3, "2024-01")
+    # Gegenprobe: die Summe der Regionen einer Klasse ist die Summe der Klasse.
+    nw = (await rufe("?z=2024-02&r=NW&g=bis-10")).json()["summen"]["kwp"]["wert"]
+    assert nw == (await rufe("?z=2024-02&g=bis-10")).json()["summen"]["kwp"]["wert"] == 50.0
+    # Unbekannte Region: der Satz nennt «uebrige» nur, wenn die Reihe einen Rest hat — hier keinen (auch nicht für r=uebrige).
+    for query in ("?r=ZZ", "?r=uebrige"):
+        antwort = await rufe(query)
+        assert antwort.status_code == 422, query
+        assert antwort.json()["detail"] == f"Unbekannte Region «{query[3:]}» — erlaubt sind die gezeigten Regionen.", query
+    # Gegenprobe: mit einem Rest (Schwelle drei gesetzt, BY mit einer Anlage im Rest) nennt der Satz «uebrige».
+    from dz import gruppen
+
+    with monkeypatch.context() as m:
+        m.setattr(gruppen, "MINDESTGRUPPE", 3)
+        assert (await rufe("?r=ZZ")).json()["detail"].endswith("und «uebrige».")
+    # Quartile ab zwei: bei einer Anlage keines (oben), mit einer zweiten in BY ein Band.
+    await _anlage(db, region="BY", kwp=12.5, speicher_kwh=9.9, monate={m: dict(_KLEIN, ertrag_kwh=1000.0)
+                                                                       for m in _MONATE})
+    zwei = (await rufe("?z=2024-02&r=BY")).json()["monatszahl"]["ertrag_je_kwp"]["zeitraum"]
+    # 80,0 und 98,76 kWh/kWp: Viertel bei 84,69 und 94,07 (lineare Interpolation)
+    assert (zwei["n"], zwei["q1"], zwei["wert"], zwei["q3"]) == (2, 84.69, 89.38, 94.07)
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 async def test_monatszahl_zeitraeume_und_quartile(db, rufe):
     jahr = {(2024, m): {} for m in range(1, 13)}
     # Autarkie im März: 0,0 zählt, None nicht → vier Anlagen, ohne Quartile; im April alle sechs, mit Quartilen.
@@ -267,6 +345,7 @@ async def test_unmoegliche_mengen_zaehlen_nicht(db, rufe):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 async def test_summen_ueber_mehrere_monate_nur_gezeigte_monatszellen(db, rufe):
     """§2 Regel 14: Summe über mehrere Monate = Summe der gezeigten Monatszellen; Abziehen über die Zeit nichts Neues.
 
@@ -330,6 +409,7 @@ async def test_summen_ueber_mehrere_monate_nur_gezeigte_monatszellen(db, rufe):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 async def test_lage_ab_drei_ohne_abstandsregel_und_speicher_summe_ab_drei(db, rufe):
     """Einfache Regel: eine Lage erscheint, sobald die Gruppe in der Zahlenreihe drei Anlagen hat — auch wenn die ganze
     Community dort nur eine oder zwei mehr hat (Regel 16 entfällt). Die Speicher-Summe entsteht wie jede Summe:
@@ -442,6 +522,7 @@ def _t(m: tuple[int, int]) -> str:
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 async def test_photovoltaik_flaechen(db, rufe):
     """Photovoltaik: Säulen folgen dem Filter und werden zusammengelegt · Ausrichtung bei zwei und drei Anlagen · Quote
     nur mit Soll über null · Jahres-Quote nur mit jedem Monat · Inbetriebnahme-Jahre zusammengelegt · kein «max»/«min».
@@ -513,6 +594,7 @@ async def test_photovoltaik_flaechen(db, rufe):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 async def test_balkonkraftwerk_flaechen(db, rufe):
     """Balkonkraftwerk: Monatszelle der Summe bei zwei und drei Anlagen · Regel 11 · Linie «Dach» ohne Anlagen mit
     Balkonkraftwerk · Verbreitung verbirgt unter drei · «nur Balkonkraftwerk» am Grenzfall · unbekanntes ``b`` 422.
@@ -654,14 +736,16 @@ def beispiel_faelle(letzte: list[tuple[int, int]]) -> dict[str, dict[str, str]]:
     erster = f"?z={letzte[0][0]:04d}-{letzte[0][1]:02d}"
     return {
         "lage": {"vorgabe": "", "region": "?z=12m&r=NW", "region-und-groesse": "?r=NW&g=bis-10", "gesamt": "?z=gesamt"},
-        "photovoltaik": {"vorgabe": "", "region": "?z=12m&r=NW", "verborgen": "?r=NW&g=bis-10"},
+        # Schritt A5b: «verborgen» ist eine Kombination Region × Größe ohne Anlage (alter Verweis).
+        "photovoltaik": {"vorgabe": "", "region": "?z=12m&r=NW", "verborgen": "?r=BE&g=ueber-10"},
         "balkonkraftwerk": {"vorgabe": "", "klasse": "?z=12m&b=alle", "verborgen": f"{erster}&b=alle"},
         "speicher": {"vorgabe": "", "klasse": "?z=12m&k=alle", "verborgen": erster},
         "waermepumpe": {"vorgabe": "", "bauart": "?z=12m&w=luft_wasser", "gesamt": "?z=gesamt"},
         "emobilitaet": {"vorgabe": "", "zwoelf": "?z=12m", "verborgen": erster},
-        # Schritt A5: Vorgabe · zwei Merkmale weggelassen · verbreiterte Klasse (Zeilen ohne Wert von Hand) · «12 Monate».
-        "rechner": {"vorgabe": "", "erweitert": "?g=bis-10&r=uebrige&wp=nein", "verbreitert": "?g=ueber-10",
-                    "zwoelf": "?z=12m"},
+        # Schritt A5: Vorgabe · zwei Merkmale weggelassen · verbreiterte Klasse (Zeilen ohne Wert von Hand) · «12 Monate»;
+        # seit A5b «12 Monate» mit einer Anlage in der Gruppe (BE) und das Weglassen ohne «übrige».
+        "rechner": {"vorgabe": "", "erweitert": "?g=bis-10&r=HE&wp=nein", "verbreitert": "?g=ueber-10",
+                    "zwoelf": "?z=12m&g=bis-10&r=BE"},
     }
 
 
@@ -678,14 +762,23 @@ async def test_gestellte_beispiele_haben_die_form_der_antwort(db, rufe):
     faelle = beispiel_faelle(await welt_beispiele(db))
     assert sorted(p.name for p in _BEISPIELE.iterdir()) == sorted(
         f"gestellt-{route}-{n}.json" for route, je in faelle.items() for n in je)
+    gefunden = {"eine Anlage": 0, "Band aus zwei": 0, "ohne Anlage": 0}
     for route, je in faelle.items():
         for name, query in je.items():
             echt = await rufe(query, route)
             assert echt.status_code == 200, (route, name, echt.text)
             gestellt = json.loads((_BEISPIELE / f"gestellt-{route}-{name}.json").read_text())
             assert _gestalt(gestellt) == _gestalt(echt.json()), (route, name)
-            assert _pruefe_form(gestellt) > 10, (route, name)
+            ohne_anlage = gestellt["filter"].get("anlagen") == {"status": "unter_mindestgruppe"}
+            assert _pruefe_form(gestellt) > (0 if ohne_anlage else 10), (route, name)
             assert gestellt["kopf"]["stand"].startswith("2030"), (route, name)   # erkennbar erfundener Stand
+            assert (gestellt["kopf"]["mindestgruppe"], gestellt["kopf"]["quartile_ab"]) == (1, 2), (route, name)
+            text = json.dumps(gestellt)
+            gefunden["eine Anlage"] += '"n": 1, "status": "ok"' in text
+            gefunden["Band aus zwei"] += bool(re.search(r'"n": 2, "status": "[a-z]+", "q1"', text))
+            gefunden["ohne Anlage"] += ohne_anlage
+    # Schritt A5b: mindestens je eine Datei zeigt einen Wert aus einer Anlage, ein Band aus zwei und eine Fläche ohne Anlage.
+    assert all(gefunden.values()), gefunden
     # Gegenprobe: ein fehlendes Feld und ein Höchstwert ändern die Form.
     gestellt = json.loads((_BEISPIELE / "gestellt-lage-vorgabe.json").read_text())
     echt = _gestalt((await rufe("")).json())

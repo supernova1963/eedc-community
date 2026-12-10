@@ -127,6 +127,7 @@ async def test_jaz_zeilenform_gleich_anlagen_jaz(db):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 async def test_speicher_traegt_zeitraum_band_und_route(db, rufe):
     m = _letzte_monate(3)
 
@@ -194,6 +195,7 @@ async def test_speicher_traegt_zeitraum_band_und_route(db, rufe):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 async def test_waermepumpe_passiv_mengen_bauart_und_422(db, rufe):
     m = _letzte_monate(2)
     haus = dict(netzbezug_kwh=500.0, eigenverbrauch_kwh=100.0, einspeisung_kwh=100.0)
@@ -245,6 +247,7 @@ async def test_waermepumpe_passiv_mengen_bauart_und_422(db, rufe):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 async def test_emobilitaet_regel_v_pv_teil_verbrauch_und_fahrleistung(db, rufe):
     m = _letzte_monate(2)
     haus = dict(netzbezug_kwh=300.0, eigenverbrauch_kwh=100.0, einspeisung_kwh=100.0)
@@ -302,6 +305,7 @@ async def test_emobilitaet_regel_v_pv_teil_verbrauch_und_fahrleistung(db, rufe):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
 async def test_kurzkarten_gleich_den_routen(db, rufe):
     m = _letzte_monate(13)
     haus = dict(netzbezug_kwh=500.0, eigenverbrauch_kwh=100.0, einspeisung_kwh=100.0)

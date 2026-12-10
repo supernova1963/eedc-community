@@ -3,10 +3,15 @@
 // der Antwort (`filter.optionen`, `kopf.juengster_monat`), nicht aus einer Liste hier; das laufende Jahr ist das jüngste
 // wählbare Jahr der Antwort (ein Jahr, das nur aus einem vorläufigen Januar bestünde, ist nicht wählbar). Steht in der
 // Adresse ein anderer gültiger Zeitraum (älterer Monat, älteres Jahr), zeigt die Zeile ihn als gewählten Knopf.
+//
+// Seit Schritt A5b sind die Listen von Region und Größe auf «Lage» und «Photovoltaik» eingeschränkt — der Server nennt
+// nur Kombinationen mit einer Anlage; die Zeile zeigt, was die Antwort nennt. Trägt `filter.anlagen` keinen Wert (eine
+// Kombination ohne Anlage aus einem alten Verweis), sagt die Zeile es mit einem Knopf, der Region und Größe zurücksetzt.
 import { monatsname } from '../format'
 import { regionsname } from '../regionen'
-import type { Groessenklasse, Kopf } from '../typen'
+import type { Groessenklasse, Kopf, Wert } from '../typen'
 import type { Filter, FilterSchluessel, FilterWechsel } from '../useFilter'
+import { auswahlOhneWert } from '../wert'
 
 const MONAT = /^\d{4}-\d{2}$/
 
@@ -27,7 +32,7 @@ export interface FilterOptionen {
 }
 
 interface Props {
-  antwort: { kopf: Kopf; filter: { optionen: FilterOptionen } } | null
+  antwort: { kopf: Kopf; filter: { optionen: FilterOptionen; anlagen?: Wert } } | null
   filter: Filter
   setze: (w: FilterWechsel) => void
   /** Die eigenen Filter der Seite (`EIGENE_FILTER`). */
@@ -47,6 +52,8 @@ export function Filterzeile({ antwort, filter, setze, eigene }: Props) {
     { name: 'Gesamt', z: 'gesamt', an: z === 'gesamt' },
   ]
   const anderer = z !== null && !knoepfe.some((k) => k.an) ? z : null
+  const ohneWert = eigene.includes('r') && eigene.includes('g') && (filter.r !== null || filter.g !== null)
+    && antwort?.filter.anlagen?.status === 'unter_mindestgruppe'
   return (
     <div className="filt">
       <div className="seg" role="group" aria-label="Zeitraum">
@@ -106,6 +113,14 @@ export function Filterzeile({ antwort, filter, setze, eigene }: Props) {
             {optionen?.bauarten?.map((b) => <option key={b.w} value={b.w}>{b.name}</option>)}
           </select>
         </label>
+      ) : null}
+      {ohneWert && antwort ? (
+        <div className="note leer-auswahl" role="status">
+          <span>{auswahlOhneWert(antwort.kopf.mindestgruppe)}.</span>
+          <button type="button" className="btn" onClick={() => setze({ r: null, g: null })}>
+            Region und Größe zurücksetzen
+          </button>
+        </div>
       ) : null}
     </div>
   )

@@ -1,13 +1,15 @@
 """Nachmessung der Route «Photovoltaik» an der Kopie (Schritt A3) — gerufen aus ``python -m tools.dz_nachmessung dz``.
 
-Raster: Zeiträume × Regionen × Größen. Von ``z`` hängen nur der beste und der schwächste Monat ab, und zwar nur über
-das Jahr des Zeitraums; deshalb steht je Jahr ein Zeitraum im Raster (der jüngste Monat, «12 Monate», jedes wählbare
-Jahr, «Gesamt»), nicht jeder Monat — die Monate eines Jahres ergäben dieselben Flächen wie das Jahr.
+Raster: Zeiträume × (Regionen + Größen), Region × Größe nur für die Vorgabe und «12 Monate» (Schritt A5b ausgedünnt). Von
+``z`` hängen nur der beste und der schwächste Monat ab, und zwar nur über das Jahr des Zeitraums; deshalb steht je Jahr
+ein Zeitraum im Raster (der jüngste Monat, «12 Monate», jedes wählbare Jahr, «Gesamt»), nicht jeder Monat — die Monate
+eines Jahres ergäben dieselben Flächen wie das Jahr.
 
-Prüfungen je Antwort, je mit einem gestellten Fehler (:func:`_gegenproben`): kein Wert unter drei, kein Quartil unter
-fünf, kein Schlüssel «max»/«min» (``_form_pruefen``) · keine nackte Anlagenzahl (``_nackt_pruefen``) · jede Anlagenzahl
-jeder Fläche gegen die eigene Zählung (``dz_nachmessung_seiten``) · Zeitraum-Ende (``_ende_pruefen``) · Stichprobe
-Median und Durchschnitt der Quote gegen Soll je Monat gegen SQL (ganze Community und je Region).
+Prüfungen je Antwort, je mit einem gestellten Fehler (:func:`_gegenproben`): kein Wert unter der Mindestgruppe, kein
+Quartil unter ``QUARTILE_AB``, kein Schlüssel «max»/«min» (``_form_pruefen``) · keine nackte Anlagenzahl
+(``_nackt_pruefen``) · jede Anlagenzahl jeder Fläche gegen die eigene Zählung (``dz_nachmessung_seiten``) · Zeitraum-Ende
+(``_ende_pruefen``) · die eingeschränkte Auswahl Region × Größe (``auswahl_pruefen``, Schritt A5b) · Stichprobe Median und
+Durchschnitt der Quote gegen Soll je Monat gegen SQL (ganze Community und je Region).
 """
 
 from __future__ import annotations
@@ -151,7 +153,7 @@ async def _quote_sql(engine, regionen, jetzt_index: int) -> dict:
 
 
 async def pruefen(client, engine, zaehlung, erwartung, pfad: str) -> list[str]:
-    from tools.dz_nachmessung import _ende_pruefen, _form_pruefen, _nackt_pruefen
+    from tools.dz_nachmessung import _ende_pruefen, _form_pruefen, _nackt_pruefen, auswahl_pruefen, raster
 
     basis = f"/{pfad}/api/dz/photovoltaik"
     daten = await laden(engine, zaehlung._jetzt_index())
@@ -163,10 +165,11 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str) -> list[str]:
     gs = [None, *(k["g"] for k in opt["groessen"])]
     fehler: list[str] = []
     antworten: dict = {}
-    zahl = dict.fromkeys(("werte", "anlagenzahlen", "nackt", "ende", "sql"), 0)
-    for z in zs:
-        for r in rs:
-            for g in gs:
+    zahl = dict.fromkeys(("werte", "anlagenzahlen", "nackt", "ende", "sql", "auswahl", "rg"), 0)
+    rg_zs = [None, "12m"]
+    for z, r, g in raster(zs, rs, gs, rg_zs):
+        if True:
+            if True:
                 params = {k: v for k, v in (("z", z), ("r", r), ("g", g)) if v is not None}
                 antwort = await client.get(basis, params=params)
                 if antwort.status_code != 200 or antwort.headers.get("x-robots-tag") != "noindex, nofollow":
@@ -179,6 +182,8 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str) -> list[str]:
                 zahl["nackt"] += _nackt_pruefen(d, fehler)
                 zahl["ende"] += _ende_pruefen(d, erwartung, fehler)
                 zahl["anlagenzahlen"] += _anlagenzahlen(d, r, g, pv, erwartung, fehler)
+                zahl["auswahl"] += auswahl_pruefen(d, r, g, erwartung, fehler)
+                zahl["rg"] += r is not None and g is not None
                 for i in range(vorher, len(fehler)):
                     fehler[i] = f"photovoltaik {params} {fehler[i]}"
     # Stichprobe gegen SQL: Quote gegen Soll je Monat, ohne Filter und je Region (Vorgabe-Zeitraum).
@@ -192,8 +197,10 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str) -> list[str]:
     for name, an in gegen:
         if not an:
             fehler.append(f"Gegenprobe Photovoltaik «{name}»: der gestellte Fehler wird nicht erkannt")
-    print(f"dz photovoltaik: {len(antworten)} Aufrufe ({len(zs)} Zeiträume × {len(rs)} Regionen × {len(gs)} Größen), "
+    print(f"dz photovoltaik: {len(antworten)} Aufrufe ({len(zs)} Zeiträume × ({len(rs)} Regionen + {len(gs) - 1} Größen); "
+          f"Region × Größe {zahl['rg']} Aufrufe über {[z or 'Vorgabe' for z in rg_zs]}), "
           f"{zahl['werte']} Werte in der Form, {zahl['anlagenzahlen']} Anlagenzahlen gegen die eigene Zählung, "
+          f"Auswahl Region × Größe {zahl['auswahl']} Kombinationen gegen SQL, "
           f"{zahl['nackt']} nackte Anlagenzahlen, Zeitraum-Ende {zahl['ende']} Antworten, Quote gegen Soll "
           f"{zahl['sql']} Monatszellen (Median und Durchschnitt) gegen SQL; {len(fehler)} Fehler")
     print("  Gegenproben (gestellter Fehler erkannt): " + " · ".join(f"{n} {'ja' if a else 'NEIN'}" for n, a in gegen))
@@ -202,7 +209,7 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str) -> list[str]:
 
 
 def _zaehlen(antworten: dict) -> None:
-    """Je Fläche: gezeigte Werte und Werte unter drei (nur Anzahlen) — ohne Filter und über das Raster."""
+    """Je Fläche: gezeigte Werte und Werte unter der Mindestgruppe (nur Anzahlen) — ohne Filter und über das Raster."""
     flaechen = ("kennzahlen", "verteilung_jahresertrag", "nach_ausrichtung", "ertrag_gegen_soll", "anlagengroesse",
                 "nach_inbetriebnahme")
 
@@ -221,7 +228,7 @@ def _zaehlen(antworten: dict) -> None:
         zaehle(antworten[(None, None, None)][name], ohne)
         for d in antworten.values():
             zaehle(d[name], raster)
-        print(f"  {name}: ohne Filter {ohne[0]} gezeigt / {ohne[1]} unter drei; Raster {raster[0]} / {raster[1]}")
+        print(f"  {name}: ohne Filter {ohne[0]} gezeigt / {ohne[1]} ohne Wert; Raster {raster[0]} / {raster[1]}")
 
 
 async def _gegenproben(antworten: dict, pv: _Pv, e, engine, zaehlung) -> list[tuple[str, bool]]:
@@ -236,12 +243,14 @@ async def _gegenproben(antworten: dict, pv: _Pv, e, engine, zaehlung) -> list[tu
         pruefung(f)
         ergebnis.append((name, bool(f)))
 
+    from dz.gruppen import MINDESTGRUPPE, QUARTILE_AB
+
     a = copy.deepcopy(d)
-    a["kennzahlen"]["neigung_grad"]["n"] = 2
-    probe("kein Wert unter drei", lambda f: _form_pruefen(a, "", f))
+    a["kennzahlen"]["neigung_grad"]["n"] = MINDESTGRUPPE - 1
+    probe("kein Wert unter der Mindestgruppe", lambda f: _form_pruefen(a, "", f))
     b = copy.deepcopy(d)
-    b["kennzahlen"]["kwp"]["n"] = 4
-    probe("kein Quartil unter fünf", lambda f: _form_pruefen(b, "", f))
+    b["kennzahlen"]["kwp"]["n"] = QUARTILE_AB - 1
+    probe("kein Quartil unter QUARTILE_AB", lambda f: _form_pruefen(b, "", f))
     c = copy.deepcopy(d)
     c["kennzahlen"]["max_kwp"] = 43.2
     probe("kein Höchstwert", lambda f: _form_pruefen(c, "", f))

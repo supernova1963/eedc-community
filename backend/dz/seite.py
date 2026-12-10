@@ -15,7 +15,7 @@ from typing import Iterable
 
 from dz import antwort, gruppen
 from dz.bestand import Bestand, Monat
-from dz.filter import ART_GESAMT, ART_MONAT, Filter, Optionen, Zeitraum
+from dz.filter import ART_GESAMT, ART_MONAT, Filter, Optionen, Zeitraum, waehlbare_werte
 from dz.kennzahlen import je_kwp
 from schemas import AnlageSubmitInput
 
@@ -36,7 +36,7 @@ def naechster(m: Monat) -> Monat:
 
 def kopf(bestand: Bestand, opt: Optionen) -> dict:
     """Kopf jeder Antwort. Anlagenzahlen über die Antwortform (§2 Regel 19) — außer ``juengster_monat_anlagen``:
-    der jüngste Monat der Seite ist der jüngste mit Mindestgruppe, seine Zahl ist nie unter drei.
+    der jüngste Monat der Seite ist der jüngste mit Mindestgruppe, seine Zahl ist nie unter der Mindestgruppe.
 
     ``regionen`` zählt die Regionen des Bestands ohne «ohne Zuordnung» (``gruppen.OHNE_ZUORDNUNG``).
     """
@@ -61,16 +61,18 @@ def zeit_optionen(opt: Optionen) -> dict:
     return {"monate": [monat_str(m) for m in opt.monate], "jahre": [str(j) for j in opt.jahre]}
 
 
-def filter_ausgabe(filt: Filter, opt: Optionen, gruppe_ids: list[int]) -> dict:
-    """Gewählte Filter ``z``, ``r``, ``g``, Anlagenzahl der Gruppe (Antwortform) und die wählbaren Werte."""
+def filter_ausgabe(bestand: Bestand, filt: Filter, opt: Optionen, gruppe_ids: list[int]) -> dict:
+    """Gewählte Filter ``z``, ``r``, ``g``, Anlagenzahl der Gruppe (Antwortform) und die wählbaren Werte — Regionen und
+    Größen eingeschränkt auf die Kombinationen mit Mindestgruppe (``filter.waehlbare_werte``, Schritt A5b). Eine
+    Kombination ohne Anlage trägt ``anlagen`` als ``unter_mindestgruppe``."""
+    regionen, groessen = waehlbare_werte(bestand, filt, opt)
     return {
         "z": filt.zeitraum.wert, "r": filt.region, "g": filt.groesse.schluessel if filt.groesse else None,
-        "mit_summen": filt.mit_summen,
         "anlagen": antwort.anzahl(len(gruppe_ids)),
         "zeitraum": filt.zeitraum.ausgabe(),
         "optionen": {
-            "regionen": [*opt.regionen.gezeigt, *([gruppen.UEBRIGE] if opt.regionen.uebrige.n else [])],
-            "groessen": [{"g": k.schluessel, "name": k.name, "status": k.status} for k in opt.groessen],
+            "regionen": regionen,
+            "groessen": [{"g": k.schluessel, "name": k.name, "status": k.status} for k in groessen],
             **zeit_optionen(opt),
         },
     }
@@ -115,7 +117,7 @@ def _feld_im_monat(bestand: Bestand, ids: Iterable[int], monat: Monat, feld: str
 def monatszahl(bestand: Bestand, zr: Zeitraum, gruppe_ids: list[int]) -> dict:
     """Ertrag je kWp; bei einem Monat dazu Autarkie und Eigenverbrauch (§2 Regel 11, 13) — «Lage» und Rechner.
 
-    Jede Größe hat dieselbe Form: ``zeitraum`` und ``vorjahr`` (Median, Durchschnitt, Quartile ab fünf,
+    Jede Größe hat dieselbe Form: ``zeitraum`` und ``vorjahr`` (Median, Durchschnitt, Quartile ab ``QUARTILE_AB``,
     Anlagenzahl). Größen, die der Zeitraum nicht trägt, stehen als ``null``.
     """
     aus: dict = {"ertrag_je_kwp": None, "autarkie_prozent": None, "eigenverbrauch_prozent": None}

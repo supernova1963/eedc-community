@@ -19,6 +19,7 @@ import spVorgabe from '../beispiele/gestellt-speicher-vorgabe.json'
 import wpBauart from '../beispiele/gestellt-waermepumpe-bauart.json'
 import wpGesamt from '../beispiele/gestellt-waermepumpe-gesamt.json'
 import wpVorgabe from '../beispiele/gestellt-waermepumpe-vorgabe.json'
+import { wenigerAls } from '../wert'
 
 const abrufe: string[] = []
 let antwortJe: (url: string) => unknown = () => ({})
@@ -76,10 +77,11 @@ describe('Seite «Speicher»', () => {
     expect(text()).toContain('Speicher · Kapazität alle')
   })
 
-  it('Verborgene Werte: «weniger als 3 Anlagen» statt einer Zahl', async () => {
+  it('Werte ohne Anlage: «keine Anlage» (Mindestgruppe eins aus dem Kopf) statt einer Zahl', async () => {
     oeffnen('/speicher?z=2029-10', () => spVerborgen)
     expect(await screen.findByText('Anlagen mit Speicher')).toBeInTheDocument()
-    expect(within(flaeche('Wirkungsgrad im Oktober 2029')).getAllByText('weniger als 3 Anlagen').length).toBeGreaterThan(0)
+    expect(within(flaeche('Wirkungsgrad im Oktober 2029')).getAllByText(wenigerAls(spVerborgen.kopf.mindestgruppe)).length).toBeGreaterThan(0)
+    expect(text()).not.toMatch(/weniger als \d/)
   })
 })
 
@@ -152,10 +154,11 @@ describe('Seite «E-Mobilität»', () => {
     expect(abrufe).toEqual(['/api/dz/emobilitaet?z=12m'])
   })
 
-  it('Verborgen: das Vorjahr unter der Mindestgruppe', async () => {
+  it('Verborgen: das Vorjahr ohne Anlage', async () => {
     oeffnen('/e-mobilitaet?z=2029-10', () => emVerborgen)
     expect(await screen.findByText('Anlagen mit E-Auto')).toBeInTheDocument()
-    expect(text()).toContain('weniger als 3 Anlagen')
+    expect(text()).toContain('Ein Monat ohne Anlage bleibt eine Lücke.')
+    expect(text()).not.toMatch(/weniger als \d/)
   })
 })
 
@@ -167,9 +170,9 @@ describe('Kurzkarten auf «Lage»', () => {
     expect(Array.from(karten.querySelectorAll('h2.pt')).map((h) => h.textContent)).toEqual(['Speicher', 'Wärmepumpe', 'E-Mobilität'])
     const t = (karten.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ')
     expect(t).toContain('Anlagen mit Speicher: 6 von 20 Anlagen')
-    expect(t).toContain('Anlagen mit Wärmepumpe: weniger als 3 Anlagen')
+    expect(t).toContain('Anlagen mit Wärmepumpe: keine Anlage')
     expect(t).toContain('Durchschnitt 11,0 kWh')
-    expect(t).toContain('weniger als 3 Anlagen')
+    expect(t).toContain('Arbeitszahl, Mediankeine Anlage')
     const links = within(karten).getAllByRole('link')
     expect(links.map((l) => l.getAttribute('href'))).toEqual(['/speicher?z=12m&r=NW', '/waermepumpe?z=12m&r=NW', '/e-mobilitaet?z=12m&r=NW'])
   })
