@@ -1,0 +1,112 @@
+// Linie (Recharts): Fadenkreuz und Werte-Anzeige am Zeiger und per Tastatur (Pfeiltasten, `accessibilityLayer`).
+// Die Anzeige nennt je Reihe Wert, Einheit und Anlagenzahl; ein Punkt unter der Mindestgruppe ist eine Lücke in
+// der Linie, die Anzeige sagt «weniger als 3 Anlagen». Ein Punkt, den die Antwort nicht trägt, fehlt ganz.
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+
+import { zahl } from '../format'
+import type { Wert } from '../typen'
+import { WertText, zahlOderLuecke } from '../wert'
+
+export interface LinienReihe {
+  schluessel: string
+  name: string
+  /** Farbe aus den Variablen: `akt` (Akzent), `mute`, `c1` … `c4`. */
+  farbe: 'akt' | 'mute' | 'c1' | 'c2' | 'c3' | 'c4'
+}
+
+export interface LinienPunkt {
+  /** Beschriftung der Achse; eindeutig je Punkt. */
+  x: string
+  /** Überschrift der Werte-Anzeige. */
+  titel: string
+  werte: Record<string, Wert | undefined>
+}
+
+interface Props {
+  punkte: LinienPunkt[]
+  reihen: LinienReihe[]
+  /** Zahl mit Einheit für die Werte-Anzeige. */
+  format: (x: number) => string
+  /** Beschreibung für Vorlesegeräte. */
+  beschreibung: string
+  hoehe?: number
+  /** Nur diese Beschriftungen der Achse zeigen (sonst alle). */
+  ticks?: string[]
+  tickFormat?: (x: string) => string
+  /** Anlagenzahl in der Werte-Anzeige (aus, wenn der Wert selbst eine Anlagenzahl ist). */
+  mitAnzahl?: boolean
+}
+
+function Anzeige({ punkte, reihen, format, mitAnzahl, active, label }: Props & { active?: boolean; label?: string }) {
+  if (!active || label === undefined) return null
+  const punkt = punkte.find((p) => p.x === label)
+  if (!punkt) return null
+  const zeilen = reihen.filter((r) => r.schluessel in punkt.werte && punkt.werte[r.schluessel] !== undefined)
+  if (!zeilen.length) return null
+  return (
+    <div className="tip">
+      <div className="tip-t">{punkt.titel}</div>
+      {zeilen.map((r) => (
+        <div className="tip-z" key={r.schluessel}>
+          <i className={`key ${r.farbe === 'akt' ? '' : r.farbe}`} />
+          <span className="tip-n">{r.name}</span>
+          <WertText w={punkt.werte[r.schluessel]} format={format} mitAnzahl={mitAnzahl ?? true} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Ein Punkt ohne Nachbarn in der Linie (Lücken links und rechts) wäre ohne Marke unsichtbar. */
+function einzeln(daten: Record<string, string | number | null>[], schluessel: string, i: number): boolean {
+  const da = (j: number) => typeof daten[j]?.[schluessel] === 'number'
+  return da(i) && !da(i - 1) && !da(i + 1)
+}
+
+export function Linie(props: Props) {
+  const { punkte, reihen, beschreibung, hoehe = 210, ticks, tickFormat } = props
+  const daten = punkte.map((p) => {
+    const zeile: Record<string, string | number | null> = { x: p.x }
+    for (const r of reihen) {
+      if (p.werte[r.schluessel] !== undefined) zeile[r.schluessel] = zahlOderLuecke(p.werte[r.schluessel])
+    }
+    return zeile
+  })
+  return (
+    <div className="linie">
+      <ResponsiveContainer width="100%" height={hoehe} initialDimension={{ width: 600, height: hoehe }}>
+        <LineChart
+          data={daten}
+          margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
+          accessibilityLayer
+          role="img"
+          aria-label={beschreibung}
+        >
+          <CartesianGrid vertical={false} />
+          <XAxis dataKey="x" ticks={ticks} tickFormatter={tickFormat} interval={ticks ? 0 : 'preserveStartEnd'} tickLine={false} />
+          <YAxis width={44} tickFormatter={(v: number) => zahl(v)} axisLine={false} tickLine={false} allowDecimals={false} />
+          <Tooltip
+            cursor={{ className: 'fadenkreuz' }}
+            isAnimationActive={false}
+            content={({ active, label }) => <Anzeige {...props} active={active} label={label as string | undefined} />}
+          />
+          {reihen.map((r) => (
+            <Line
+              key={r.schluessel}
+              type="linear"
+              dataKey={r.schluessel}
+              name={r.name}
+              className={`ln-${r.farbe}`}
+              dot={(d: { cx?: number; cy?: number; index?: number }) => einzeln(daten, r.schluessel, d.index ?? -1) && d.cx !== undefined && d.cy !== undefined
+                ? <circle key={`${r.schluessel}-${d.index}`} cx={d.cx} cy={d.cy} r={3} className={`pkt-${r.farbe}`} />
+                : <g key={`${r.schluessel}-${d.index}`} />}
+              activeDot={{ r: 4, className: `pkt-${r.farbe}` }}
+              connectNulls={false}
+              isAnimationActive={false}
+            />
+          ))}
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  )
+}

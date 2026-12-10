@@ -1,0 +1,633 @@
+{
+ "kopf": {
+  "stand": "2030-04-02T08:00:00+00:00",
+  "mindestgruppe": 3,
+  "quartile_ab": 5,
+  "anlagen": {
+   "wert": 100,
+   "n": 100,
+   "status": "ok"
+  },
+  "monatswerte": 2000,
+  "regionen": 8,
+  "juengster_monat": "2030-03",
+  "juengster_monat_anlagen": 60,
+  "vormonat_anlagen": {
+   "wert": 80,
+   "n": 80,
+   "status": "ok"
+  },
+  "vorlaeufig": true
+ },
+ "filter": {
+  "z": "2030",
+  "r": "NW",
+  "g": null,
+  "mit_summen": true,
+  "anlagen": {
+   "wert": 20,
+   "n": 20,
+   "status": "ok"
+  },
+  "zeitraum": {
+   "wert": "2030",
+   "art": "jahr",
+   "von": "2030-01",
+   "bis": "2030-03",
+   "monate": 3
+  },
+  "optionen": {
+   "regionen": [
+    "BW",
+    "BY",
+    "HE",
+    "NI",
+    "NW",
+    "uebrige"
+   ],
+   "groessen": [
+    {
+     "g": "bis-7",
+     "name": "bis 7 kWp",
+     "status": "zusammengelegt"
+    },
+    {
+     "g": "7-10",
+     "name": "über 7 bis 10 kWp",
+     "status": "ok"
+    },
+    {
+     "g": "10-15",
+     "name": "über 10 bis 15 kWp",
+     "status": "ok"
+    },
+    {
+     "g": "15-25",
+     "name": "über 15 bis 25 kWp",
+     "status": "ok"
+    },
+    {
+     "g": "ueber-25",
+     "name": "über 25 kWp",
+     "status": "zusammengelegt"
+    }
+   ],
+   "monate": [
+    "2027-01",
+    "2027-02",
+    "2027-03",
+    "2027-04",
+    "2027-05",
+    "2027-06",
+    "2027-07",
+    "2027-08",
+    "2027-09",
+    "2027-10",
+    "2027-11",
+    "2027-12",
+    "2028-01",
+    "2028-02",
+    "2028-03",
+    "2028-04",
+    "2028-05",
+    "2028-06",
+    "2028-07",
+    "2028-08",
+    "2028-09",
+    "2028-10",
+    "2028-11",
+    "2028-12",
+    "2029-01",
+    "2029-02",
+    "2029-03",
+    "2029-04",
+    "2029-05",
+    "2029-06",
+    "2029-07",
+    "2029-08",
+    "2029-09",
+    "2029-10",
+    "2029-11",
+    "2029-12",
+    "2030-01",
+    "2030-02",
+    "2030-03"
+   ],
+   "jahre": [
+    "2027",
+    "2028",
+    "2029",
+    "2030"
+   ]
+  }
+ },
+ "monatszahl": {
+  "ertrag_je_kwp": {
+   "zeitraum": {
+    "wert": 160.0,
+    "n": 12,
+    "status": "ok",
+    "q1": 150.0,
+    "q3": 170.0
+   },
+   "vorjahr": {
+    "wert": 150.0,
+    "n": 10,
+    "status": "ok",
+    "q1": 140.0,
+    "q3": 160.0
+   }
+  },
+  "autarkie_prozent": null,
+  "eigenverbrauch_prozent": null
+ },
+ "summen": {
+  "anlagen": {
+   "wert": 20,
+   "n": 20,
+   "status": "ok"
+  },
+  "kwp": {
+   "wert": 200.0,
+   "n": 20,
+   "status": "ok"
+  },
+  "speicher_kwh": {
+   "wert": 150.0,
+   "n": 14,
+   "status": "uebrige"
+  },
+  "speicher_kwh_median": {
+   "wert": 10.0,
+   "n": 6,
+   "status": "ok",
+   "q1": 8.0,
+   "q3": 12.0
+  },
+  "erzeugt_kwh": {
+   "wert": 12000.0,
+   "n": 15,
+   "status": "ok",
+   "monate_gezaehlt": 3,
+   "erster_monat": "2030-01"
+  },
+  "selbst_verbraucht_kwh": {
+   "wert": 5000.0,
+   "n": 15,
+   "status": "ok",
+   "monate_gezaehlt": 3,
+   "erster_monat": "2030-01"
+  },
+  "wp_waerme_kwh": {
+   "wert": 6000.0,
+   "n": 9,
+   "status": "uebrige",
+   "monate_gezaehlt": 2,
+   "erster_monat": "2030-02"
+  },
+  "wp_strom_kwh": {
+   "wert": 2000.0,
+   "n": 9,
+   "status": "uebrige",
+   "monate_gezaehlt": 2,
+   "erster_monat": "2030-02"
+  },
+  "eauto_km": {
+   "status": "unter_mindestgruppe"
+  }
+ },
+ "jahresgang": {
+  "jahr": 2030,
+  "monate": [
+   {
+    "monat": "2030-01",
+    "wert": 10.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 5.0,
+    "q3": 15.0
+   },
+   {
+    "monat": "2030-02",
+    "wert": 20.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 15.0,
+    "q3": 25.0
+   },
+   {
+    "monat": "2030-03",
+    "wert": 40.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 35.0,
+    "q3": 45.0
+   }
+  ],
+  "vorjahr": 2029,
+  "vorjahr_monate": [
+   {
+    "monat": "2029-01",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-02",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-03",
+    "wert": 40.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 35.0,
+    "q3": 45.0
+   },
+   {
+    "monat": "2029-04",
+    "wert": 60.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 55.0,
+    "q3": 65.0
+   },
+   {
+    "monat": "2029-05",
+    "wert": 80.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 75.0,
+    "q3": 85.0
+   },
+   {
+    "monat": "2029-06",
+    "wert": 90.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 85.0,
+    "q3": 95.0
+   },
+   {
+    "monat": "2029-07",
+    "wert": 90.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 85.0,
+    "q3": 95.0
+   },
+   {
+    "monat": "2029-08",
+    "wert": 80.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 75.0,
+    "q3": 85.0
+   },
+   {
+    "monat": "2029-09",
+    "wert": 60.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 55.0,
+    "q3": 65.0
+   },
+   {
+    "monat": "2029-10",
+    "wert": 40.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 35.0,
+    "q3": 45.0
+   },
+   {
+    "monat": "2029-11",
+    "wert": 20.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 15.0,
+    "q3": 25.0
+   },
+   {
+    "monat": "2029-12",
+    "wert": 10.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 5.0,
+    "q3": 15.0
+   }
+  ]
+ },
+ "jahresertrag_nach_region": {
+  "regionen": [
+   {
+    "region": "BW",
+    "wert": 1050,
+    "n": 20,
+    "status": "ok",
+    "q1": 1000,
+    "q3": 1100
+   },
+   {
+    "region": "BY",
+    "wert": 1000,
+    "n": 20,
+    "status": "ok",
+    "q1": 950,
+    "q3": 1050
+   },
+   {
+    "region": "HE",
+    "wert": 950,
+    "n": 10,
+    "status": "ok",
+    "q1": 900,
+    "q3": 1000
+   },
+   {
+    "region": "NI",
+    "wert": 900,
+    "n": 10,
+    "status": "ok",
+    "q1": 850,
+    "q3": 950
+   },
+   {
+    "region": "NW",
+    "wert": 950,
+    "n": 20,
+    "status": "ok",
+    "q1": 900,
+    "q3": 1000
+   }
+  ],
+  "uebrige": {
+   "region": "uebrige",
+   "regionen": 3,
+   "wert": 900,
+   "n": 6,
+   "status": "uebrige",
+   "q1": 850,
+   "q3": 950
+  }
+ },
+ "anlagen_mit_daten": [
+  {
+   "monat": "2026-11",
+   "status": "unter_mindestgruppe"
+  },
+  {
+   "monat": "2026-12",
+   "status": "unter_mindestgruppe"
+  },
+  {
+   "monat": "2027-01",
+   "status": "unter_mindestgruppe"
+  },
+  {
+   "monat": "2027-02",
+   "status": "unter_mindestgruppe"
+  },
+  {
+   "monat": "2027-03",
+   "status": "unter_mindestgruppe"
+  },
+  {
+   "monat": "2027-04",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2027-05",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2027-06",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2027-07",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2027-08",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2027-09",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2027-10",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2027-11",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2027-12",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2028-01",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2028-02",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2028-03",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2028-04",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2028-05",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2028-06",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2028-07",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2028-08",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2028-09",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2028-10",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2028-11",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2028-12",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2029-01",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2029-02",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2029-03",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2029-04",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2029-05",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2029-06",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2029-07",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2029-08",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2029-09",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2029-10",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2029-11",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2029-12",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2030-01",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2030-02",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  },
+  {
+   "monat": "2030-03",
+   "wert": 15,
+   "n": 15,
+   "status": "ok"
+  }
+ ],
+ "ausstattung": {
+  "speicher": {
+   "wert": 30.0,
+   "n": 6,
+   "status": "ok",
+   "von": 20
+  },
+  "waermepumpe": {
+   "status": "unter_mindestgruppe"
+  },
+  "eauto": {
+   "status": "unter_mindestgruppe"
+  },
+  "wallbox": {
+   "wert": 25.0,
+   "n": 5,
+   "status": "ok",
+   "von": 20
+  },
+  "balkonkraftwerk": {
+   "status": "unter_mindestgruppe"
+  }
+ }
+}

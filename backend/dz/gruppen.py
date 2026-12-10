@@ -1,7 +1,8 @@
 """Die Gruppenlogik der neuen Seite — der EINE Ort (Bau-Konzept §2 Regel 2, §5).
 
-Hier stehen Mindestgruppe, Quartil-Schwelle, Klassenreihen, Zusammenlegung, Zeile «übrige» mit
-Nachrücken, Erweiterung im Rechner und «vorläufig». Keine Route prüft die Mindestgruppe selbst;
+Hier stehen Mindestgruppe, Quartil-Schwelle, Abstandsregel (§2 Regel 16), Summe neben Lagewerten
+(§2 Regel 17), Klassenreihen, Zusammenlegung, Zeile «übrige» mit Nachrücken, Erweiterung im Rechner und
+«vorläufig». Keine Route prüft die Mindestgruppe selbst;
 die Antwortform (``antwort.py``) liest die Konstanten von hier.
 
 **Mindestgruppe drei** (Gernot 10.12.2026: «Drei»): Was unter drei Anlagen liegt, steht nicht in
@@ -33,12 +34,52 @@ STATUS_UEBRIGE = "uebrige"
 UEBRIGE = "uebrige"
 
 
+#: Summe und Lagewerte derselben Größe stehen für dieselbe Gruppe erst ab so vielen Anlagen nebeneinander
+#: (§2 Regel 17; heute: Speicher-kWh). Eine Gruppe darunter steht in der Reihe dieser Summe im Rest: die Reihe
+#: entsteht über :func:`mit_uebrige` mit dieser Zahl als Schwelle; die Lagewerte der Gruppe bleiben ihre eigenen.
+SUMME_NEBEN_LAGE_AB = 8
+
+
 def erreicht_mindestgruppe(n: int) -> bool:
     return n >= MINDESTGRUPPE
 
 
 def traegt_quartile(n: int) -> bool:
     return n >= QUARTILE_AB
+
+
+@dataclass(frozen=True)
+class Obergruppe:
+    """Eine Obergruppe in einer Zahlenreihe: ihre Anlagenzahl und ihre eigenen Obergruppen (bis zur ganzen Community)."""
+
+    n: int
+    obergruppen: tuple["Obergruppe", ...] = ()
+
+
+def _obergruppe(o: "Obergruppe | int") -> Obergruppe:
+    return o if isinstance(o, Obergruppe) else Obergruppe(o)
+
+
+def lagewerte_erlaubt(n: int, obergruppen: Iterable["Obergruppe | int"] = ()) -> bool:
+    """Abstandsregel (§2 Regel 16): Lagewerte nur, wenn keine Obergruppe genau eine oder zwei Anlagen mehr hat.
+
+    ``n``: Anlagen der Gruppe in dieser Zahlenreihe (Anlagen mit Wert in genau dieser Größe und diesem
+    Zeitraum); ``obergruppen``: jede abrufbare Obergruppe in **derselben** Zahlenreihe mit ihrer Anlagenzahl und
+    ihren eigenen Obergruppen (:class:`Obergruppe`; eine bloße Zahl ist eine Obergruppe ohne eigene) — die
+    Aufrufer bestimmen die Obergruppen (``filter.Filter.obergruppen``) und zählen sie. Ein Abstand von einer
+    oder zwei Anlagen ist ein Abstand unter der Mindestgruppe: aus Median und Quartilen beider Gruppen ließe
+    sich der Wert dieser Anlagen bestimmen. Abstand null (dieselben Anlagen) und ab drei zeigen.
+
+    **Mehrere Stufen:** Ist eine Obergruppe selbst nach dieser Regel verborgen, zählen ihre Obergruppen mit (bis
+    zur ganzen Community) — sonst zeigte eine Gruppe mit denselben Anlagen die verborgenen Werte, und die nächste
+    Stufe läge eine oder zwei Anlagen darüber. Die Mindestgruppe selbst prüft :func:`erreicht_mindestgruppe`.
+    """
+    for o in map(_obergruppe, obergruppen):
+        if 0 < o.n - n < MINDESTGRUPPE:
+            return False
+        if not lagewerte_erlaubt(o.n, o.obergruppen) and not lagewerte_erlaubt(n, o.obergruppen):
+            return False
+    return True
 
 
 # ══ Klassenreihen (§5) ════════════════════════════════════════════════════════════════════════════
@@ -226,23 +267,27 @@ class ReiheMitUebrige:
         return self.uebrige, STATUS_UEBRIGE
 
 
-def mit_uebrige(zeilen: Sequence[Zeile]) -> ReiheMitUebrige:
+def mit_uebrige(zeilen: Sequence[Zeile], schwelle: int = MINDESTGRUPPE) -> ReiheMitUebrige:
     """Die EINE Regel für jede Reihe von Summen (§2 Regel 5), je Zahlenreihe einzeln aufzurufen.
 
     ``zeilen`` in der Reihenfolge der Reihe (Klassen von unten; Regionen nach dem Kürzel). Gruppen unter der
-    Mindestgruppe gehen in den Rest. Hat der Rest eine oder zwei Anlagen, rückt die kleinste gezeigte Gruppe
-    nach (kleinste Anlagenzahl dieser Zahlenreihe; bei Gleichstand die erste der Reihe), bis der Rest leer
-    ist oder die Mindestgruppe erreicht. So ergibt Gesamt minus Gezeigtes nie die Summe von weniger als
-    drei Anlagen. Gilt auch, wenn nur eine Gruppe abgefragt wird — der Aufrufer reicht immer die ganze Reihe.
+    ``schwelle`` gehen in den Rest. Liegt der Rest über null und unter der Schwelle, rückt die kleinste gezeigte
+    Gruppe nach (kleinste Anlagenzahl dieser Zahlenreihe; bei Gleichstand die erste der Reihe), bis der Rest
+    leer ist oder die Schwelle erreicht. So ergibt Gesamt minus Gezeigtes nie die Summe von weniger Anlagen
+    als der Schwelle. Gilt auch, wenn nur eine Gruppe abgefragt wird — der Aufrufer reicht immer die ganze Reihe.
+
+    ``schwelle``: die Mindestgruppe; für die Reihe einer Summe, die neben Lagewerten derselben Größe steht,
+    ``SUMME_NEBEN_LAGE_AB`` (§2 Regel 17). Bleibt der Rest unter der Schwelle, weil keine Gruppe mehr nachrücken
+    kann, verbirgt der Aufrufer ihn.
     """
     position = {z.schluessel: i for i, z in enumerate(zeilen)}
-    gezeigt = [z for z in zeilen if erreicht_mindestgruppe(z.n)]
-    rest = [z for z in zeilen if not erreicht_mindestgruppe(z.n)]
+    gezeigt = [z for z in zeilen if z.n >= schwelle]
+    rest = [z for z in zeilen if z.n < schwelle]
 
     def rest_n() -> int:
         return sum(z.n for z in rest)
 
-    while 0 < rest_n() < MINDESTGRUPPE and gezeigt:
+    while 0 < rest_n() < schwelle and gezeigt:
         kleinste = min(gezeigt, key=lambda z: (z.n, position[z.schluessel]))
         gezeigt.remove(kleinste)
         rest.append(kleinste)

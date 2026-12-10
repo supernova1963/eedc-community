@@ -1,20 +1,23 @@
 """Filter der neuen Seite aus der Adresse: Zeitraum ``z``, Region ``r``, Größenklasse ``g`` (Bau-Konzept §3).
 
-* ``z``: ein Monat ``JJJJ-MM`` oder ein Jahr ``JJJJ``, das im Bestand vorkommt · ``12m`` (die zwölf Monate
-  bis zum jüngsten Monat der Seite) · ``gesamt``. Ohne Angabe der jüngste Monat der Seite (der jüngste mit
-  Mindestgruppe). Ein Jahr reicht höchstens bis zum jüngsten Monat der Seite.
+* ``z``: ein Monat ``JJJJ-MM`` mit Mindestgruppe oder ein Jahr ``JJJJ`` mit mindestens einem solchen Monat
+  (§2 Regel 19: ein Monat unter der Mindestgruppe ist nicht wählbar und antwortet wie ein unbekannter
+  Wert) · ``12m`` (die zwölf Monate bis zum jüngsten Monat der Seite) · ``gesamt`` (ab dem ersten wählbaren
+  Monat). Ohne Angabe der jüngste Monat der Seite (der jüngste mit Mindestgruppe). Ein Jahr reicht höchstens bis
+  zum jüngsten Monat der Seite.
 * ``r``: eine gezeigte Region (Reihe der Regionen am ganzen Bestand, über ``gruppen.mit_uebrige``) oder
   ``uebrige``.
 * ``g``: eine Klasse der zusammengelegten Größenreihe am ganzen Bestand (§5 Regel 5).
 
-Unbekannter Wert: 422 mit deutschem Satz. **Fest** ist die Gruppe, wenn höchstens eines von ``r`` und ``g``
-gesetzt ist (§2 Regel 4); sonst ist die Fläche frei gefiltert.
+Unbekannter Wert: 422 mit deutschem Satz. **Summen** gibt es nur ohne ``g`` — für die ganze Community und je
+Region (§2 Regel 4, ``Filter.mit_summen``). **Obergruppen** (§2 Regel 16) sind dieselbe Auswahl mit einem
+Merkmal weniger (``Filter.obergruppen``).
 """
 
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from fastapi import HTTPException
 
@@ -74,8 +77,23 @@ class Filter:
     groessen: tuple[gruppen.Klasse, ...]
 
     @property
-    def fest(self) -> bool:
-        return self.region is None or self.groesse is None
+    def mit_summen(self) -> bool:
+        """Summen gibt es ohne Filter und bei gewählter Region (auch ``uebrige``), nie mit ``g`` (§2 Regel 4)."""
+        return self.groesse is None
+
+    def obergruppen(self) -> list["Filter"]:
+        """Die abrufbaren Obergruppen der Auswahl (§2 Regel 16): dieselbe Auswahl mit einem Merkmal weniger.
+
+        Region und Größe → die Region allein und die Größe allein; Region oder Größe allein → die ganze
+        Community; ohne Filter keine. ``uebrige`` ist eine Region wie jede andere (ohne ``r``: dieselbe Auswahl
+        ohne Region). Der Zeitraum bleibt; gezählt wird beim Aufrufer je Zahlenreihe.
+        """
+        aus = []
+        if self.region is not None:
+            aus.append(replace(self, region=None, regionen=None))
+        if self.groesse is not None:
+            aus.append(replace(self, groesse=None))
+        return aus
 
     def enthaelt(self, a: AnlageZeile) -> bool:
         if self.regionen is not None and a.region not in self.regionen:
@@ -92,6 +110,13 @@ class Optionen:
     regionen: gruppen.ReiheMitUebrige
     groessen: tuple[gruppen.Klasse, ...]
     juengster: Monat | None
+    #: Wählbare Monate: die mit Mindestgruppe (§2 Regel 19), aufsteigend.
+    monate: tuple[Monat, ...] = ()
+
+    @property
+    def jahre(self) -> list[int]:
+        """Wählbare Jahre: die mit mindestens einem wählbaren Monat."""
+        return sorted({m[0] for m in self.monate})
 
 
 def optionen(bestand: Bestand) -> Optionen:
@@ -100,16 +125,18 @@ def optionen(bestand: Bestand) -> Optionen:
         je_region[a.region] = je_region.get(a.region, 0) + 1
     reihe = gruppen.mit_uebrige([gruppen.Zeile(r, n, n) for r, n in sorted(je_region.items())])
     groessen = tuple(gruppen.zusammengelegte_reihe(gruppen.GROESSE, (a.kwp for a in bestand.anlagen.values())))
+    monate = tuple(sorted(m for m, n in bestand.anzahl_je_monat.items() if gruppen.erreicht_mindestgruppe(n)))
     return Optionen(regionen=reihe, groessen=groessen,
-                    juengster=gruppen.juengster_monat(bestand.anzahl_je_monat))
+                    juengster=gruppen.juengster_monat(bestand.anzahl_je_monat), monate=monate)
 
 
 def _unbekannt(satz: str) -> HTTPException:
     return HTTPException(status_code=422, detail=satz)
 
 
-def _zeitraum(bestand: Bestand, juengster: Monat | None, z: str | None) -> Zeitraum:
-    vorhanden = set(bestand.anzahl_je_monat)
+def _zeitraum(bestand: Bestand, opt: Optionen, z: str | None) -> Zeitraum:
+    juengster = opt.juengster
+    waehlbar = set(opt.monate)   # §2 Regel 19: leer und klein gleich
     if z is None:
         if juengster is None:
             return Zeitraum("gesamt", ART_GESAMT, (), None, None)
@@ -117,7 +144,8 @@ def _zeitraum(bestand: Bestand, juengster: Monat | None, z: str | None) -> Zeitr
     if z == "gesamt":
         if juengster is None:
             return Zeitraum(z, ART_GESAMT, (), None, None)
-        return Zeitraum(z, ART_GESAMT, _spanne(min(vorhanden), juengster), None, juengster[0])
+        # ab dem ersten wählbaren Monat (§2 Regel 19): ein früherer Monat unter der Mindestgruppe erscheint nicht
+        return Zeitraum(z, ART_GESAMT, _spanne(opt.monate[0], juengster), None, juengster[0])
     if z == "12m":
         if juengster is None:
             raise _unbekannt("Für «12 Monate» gibt es noch keinen Monat mit genug Anlagen.")
@@ -126,19 +154,15 @@ def _zeitraum(bestand: Bestand, juengster: Monat | None, z: str | None) -> Zeitr
     treffer = _MONAT.match(z)
     if treffer:
         monat = (int(treffer.group(1)), int(treffer.group(2)))
-        if monat not in vorhanden:
+        if monat not in waehlbar:
             raise _unbekannt(f"Für den Monat {z} liegen keine Daten vor.")
         return Zeitraum(z, ART_MONAT, (monat,), (_zurueck(monat, 12),), monat[0])
     if _JAHR.match(z):
         jahr = int(z)
-        if not any(m[0] == jahr for m in vorhanden):
+        if jahr not in opt.jahre:
             raise _unbekannt(f"Für das Jahr {z} liegen keine Daten vor.")
-        if juengster is not None and juengster[0] == jahr:
-            ende = juengster  # das laufende Jahr reicht bis zum jüngsten Monat der Seite
-        elif juengster is not None and juengster[0] > jahr:
-            ende = (jahr, 12)
-        else:  # nach dem jüngsten Monat der Seite: nur Monate unter der Mindestgruppe
-            ende = (jahr, max(m[1] for m in vorhanden if m[0] == jahr))
+        # Ein wählbares Jahr liegt nie nach dem jüngsten Monat der Seite (dem jüngsten wählbaren Monat).
+        ende = juengster if juengster[0] == jahr else (jahr, 12)
         monate = _spanne((jahr, 1), ende)
         return Zeitraum(z, ART_JAHR, monate, tuple((m[0] - 1, m[1]) for m in monate), jahr)
     raise _unbekannt("Unbekannter Zeitraum — erlaubt sind ein Monat (JJJJ-MM), ein Jahr (JJJJ), «12m» und «gesamt».")
@@ -146,7 +170,7 @@ def _zeitraum(bestand: Bestand, juengster: Monat | None, z: str | None) -> Zeitr
 
 def pruefen(bestand: Bestand, z: str | None, r: str | None, g: str | None) -> tuple[Filter, Optionen]:
     opt = optionen(bestand)
-    zeitraum = _zeitraum(bestand, opt.juengster, z)
+    zeitraum = _zeitraum(bestand, opt, z)
     regionen = None
     if r is not None:
         if r == gruppen.UEBRIGE and opt.regionen.uebrige.n > 0:

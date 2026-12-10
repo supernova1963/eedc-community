@@ -1,6 +1,8 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
+  // Die neue Oberfläche (src/dz/, eigener Build ohne Tailwind) wird nicht durchsucht: ihre Wörter dürfen das CSS der
+  // alten Oberfläche nicht verändern («Community-Site: Neu», Schritt A2b).
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}', '!./src/dz/**'],
   darkMode: 'class',
   theme: {
     extend: {

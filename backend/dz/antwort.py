@@ -5,14 +5,16 @@
     {"status": "unter_mindestgruppe"}                                      unter drei Anlagen, auch bei null
 
 Was unter der Mindestgruppe liegt, steht nicht in der Antwort — nicht nur nicht auf der Seite. Kein
-Höchst- und kein Kleinstwert, nirgends. Die Schwellen kommen aus ``gruppen.py``.
+Höchst- und kein Kleinstwert, kein Mittelwert, nirgends (§2 Regel 4, 6). Die Schwellen und Regeln kommen aus
+``gruppen.py``.
 """
 
 from __future__ import annotations
 
-from typing import Sequence
+from typing import Iterable, Sequence
 
-from dz.gruppen import STATUS_OK, STATUS_UNTER, erreicht_mindestgruppe, traegt_quartile
+from dz import gruppen
+from dz.gruppen import STATUS_OK, STATUS_UNTER, erreicht_mindestgruppe, lagewerte_erlaubt, traegt_quartile
 from dz.kennzahlen import lage
 
 UNTER = {"status": STATUS_UNTER}
@@ -34,10 +36,18 @@ def anzahl(n: int) -> dict:
     return {"wert": n, "n": n, "status": STATUS_OK} if erreicht_mindestgruppe(n) else dict(UNTER)
 
 
-def verteilung(werte: Sequence[float], status: str = STATUS_OK, *, stellen: int = 2) -> dict:
-    """Median (als ``wert``) und Anlagenzahl; Quartile erst ab fünf Anlagen."""
+def verteilung(
+    werte: Sequence[float], status: str = STATUS_OK, *, stellen: int = 2,
+    obergruppen: Iterable[gruppen.Obergruppe | int] = (),
+) -> dict:
+    """Median (als ``wert``) und Anlagenzahl; Quartile erst ab fünf Anlagen.
+
+    ``obergruppen``: jede Obergruppe in derselben Zahlenreihe mit ihren eigenen Obergruppen (§2 Regel 16,
+    ``gruppen.lagewerte_erlaubt``, mehrere Stufen); trifft die Abstandsregel, trägt der Wert
+    ``unter_mindestgruppe`` wie eine zu kleine Gruppe. Ohne Filter gibt es keine Obergruppe.
+    """
     n = len(werte)
-    if not erreicht_mindestgruppe(n):
+    if not erreicht_mindestgruppe(n) or not lagewerte_erlaubt(n, obergruppen):
         return dict(UNTER)
     l = lage(werte)
     aus = {"wert": _runden(l.median, stellen), "n": n, "status": status}
@@ -45,3 +55,4 @@ def verteilung(werte: Sequence[float], status: str = STATUS_OK, *, stellen: int 
         aus["q1"] = _runden(l.q1, stellen)
         aus["q3"] = _runden(l.q3, stellen)
     return aus
+

@@ -111,3 +111,37 @@ def test_traversal_liefert_nichts_ausserhalb(ordner):
     (ordner / "assets" / "geheim.txt").write_text("innen")
     assert client.get(f"/{PFAD}/assets/geheim.txt").text == "innen"
     assert os.path.exists(ordner.parent / "geheim.txt")
+
+
+def test_gebaute_oberflaeche_nur_unter_dem_pfad(tmp_path, main_mit, monkeypatch):
+    """Schritt A2: Mit gebauter neuer Oberfläche neben der alten (``static-dz`` neben ``static``) ist ohne
+    Vorschau-Pfad weder ``/dz.html`` noch ``/static-dz/index.html`` noch eine Datei aus ``static-dz/assets/``
+    abrufbar; mit Pfad liefert ``/<Pfad>/`` die Seite mit ``<base>`` und ``/<Pfad>/assets/<datei>`` die Datei."""
+    import dz.vorschau as vorschau
+
+    neu = tmp_path / "static-dz"
+    (neu / "assets").mkdir(parents=True)
+    seite = '<!doctype html><html lang="de"><head><meta charset="UTF-8" /><title>NEUE-SEITE</title></head><body></body></html>'
+    (neu / "index.html").write_text(seite)
+    (neu / "dz.html").write_text(seite)  # falls das Umbenennen im Build ausbliebe
+    (neu / "assets" / "dz-abc123.js").write_text("console.log('NEUE-SEITE')")
+    monkeypatch.setattr(vorschau, "ORDNER", neu)
+    ausserhalb = ("/dz.html", "/static-dz/index.html", "/static-dz/dz.html", "/static-dz/assets/dz-abc123.js",
+                  "/assets/dz-abc123.js", "/%2e%2e/static-dz/index.html", "/..%2fstatic-dz/assets/dz-abc123.js",
+                  "/assets/%2e%2e/%2e%2e/static-dz/index.html")
+
+    for pfad in (None, "kurz-15-zeichen"):
+        client = main_mit(pfad)
+        for url in ausserhalb:
+            r = client.get(url)
+            assert "NEUE-SEITE" not in r.text, (pfad, url)
+            assert "x-robots-tag" not in r.headers, (pfad, url)
+
+    # Gegenprobe: mit Pfad sind Seite und Datei da — und außerhalb des Pfads weiterhin nicht.
+    client = main_mit(PFAD)
+    r = client.get(f"/{PFAD}/")
+    assert r.status_code == 200 and "NEUE-SEITE" in r.text
+    assert f'<head><base href="/{PFAD}/"><meta charset="UTF-8" />' in r.text
+    assert client.get(f"/{PFAD}/assets/dz-abc123.js").text == "console.log('NEUE-SEITE')"
+    for url in ausserhalb:
+        assert "NEUE-SEITE" not in client.get(url).text, url

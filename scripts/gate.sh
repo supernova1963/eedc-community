@@ -6,7 +6,8 @@
 #        dz               Route «Lage» über das ganze Raster der Filterwerte
 #        alt-vergleichen  alte Routen bytegleich gegen die Aufnahme von heute (nur, wenn es sie gibt)
 #      Läuft die Kopie nicht, bricht das Gate ab — es überspringt die Nachmessung nicht.
-#   3  Oberfläche: tsc --noEmit · vitest · npm run build — ab Schritt A2; bis es vitest gibt, übersprungen mit Meldung.
+#   3  Oberfläche: tsc --noEmit · vitest run · npm run build (beide Oberflächen: alte nach backend/static/,
+#      neue nach backend/static-dz/) — scharf seit Schritt A2; fehlt frontend/node_modules: cd frontend && npm ci
 #
 # Umgebung: backend/venv (Anleitung im Kopf von backend/requirements-dev.txt).
 set -uo pipefail
@@ -44,10 +45,11 @@ else
 fi
 
 echo "== 3 · Oberfläche"
-if grep -q '"vitest"' frontend/package.json 2>/dev/null; then
-  (cd frontend && npx tsc --noEmit && npx vitest run && npm run build) || ergebnis=1
+if [ ! -d frontend/node_modules ]; then
+  echo "frontend/node_modules fehlt — cd frontend && npm ci" >&2
+  ergebnis=1
 else
-  echo "übersprungen: tsc --noEmit, vitest, npm run build — vitest fehlt bis Schritt A2 (frontend/package.json)"
+  (cd frontend && npx --no-install tsc --noEmit && npx --no-install vitest run && npm run build) || ergebnis=1
 fi
 
 if [ "$ergebnis" -eq 0 ]; then echo "== Gate grün"; else echo "== Gate ROT"; fi
