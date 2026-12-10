@@ -1,7 +1,8 @@
 // Seite «Lage»: Flächen nach der Antwort der Route `lage` (backend/api/dz.py), Anordnung nach dem Mockup. Die Seite
-// zeigt, formatiert und setzt Balken; sie bildet keine Summe, keine Differenz, keinen Anteil und keinen Median aus
-// Werten der Antwort. Was die Antwort nicht trägt, erscheint nicht (kein «Höchster Wert einer Anlage», §2 Regel 6).
-import { useState, type ReactNode } from 'react'
+// zeigt, formatiert und setzt Balken; sie bildet keine Summe, keine Differenz, keinen Anteil, keinen Median und keinen
+// Durchschnitt aus Werten der Antwort. Was die Antwort nicht trägt, erscheint nicht (kein «Höchster Wert einer Anlage»,
+// §2 Regel 6).
+import { useState } from 'react'
 
 import { useRoute } from '../api'
 import { Messbalken, Rangbalken, Spanne, type RangZeile } from '../diagramme/Balken'
@@ -10,22 +11,12 @@ import { Linie, type LinienPunkt } from '../diagramme/Linie'
 import { anlagen, energie, mitEinheit, monatAllein, monatKurz, monatsKuerzel, monatsname, prozent, zahl } from '../format'
 import { regionsname } from '../regionen'
 import { Filterzeile } from '../teile/Filterzeile'
-import { Fuss } from '../teile/Fuss'
-import { Statusleiste } from '../teile/Statusleiste'
-import type { FilterAntwort, Groesse, LageAntwort, Summen, Wert } from '../typen'
-import { useFilter } from '../useFilter'
-import {
-  GruppennameKontext, MindestgruppeKontext, WertAnzahl, WertText, WertZahl, gezaehlteMonate, vonAnlagen, zahlOderLuecke,
-} from '../wert'
-
-type Zeitraum = FilterAntwort['zeitraum']
-
-function zeitraumText(zr: Zeitraum): string {
-  if (zr.art === 'monat' && zr.von) return `im ${monatsname(zr.von)}`
-  if (zr.art === '12m' && zr.von && zr.bis) return `in 12 Monaten, ${monatsname(zr.von)} bis ${monatsname(zr.bis)}`
-  if (zr.art === 'jahr' && zr.von && zr.bis) return `im Jahr ${zr.wert}, ${monatAllein(zr.von)} bis ${monatAllein(zr.bis)}`
-  return 'über die ganze Zeit'
-}
+import { Flaeche } from '../teile/Flaeche'
+import { Seitenrahmen } from '../teile/Seitenrahmen'
+import { zeitraumText } from '../teile/Zeitraum'
+import type { Groesse, LageAntwort, Summen, Wert, Zeitraum } from '../typen'
+import { EIGENE_FILTER, useFilter } from '../useFilter'
+import { WertAnzahl, WertText, WertZahl, durchschnitt, gezaehlteMonate, vonAnlagen, zahlOderLuecke } from '../wert'
 
 /** Derselbe Zeitraum ein Jahr früher, als Beschriftung; das Vorjahr nennt der Server (`jahresgang.vorjahr`). */
 function vorjahrText(zr: Zeitraum, vorjahr: number | null): string {
@@ -34,26 +25,27 @@ function vorjahrText(zr: Zeitraum, vorjahr: number | null): string {
   return 'Die zwölf Monate davor'
 }
 
-function Flaeche({ titel, unter, klasse = 'p', id, children }: { titel: ReactNode; unter?: ReactNode; klasse?: string; id?: string; children: ReactNode }) {
+/** Autarkie und Eigenverbrauch: der Wert des Zeitraums vor der Vorjahreszeile, auch wenn die Zeile umbricht; darunter
+ *  der Durchschnitt als kleine Zeile, ebenso mit Vorjahr. */
+function Prozentzeile({ name, g, vorjahr }: { name: string; g: Groesse; vorjahr: string }) {
   return (
-    <section className={klasse} id={id}>
-      <div className="ph">
-        <div>
-          <h2 className="pt">{titel}</h2>
-          {unter ? <p className="ps">{unter}</p> : null}
-        </div>
-      </div>
-      {children}
-    </section>
+    <>
+      <Kennzeile name={`${name}, Median`} danach={<>{vorjahr}: <WertText w={g.vorjahr} format={(x) => prozent(x)} /></>}>
+        <WertText w={g.zeitraum} format={(x) => prozent(x)} />
+      </Kennzeile>
+      <Durchschnittzeile name={name} g={g} vorjahr={vorjahr} format={(x) => prozent(x)} />
+    </>
   )
 }
 
-/** Autarkie und Eigenverbrauch: der Wert des Zeitraums vor der Vorjahreszeile, auch wenn die Zeile umbricht. */
-function Prozentzeile({ name, g, vorjahr }: { name: string; g: Groesse; vorjahr: string }) {
+/** Der Durchschnitt (arithmetisches Mittel der Werte je Anlage) als kleine Zeile unter dem Median, mit Vorjahr. */
+function Durchschnittzeile({ name, g, vorjahr, format }: { name: string; g: Groesse; vorjahr: string; format: (x: number) => string }) {
   return (
-    <Kennzeile name={`${name}, Median`} danach={<>{vorjahr}: <WertText w={g.vorjahr} format={(x) => prozent(x)} /></>}>
-      <WertText w={g.zeitraum} format={(x) => prozent(x)} />
-    </Kennzeile>
+    <div className="stat klein">
+      <span>{name}, Durchschnitt</span>
+      <b><WertText w={durchschnitt(g.zeitraum)} format={format} mitAnzahl={false} /></b>
+      <small className="stat-zus stat-danach">{vorjahr}: <WertText w={durchschnitt(g.vorjahr)} format={format} mitAnzahl={false} /></small>
+    </div>
   )
 }
 
@@ -87,6 +79,7 @@ function Ertrag({ a }: { a: LageAntwort }) {
           <Spanne w={g.zeitraum} format={lang} beschreibung="Ertrag je kWp" quartileAb={a.kopf.quartile_ab} />
           <div>
             <Kennzeile name={`${vj}, Median`}><WertText w={g.vorjahr} format={kurz} /></Kennzeile>
+            <Durchschnittzeile name="Ertrag je kWp" g={g} vorjahr={vj} format={kurz} />
             {a.monatszahl.autarkie_prozent ? <Prozentzeile name="Autarkie" g={a.monatszahl.autarkie_prozent} vorjahr={vj} /> : null}
             {a.monatszahl.eigenverbrauch_prozent ? (
               <Prozentzeile name="Eigenverbrauch" g={a.monatszahl.eigenverbrauch_prozent} vorjahr={vj} />
@@ -144,17 +137,10 @@ function SummenKacheln({ s, zr }: { s: Summen; zr: Zeitraum }) {
   )
 }
 
-/** Speicher: Summe mit Median daneben. Steht die Region in der Reihe der Speicher-Summe im Rest (§2 Regel 17), trägt
- *  die Summe «übrige» und der Median seine eigene Anlagenzahl; trägt die Antwort keine Summe, ist der Median die große Zahl. */
+/** Speicher: Summe mit Median daneben. Steht die Gruppe in der Reihe der Speicher-Summe im Rest (§2 Regel 5), trägt
+ *  die Summe «übrige» und der Median seine eigene Anlagenzahl. */
 function SpeicherKachel({ s }: { s: Summen }) {
   const kwh = (x: number) => <>{zahl(x, 1)}<small>kWh</small></>
-  if (zahlOderLuecke(s.speicher_kwh) === null && zahlOderLuecke(s.speicher_kwh_median) !== null) {
-    return (
-      <Zahlkachel titel="Speicher, Median" fuss={<WertAnzahl w={s.speicher_kwh_median} />}>
-        <WertZahl w={s.speicher_kwh_median} format={kwh} />
-      </Zahlkachel>
-    )
-  }
   return (
     <Zahlkachel titel="Speicher"
       fuss={<><WertAnzahl w={s.speicher_kwh} />, Median {s.speicher_kwh.status === 'uebrige'
@@ -165,11 +151,12 @@ function SpeicherKachel({ s }: { s: Summen }) {
   )
 }
 
+/** Region und Größe zugleich: keine Summen (die Antwort trägt `summen: null`). */
 function OhneSummen() {
   return (
     <div className="p w2 ohne-summen">
-      <p className="big">Summen gibt es für die ganze Community oder ein Bundesland.</p>
-      <p className="fn">Mit gewählter Größe zeigt die Seite Mediane und Anlagenzahlen.</p>
+      <p className="big">Summen gibt es für die ganze Community, ein Bundesland oder eine Größenklasse.</p>
+      <p className="fn">Mit Region und Größe zugleich zeigt die Seite Mediane, Durchschnitte und Anlagenzahlen.</p>
     </div>
   )
 }
@@ -302,44 +289,25 @@ function gruppenTitel(a: LageAntwort): string | null {
 export function Lage() {
   const { filter, setze, zuruecksetzen, anlageInAdresse } = useFilter()
   const [versuch, setVersuch] = useState(0)
-  const zustand = useRoute<LageAntwort>('lage', filter, versuch)
+  const zustand = useRoute<LageAntwort>('lage', filter, EIGENE_FILTER.lage, versuch)
   const a = zustand.art === 'antwort' || zustand.art === 'laedt' ? zustand.daten : null
   const gruppenname = a?.filter.optionen.groessen.find((k) => k.g === a.filter.g && k.status === 'zusammengelegt')?.name ?? null
-  const gruppe = a ? gruppenTitel(a) : null
   return (
-    <MindestgruppeKontext.Provider value={a?.kopf.mindestgruppe ?? null}>
-      <GruppennameKontext.Provider value={gruppenname}>
-        {a ? <Statusleiste kopf={a.kopf} /> : null}
-        <main className="wrap" aria-busy={zustand.art === 'laedt'}>
-          <div className="head">
-            <div>
-              <h1>Lage der Community{gruppe ? <span className="gruppe"> · {gruppe}</span> : null}</h1>
-              <p className="lead">
-                Was {a && zahlOderLuecke(a.kopf.anlagen) !== null ? anlagen(zahlOderLuecke(a.kopf.anlagen)!) : 'die Anlagen'} in Deutschland, Österreich und der Schweiz erzeugen, speichern,
-                verheizen und verfahren. Anonym, gemessen mit eedc, gezeigt als Summen und Verteilungen.
-              </p>
-            </div>
-            <Filterzeile antwort={a} filter={filter} setze={setze} />
-          </div>
-          {anlageInAdresse ? <p className="note hinweis-anlage">Die eigene Anlage zeigt eedc in der App.</p> : null}
-          {zustand.art === 'unbekannter_filter' ? (
-            <div className="note fehler" role="alert">
-              <p>{zustand.satz}</p>
-              <button type="button" className="btn" onClick={zuruecksetzen}>Filter zurücksetzen</button>
-            </div>
-          ) : null}
-          {zustand.art === 'fehler' ? (
-            <div className="note fehler" role="alert">
-              <p>Die Zahlen konnten nicht geladen werden. {zustand.satz}</p>
-              <button type="button" className="btn" onClick={() => setVersuch((v) => v + 1)}>Erneut versuchen</button>
-            </div>
-          ) : null}
-          {zustand.art === 'laedt' && !a ? <p className="laedt" role="status">Die Zahlen werden geladen …</p> : null}
-          {a ? <Inhalt a={a} r={filter.r} /> : null}
-          <Fuss />
-        </main>
-      </GruppennameKontext.Provider>
-    </MindestgruppeKontext.Provider>
+    <Seitenrahmen
+      titel="Lage der Community"
+      gruppe={a ? gruppenTitel(a) : null}
+      gruppenname={gruppenname}
+      lead={<>
+        Was {a && zahlOderLuecke(a.kopf.anlagen) !== null ? anlagen(zahlOderLuecke(a.kopf.anlagen)!) : 'die Anlagen'} in Deutschland, Österreich und der Schweiz erzeugen, speichern,
+        verheizen und verfahren. Anonym, gemessen mit eedc, gezeigt als Summen und Verteilungen.
+      </>}
+      filterzeile={<Filterzeile antwort={a} filter={filter} setze={setze} eigene={EIGENE_FILTER.lage} />}
+      zustand={zustand}
+      anlageInAdresse={anlageInAdresse}
+      zuruecksetzen={() => zuruecksetzen(EIGENE_FILTER.lage)}
+      nochmal={() => setVersuch((v) => v + 1)}
+    >
+      {(antwort) => <Inhalt a={antwort} r={filter.r} />}
+    </Seitenrahmen>
   )
 }
-

@@ -26,6 +26,12 @@ export function zahlOderLuecke(w: Wert | null | undefined): number | null {
   return gezeigt(w) ? w.wert : null
 }
 
+/** Der Durchschnitt einer Lage als eigener Wert (dieselbe Anlagenzahl, derselbe Status) — nur, was die Antwort trägt. */
+export function durchschnitt(w: Wert | null | undefined): Wert | null {
+  if (!gezeigt(w)) return w ?? null
+  return typeof w.mittelwert === 'number' ? { status: w.status, wert: w.mittelwert, n: w.n } : null
+}
+
 /** Median und, wenn die Antwort sie trägt, die Quartile. */
 export function lageWerte(w: Wert | null | undefined): { median: number; q1?: number; q3?: number } | null {
   if (!gezeigt(w)) return null

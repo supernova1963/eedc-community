@@ -1,13 +1,13 @@
 """Die Gruppenlogik der neuen Seite — der EINE Ort (Bau-Konzept §2 Regel 2, §5).
 
-Hier stehen Mindestgruppe, Quartil-Schwelle, Abstandsregel (§2 Regel 16), Summe neben Lagewerten
-(§2 Regel 17), Klassenreihen, Zusammenlegung, Zeile «übrige» mit Nachrücken, Erweiterung im Rechner und
-«vorläufig». Keine Route prüft die Mindestgruppe selbst;
+Hier stehen Mindestgruppe, Quartil-Schwelle, Klassenreihen, Zusammenlegung, Zeile «übrige» mit Nachrücken,
+Erweiterung im Rechner, «vorläufig» und das Ende eines Zeitraums. Keine Route prüft die Mindestgruppe selbst;
 die Antwortform (``antwort.py``) liest die Konstanten von hier.
 
-**Mindestgruppe drei** (Gernot 10.12.2026: «Drei»): Was unter drei Anlagen liegt, steht nicht in
-der Antwort. **Quartile erst ab fünf** — bei drei Anlagen wären Median und Quartile die drei
-Einzelwerte (§2 Regel 3).
+**Einfache Regel** (Gernot 10.12.2026, Bau-Konzept §2): Eine Zahl erscheint ab drei Anlagen, Quartile ab fünf
+— bei drei Anlagen wären Median und Quartile die drei Einzelwerte (§2 Regel 3). Kleine Regionen stehen in
+«übrige» (§2 Regel 5, 14, 19); kein Wert einer einzelnen Anlage (§2 Regel 6). Gegen das Verrechnen mehrerer
+Zahlen gibt es keine eigene Regel.
 """
 
 from __future__ import annotations
@@ -33,11 +33,9 @@ STATUS_UEBRIGE = "uebrige"
 #: Schlüssel der Zeile «übrige» in Filter und Antwort.
 UEBRIGE = "uebrige"
 
-
-#: Summe und Lagewerte derselben Größe stehen für dieselbe Gruppe erst ab so vielen Anlagen nebeneinander
-#: (§2 Regel 17; heute: Speicher-kWh). Eine Gruppe darunter steht in der Reihe dieser Summe im Rest: die Reihe
-#: entsteht über :func:`mit_uebrige` mit dieser Zahl als Schwelle; die Lagewerte der Gruppe bleiben ihre eigenen.
-SUMME_NEBEN_LAGE_AB = 8
+#: Region «ohne Zuordnung» (``schemas.py``: PLZ oder Land nicht auflösbar). Sie ist eine Region der Reihe wie jede
+#: andere, zählt aber nicht als Region im Kopf der Seite (Gernot 10.12.2026: «Regionen 17»).
+OHNE_ZUORDNUNG = "XX"
 
 
 def erreicht_mindestgruppe(n: int) -> bool:
@@ -46,40 +44,6 @@ def erreicht_mindestgruppe(n: int) -> bool:
 
 def traegt_quartile(n: int) -> bool:
     return n >= QUARTILE_AB
-
-
-@dataclass(frozen=True)
-class Obergruppe:
-    """Eine Obergruppe in einer Zahlenreihe: ihre Anlagenzahl und ihre eigenen Obergruppen (bis zur ganzen Community)."""
-
-    n: int
-    obergruppen: tuple["Obergruppe", ...] = ()
-
-
-def _obergruppe(o: "Obergruppe | int") -> Obergruppe:
-    return o if isinstance(o, Obergruppe) else Obergruppe(o)
-
-
-def lagewerte_erlaubt(n: int, obergruppen: Iterable["Obergruppe | int"] = ()) -> bool:
-    """Abstandsregel (§2 Regel 16): Lagewerte nur, wenn keine Obergruppe genau eine oder zwei Anlagen mehr hat.
-
-    ``n``: Anlagen der Gruppe in dieser Zahlenreihe (Anlagen mit Wert in genau dieser Größe und diesem
-    Zeitraum); ``obergruppen``: jede abrufbare Obergruppe in **derselben** Zahlenreihe mit ihrer Anlagenzahl und
-    ihren eigenen Obergruppen (:class:`Obergruppe`; eine bloße Zahl ist eine Obergruppe ohne eigene) — die
-    Aufrufer bestimmen die Obergruppen (``filter.Filter.obergruppen``) und zählen sie. Ein Abstand von einer
-    oder zwei Anlagen ist ein Abstand unter der Mindestgruppe: aus Median und Quartilen beider Gruppen ließe
-    sich der Wert dieser Anlagen bestimmen. Abstand null (dieselben Anlagen) und ab drei zeigen.
-
-    **Mehrere Stufen:** Ist eine Obergruppe selbst nach dieser Regel verborgen, zählen ihre Obergruppen mit (bis
-    zur ganzen Community) — sonst zeigte eine Gruppe mit denselben Anlagen die verborgenen Werte, und die nächste
-    Stufe läge eine oder zwei Anlagen darüber. Die Mindestgruppe selbst prüft :func:`erreicht_mindestgruppe`.
-    """
-    for o in map(_obergruppe, obergruppen):
-        if 0 < o.n - n < MINDESTGRUPPE:
-            return False
-        if not lagewerte_erlaubt(o.n, o.obergruppen) and not lagewerte_erlaubt(n, o.obergruppen):
-            return False
-    return True
 
 
 # ══ Klassenreihen (§5) ════════════════════════════════════════════════════════════════════════════
@@ -101,13 +65,15 @@ class Klassenreihe:
     """Eine Reihe von Klassen über Grenzen. Jede obere Grenze gehört zur unteren Klasse («bis einschließlich»).
 
     ``grenzen = (2, 7)`` ergibt «bis 2» · «über 2 bis 7» · «über 7». Ist ``ohne_bei_null`` gesetzt, heißt
-    die unterste Klasse «bis 0» stattdessen «ohne» (Speicher je kWp).
+    die unterste Klasse «bis 0» stattdessen «ohne» (Speicher je kWp). Ist ``erstes_jahr`` gesetzt, ist jede
+    Rohklasse ein Jahr (:func:`jahresreihe`) und heißt nach dem Jahr («2023», «bis 2020», «2021 bis 2023», «ab 2025»).
     """
 
     name: str
     einheit: str
     grenzen: tuple[float, ...]
     ohne_bei_null: bool = False
+    erstes_jahr: int | None = None
 
     @property
     def anzahl(self) -> int:
@@ -130,6 +96,8 @@ class Klassenreihe:
 
     def spanne(self, von: int, bis: int) -> "Klasse":
         """Die Klasse über die Rohklassen ``von`` … ``bis`` (einschließlich)."""
+        if self.erstes_jahr is not None:
+            return self._jahre(von, bis)
         unten, oben = self.unten(von), self.oben(bis)
         ohne = self.ohne_bei_null and von == 0
         if ohne and bis == 0:
@@ -150,6 +118,23 @@ class Klassenreihe:
             schluessel=schluessel, name=name, von=von, bis=bis,
             status=STATUS_ZUSAMMENGELEGT if bis > von else STATUS_OK,
         )
+
+    def _jahre(self, von: int, bis: int) -> "Klasse":
+        """Benennung einer Jahresreihe: ein Jahr, «bis» (unten offen), «ab» (oben offen) oder die Spanne."""
+        a, b = self.erstes_jahr + von, self.erstes_jahr + bis
+        letzte = self.anzahl - 1
+        if von == bis:
+            name = schluessel = str(a)
+        elif von == 0 and bis == letzte:
+            name, schluessel = "alle", "alle"
+        elif von == 0:
+            name, schluessel = f"bis {b}", f"bis-{b}"
+        elif bis == letzte:
+            name, schluessel = f"ab {a}", f"ab-{a}"
+        else:
+            name, schluessel = f"{a} bis {b}", f"{a}-{b}"
+        return Klasse(schluessel=schluessel, name=name, von=von, bis=bis,
+                      status=STATUS_ZUSAMMENGELEGT if bis > von else STATUS_OK)
 
 
 @dataclass(frozen=True)
@@ -173,6 +158,20 @@ BALKONKRAFTWERK = Klassenreihe("balkonkraftwerk", "Wp", (800, 2000))
 #: Speicher je kWp, ``speicher_kwh / kwp`` (keine Rechtsgrenze). Klassen: ohne · bis 0,7 · über 0,7 bis 1,3 ·
 #: über 1,3 — «ohne» ist die Klasse «bis 0» (kein oder kein positiver Speicher).
 SPEICHER_JE_KWP = Klassenreihe("speicher_je_kwp", "kWh je kWp", (0, 0.7, 1.3), ohne_bei_null=True)
+#: Jahresertrag je kWp (``core/spez_ertrag``), Seite «Photovoltaik»: Grenzen 500 bis 1 300 in Schritten von 100.
+JAHRESERTRAG = Klassenreihe("jahresertrag", "kWh/kWp", tuple(range(500, 1301, 100)))
+
+
+def jahresreihe(erstes: int, letztes: int) -> Klassenreihe:
+    """Klassenreihe der Jahre ``erstes`` … ``letztes``, eine Rohklasse je Jahr (Jahr der Inbetriebnahme)."""
+    return Klassenreihe("inbetriebnahme", "", tuple(range(erstes, letztes)), erstes_jahr=erstes)
+
+
+def nur_balkonkraftwerk(kwp: float, bkw_wp: float) -> bool:
+    """«Nur Balkonkraftwerk»: die Anlage ist nicht größer als ihr Balkonkraftwerk — ``kwp`` liegt nicht über der auf eine
+    Nachkommastelle gerundeten Modulleistung in kWp (eedc sendet ``kwp`` auf eine Stelle gerundet, ``round``).
+    Nur für ein Balkonkraftwerk mit Modulleistung über null (sonst «ohne Angabe»)."""
+    return kwp <= round(bkw_wp / 1000, 1)
 
 
 def speicher_je_kwp(speicher_kwh: float | None, kwp: float) -> float:
@@ -267,27 +266,24 @@ class ReiheMitUebrige:
         return self.uebrige, STATUS_UEBRIGE
 
 
-def mit_uebrige(zeilen: Sequence[Zeile], schwelle: int = MINDESTGRUPPE) -> ReiheMitUebrige:
+def mit_uebrige(zeilen: Sequence[Zeile]) -> ReiheMitUebrige:
     """Die EINE Regel für jede Reihe von Summen (§2 Regel 5), je Zahlenreihe einzeln aufzurufen.
 
     ``zeilen`` in der Reihenfolge der Reihe (Klassen von unten; Regionen nach dem Kürzel). Gruppen unter der
-    ``schwelle`` gehen in den Rest. Liegt der Rest über null und unter der Schwelle, rückt die kleinste gezeigte
-    Gruppe nach (kleinste Anlagenzahl dieser Zahlenreihe; bei Gleichstand die erste der Reihe), bis der Rest
-    leer ist oder die Schwelle erreicht. So ergibt Gesamt minus Gezeigtes nie die Summe von weniger Anlagen
-    als der Schwelle. Gilt auch, wenn nur eine Gruppe abgefragt wird — der Aufrufer reicht immer die ganze Reihe.
-
-    ``schwelle``: die Mindestgruppe; für die Reihe einer Summe, die neben Lagewerten derselben Größe steht,
-    ``SUMME_NEBEN_LAGE_AB`` (§2 Regel 17). Bleibt der Rest unter der Schwelle, weil keine Gruppe mehr nachrücken
-    kann, verbirgt der Aufrufer ihn.
+    Mindestgruppe gehen in den Rest. Liegt der Rest über null und unter der Mindestgruppe, rückt die kleinste
+    gezeigte Gruppe nach (kleinste Anlagenzahl dieser Zahlenreihe; bei Gleichstand die erste der Reihe), bis der
+    Rest leer ist oder die Mindestgruppe erreicht. So ergibt Gesamt minus Gezeigtes nie die Summe von weniger als
+    drei Anlagen. Gilt auch, wenn nur eine Gruppe abgefragt wird — der Aufrufer reicht immer die ganze Reihe.
+    Bleibt der Rest darunter, weil keine Gruppe mehr nachrücken kann, verbirgt ihn die Antwortform.
     """
     position = {z.schluessel: i for i, z in enumerate(zeilen)}
-    gezeigt = [z for z in zeilen if z.n >= schwelle]
-    rest = [z for z in zeilen if z.n < schwelle]
+    gezeigt = [z for z in zeilen if erreicht_mindestgruppe(z.n)]
+    rest = [z for z in zeilen if not erreicht_mindestgruppe(z.n)]
 
     def rest_n() -> int:
         return sum(z.n for z in rest)
 
-    while 0 < rest_n() < schwelle and gezeigt:
+    while 0 < rest_n() < MINDESTGRUPPE and gezeigt:
         kleinste = min(gezeigt, key=lambda z: (z.n, position[z.schluessel]))
         gezeigt.remove(kleinste)
         rest.append(kleinste)
@@ -467,4 +463,17 @@ def ist_vorlaeufig(anzahl_je_monat: dict[Monat, int]) -> bool:
     n = anzahl_je_monat[juengster]
     vor = anzahl_je_monat.get(vormonat(juengster), 0)
     return n * VORLAEUFIG_NENNER < vor * VORLAEUFIG_ZAEHLER
+
+
+def ende_ohne_vorlaeufigen(anzahl_je_monat: dict[Monat, int]) -> Monat | None:
+    """Ende von «12 Monate» und laufendem Jahr (§2 Regel 11, Gernot 10.12.2026: «Ende am letzten nicht vorläufigen
+    Monat»): der jüngste Monat der Seite, wenn er nicht «vorläufig» ist, sonst sein Vormonat.
+
+    Der Vormonat eines vorläufigen Monats hat selbst die Mindestgruppe (er hat mehr Anlagen als der jüngste).
+    ``None`` ohne einen Monat mit Mindestgruppe.
+    """
+    juengster = juengster_monat(anzahl_je_monat)
+    if juengster is None:
+        return None
+    return vormonat(juengster) if ist_vorlaeufig(anzahl_je_monat) else juengster
 

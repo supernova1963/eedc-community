@@ -7,6 +7,10 @@ html,body{margin:0}
   --tx:#e8ebee;--tx2:#a3acb6;--acc:#f28a2e;
   --c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;
   --grid:#252c35;--base:#47505b;--mute:#66707c;--wash:rgba(242,138,46,.12);
+  /* Monatsraster «Ertrag gegen Soll»: sieben Stufen um 100 % und ihre Schrift (Mockup Photovoltaik, divRampe) */
+  --div0:#338ced;--div1:#2c6cb3;--div2:#284c78;--div3:#2f3741;--div4:#7a4a1a;--div5:#b96a1d;--div6:#f28a2e;
+  --divt0:#0b0b0b;--divt1:#ffffff;--divt2:#ffffff;--divt3:#ffffff;--divt4:#ffffff;--divt5:#0b0b0b;--divt6:#0b0b0b;
+  --segtx:#0b0b0b;
   background:var(--bg);color:var(--tx);
   font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   font-size:14px;line-height:1.45;box-sizing:border-box;padding-bottom:8px;min-height:100vh;
@@ -16,6 +20,8 @@ html,body{margin:0}
   --tx:#14181d;--tx2:#56606b;--acc:#b4530a;
   --c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#f2a600;
   --grid:#e6e8eb;--base:#c2c7cd;--mute:#9aa2ab;--wash:rgba(180,83,10,.10);
+  --div0:#1b64be;--div1:#6aabf1;--div2:#b6d5f8;--div3:#e9ebee;--div4:#fbd3a6;--div5:#f08e36;--div6:#b4530a;
+  --divt0:#ffffff;--divt1:#0b0b0b;--divt2:#0b0b0b;--divt3:#0b0b0b;--divt4:#0b0b0b;--divt5:#0b0b0b;--divt6:#ffffff;
 }
 .dz *{box-sizing:border-box}
 .dz a{color:var(--tx);text-decoration-color:var(--line2);text-underline-offset:3px}
@@ -211,7 +217,7 @@ html,body{margin:0}
 .stat b{white-space:normal;text-align:right}
 .mess-kopf{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:12.5px;color:var(--tx2);margin-bottom:7px}
 .spanne{display:flex;flex-direction:column;gap:4px}
-.hrow.rest .v .wst{display:none}
+.hrow .v .wst{display:none} /* die Zeile nennt «übrige» oder die ganze Spanne schon im Namen */
 .hrow.hervor .nm{font-weight:600;color:var(--acc)}
 .unter-zeile{display:flex;align-items:center;height:auto;font-size:12.5px}
 .note.fehler{border-style:solid;border-color:var(--acc)}
@@ -239,6 +245,31 @@ html,body{margin:0}
 .dz .fadenkreuz{stroke:var(--line2);stroke-width:1px}
 .dz .recharts-surface:focus{outline:none}
 .dz .recharts-wrapper:focus-within{outline:2px solid var(--acc);outline-offset:2px;border-radius:4px}
+/* Schritt A3: Durchschnitt als kleine Zeile unter dem Median, Satz zum Zeitraum */
+.stat.klein{padding:4px 0 8px;border-top:0;margin-top:-6px;font-size:12.5px}
+.stat.klein b{font-weight:500}
+.zeitraum-satz{color:var(--tx2);margin:8px 0 0;font-size:13px;max-width:70ch}
+/* Schritt A3: Säulen und Monatsraster */
+.saeulen{display:flex;flex-direction:column;gap:8px}
+.col.markiert .colbar{background:var(--c1)}
+.col.luecke{border-bottom:2px dashed var(--line2)}
+.hm .hc{height:30px}
+.hc.leer{background:var(--s2)}
+.hc.vorlaeufig{outline:1px dashed var(--acc);outline-offset:-2px}
+.hl.kopf{justify-content:center}
+.hc.s0,.ramp i.s0{background:var(--div0);color:var(--divt0)}
+.hc.s1,.ramp i.s1{background:var(--div1);color:var(--divt1)}
+.hc.s2,.ramp i.s2{background:var(--div2);color:var(--divt2)}
+.hc.s3,.ramp i.s3{background:var(--div3);color:var(--divt3)}
+.hc.s4,.ramp i.s4{background:var(--div4);color:var(--divt4)}
+.hc.s5,.ramp i.s5{background:var(--div5);color:var(--divt5)}
+.hc.s6,.ramp i.s6{background:var(--div6);color:var(--divt6)}
+.ramp{flex-wrap:wrap}
+.ramp-mitte{margin-left:auto}
+.raster{display:flex;flex-direction:column;gap:10px;overflow-x:auto}
+.raster .hm{min-width:420px}
+.segbar .nur{background:var(--c1);color:var(--segtx)}
+.segbar .dazu{background:var(--c2);color:var(--segtx)}
 .tip{background:var(--s2);border:1px solid var(--line2);border-radius:6px;padding:8px 10px;font-size:12.5px;color:var(--tx);display:flex;flex-direction:column;gap:4px;min-width:170px}
 .tip-t{font-weight:600}
 .tip-z{display:flex;align-items:center;gap:7px;flex-wrap:wrap}

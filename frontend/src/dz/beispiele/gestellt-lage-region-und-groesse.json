@@ -34,7 +34,8 @@
    "art": "monat",
    "von": "2030-03",
    "bis": "2030-03",
-   "monate": 1
+   "monate": 1,
+   "ohne_vorlaeufigen_monat": null
   },
   "optionen": {
    "regionen": [
@@ -125,6 +126,7 @@
   "ertrag_je_kwp": {
    "zeitraum": {
     "wert": 85.0,
+    "mittelwert": 80.0,
     "n": 4,
     "status": "ok"
    },
@@ -135,6 +137,7 @@
   "autarkie_prozent": {
    "zeitraum": {
     "wert": 45.0,
+    "mittelwert": 44.0,
     "n": 4,
     "status": "ok"
    },
@@ -145,11 +148,13 @@
   "eigenverbrauch_prozent": {
    "zeitraum": {
     "wert": 65.0,
+    "mittelwert": 60.0,
     "n": 4,
     "status": "ok"
    },
    "vorjahr": {
     "wert": 60.0,
+    "mittelwert": 55.0,
     "n": 3,
     "status": "ok"
    }
@@ -166,12 +171,14 @@
    {
     "monat": "2030-02",
     "wert": 20.0,
+    "mittelwert": 19.0,
     "n": 4,
     "status": "ok"
    },
    {
     "monat": "2030-03",
     "wert": 40.0,
+    "mittelwert": 39.0,
     "n": 4,
     "status": "ok"
    }
@@ -189,54 +196,63 @@
    {
     "monat": "2029-03",
     "wert": 40.0,
+    "mittelwert": 39.0,
     "n": 4,
     "status": "ok"
    },
    {
     "monat": "2029-04",
     "wert": 60.0,
+    "mittelwert": 55.0,
     "n": 4,
     "status": "ok"
    },
    {
     "monat": "2029-05",
     "wert": 80.0,
+    "mittelwert": 75.0,
     "n": 4,
     "status": "ok"
    },
    {
     "monat": "2029-06",
     "wert": 90.0,
+    "mittelwert": 85.0,
     "n": 4,
     "status": "ok"
    },
    {
     "monat": "2029-07",
     "wert": 90.0,
+    "mittelwert": 85.0,
     "n": 4,
     "status": "ok"
    },
    {
     "monat": "2029-08",
     "wert": 80.0,
+    "mittelwert": 75.0,
     "n": 4,
     "status": "ok"
    },
    {
     "monat": "2029-09",
     "wert": 60.0,
+    "mittelwert": 55.0,
     "n": 4,
     "status": "ok"
    },
    {
     "monat": "2029-10",
     "wert": 40.0,
+    "mittelwert": 39.0,
     "n": 4,
     "status": "ok"
    },
    {
     "monat": "2029-11",
     "wert": 20.0,
+    "mittelwert": 19.0,
     "n": 4,
     "status": "ok"
    },
@@ -251,6 +267,7 @@
    {
     "region": "BW",
     "wert": 1050,
+    "mittelwert": 1030,
     "n": 4,
     "status": "ok"
    },
@@ -261,6 +278,7 @@
    {
     "region": "NW",
     "wert": 950,
+    "mittelwert": 930,
     "n": 5,
     "status": "ok",
     "q1": 900,
@@ -271,6 +289,7 @@
    "region": "uebrige",
    "regionen": 4,
    "wert": 900,
+   "mittelwert": 880,
    "n": 6,
    "status": "uebrige",
    "q1": 850,

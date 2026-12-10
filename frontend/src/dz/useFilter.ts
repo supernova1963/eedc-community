@@ -1,16 +1,26 @@
-// Filter der Seite in der Adresse: ?z=…&r=…&g=… (Bau-Konzept §4). Vorgabewerte (jüngster Monat, alle Regionen,
-// alle Größen) stehen nicht in der Adresse; ein Wechsel lässt fremde Parameter stehen und legt einen Eintrag im
-// Verlauf an, damit «Zurück» die vorige Auswahl herstellt. Ob ein Wert gültig ist, prüft der Server (422).
+// Filter der Seiten in der Adresse: ?z=…&r=…&g=…&b=… (Bau-Konzept §4; `b` ist die Klasse der Modulleistung auf
+// «Balkonkraftwerk»). Vorgabewerte (jüngster Monat, alle Regionen, alle Größen, alle Klassen) stehen nicht in der
+// Adresse; ein Wechsel lässt fremde Parameter stehen und legt einen Eintrag im Verlauf an, damit «Zurück» die vorige
+// Auswahl herstellt. Jede Seite sendet nur ihre eigenen Filter (`EIGENE_FILTER`); die übrigen bleiben in der Adresse
+// für die anderen Seiten stehen. Ob ein Wert gültig ist, prüft der Server (422).
 import { useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
-export const FILTER_SCHLUESSEL = ['z', 'r', 'g'] as const
+export const FILTER_SCHLUESSEL = ['z', 'r', 'g', 'b'] as const
 export type FilterSchluessel = (typeof FILTER_SCHLUESSEL)[number]
+
+/** Die Filter, die eine Route kennt und die ihre Seite sendet. */
+export const EIGENE_FILTER = {
+  lage: ['z', 'r', 'g'],
+  photovoltaik: ['z', 'r', 'g'],
+  balkonkraftwerk: ['z', 'b'],
+} as const satisfies Record<string, readonly FilterSchluessel[]>
 
 export interface Filter {
   z: string | null
   r: string | null
   g: string | null
+  b: string | null
 }
 
 /** `undefined`: unverändert · `null` oder leer: Vorgabe (aus der Adresse) · sonst: setzen. */
@@ -21,7 +31,8 @@ export function useFilter() {
   const z = params.get('z')
   const r = params.get('r')
   const g = params.get('g')
-  const filter: Filter = useMemo(() => ({ z: z || null, r: r || null, g: g || null }), [z, r, g])
+  const b = params.get('b')
+  const filter: Filter = useMemo(() => ({ z: z || null, r: r || null, g: g || null, b: b || null }), [z, r, g, b])
 
   const setze = useCallback(
     (wechsel: FilterWechsel) => {
@@ -39,7 +50,12 @@ export function useFilter() {
     [setParams],
   )
 
-  const zuruecksetzen = useCallback(() => setze({ z: null, r: null, g: null }), [setze])
+  /** Setzt die genannten Filter (Vorgabe: alle) auf ihre Vorgabe zurück. */
+  const zuruecksetzen = useCallback(
+    (schluessel: readonly FilterSchluessel[] = FILTER_SCHLUESSEL) =>
+      setze(Object.fromEntries(schluessel.map((k) => [k, null])) as FilterWechsel),
+    [setze],
+  )
 
   /** Die Adresse trägt `?anlage=` (alte Verweise mit Kennung). Der Wert wird nicht gelesen. */
   const anlageInAdresse = params.has('anlage')

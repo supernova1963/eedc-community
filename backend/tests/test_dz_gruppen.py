@@ -1,8 +1,9 @@
 """Gruppenlogik der neuen Seite (``dz/gruppen.py``, ``dz/antwort.py``) — «Community-Site: Neu», Schritt A1.
 
-Bau-Konzept Fassung 3: Mindestgruppe drei, Quartile ab fünf (§2 Regel 3), Zeile «übrige» mit Nachrücken
-(§2 Regel 5), «vorläufig» (§2 Regel 7), Zusammenlegung und Erweiterung (§5). Reine Funktionen, keine
-Datenbank; jede Regel mit Gegenprobe im selben Test.
+Einfache Regel (Bau-Konzept Fassung 5, §2): Mindestgruppe drei, Quartile ab fünf (§2 Regel 3), Durchschnitt
+neben dem Median, Zeile «übrige» mit Nachrücken (§2 Regel 5), «vorläufig» (§2 Regel 7) und das Ende von «12 Monate»
+(§2 Regel 11), Zusammenlegung und Erweiterung (§5). Reine Funktionen, keine Datenbank; jede Regel mit Gegenprobe
+im selben Test.
 """
 from __future__ import annotations
 
@@ -75,70 +76,18 @@ def test_quartile_ab_fuenf_und_unter_mindestgruppe():
     assert (MINDESTGRUPPE, QUARTILE_AB) == (3, 5)
     assert antwort.verteilung([1.0, 2.0]) == {"status": gruppen.STATUS_UNTER}
     assert antwort.verteilung([]) == {"status": gruppen.STATUS_UNTER}
+    # Durchschnitt: das arithmetische Mittel derselben Werteliste, ab drei Anlagen wie der Median.
     drei = antwort.verteilung([1.0, 2.0, 9.0])
-    assert drei == {"wert": 2.0, "n": 3, "status": "ok"}
+    assert drei == {"wert": 2.0, "mittelwert": 4.0, "n": 3, "status": "ok"}
     assert "q1" not in antwort.verteilung([1.0, 2.0, 3.0, 4.0])
     fuenf = antwort.verteilung([1.0, 2.0, 3.0, 4.0, 5.0])
-    assert (fuenf["q1"], fuenf["wert"], fuenf["q3"], fuenf["n"]) == (2.0, 3.0, 4.0, 5)
+    assert (fuenf["q1"], fuenf["wert"], fuenf["q3"], fuenf["n"], fuenf["mittelwert"]) == (2.0, 3.0, 4.0, 5, 3.0)
+    # Gleiche Stellen wie der Median; ganze Zahlen bei null Stellen.
+    assert antwort.verteilung([1.0, 1.0, 2.0], stellen=1)["mittelwert"] == 1.3
+    assert antwort.verteilung([1.0, 2.0, 2.0], stellen=0) == {"wert": 2, "mittelwert": 2, "n": 3, "status": "ok"}
     assert antwort.wert(10.0, 2) == {"status": gruppen.STATUS_UNTER}
     assert antwort.wert(10.0, 0) == {"status": gruppen.STATUS_UNTER}
     assert antwort.wert(10.0, 3) == {"wert": 10.0, "n": 3, "status": "ok"}
-
-
-def test_abstandsregel_lagewerte_erlaubt():
-    """§2 Regel 16: Abstand 0 und ab 3 zeigen, 1 und 2 nicht — je Obergruppe; ohne Obergruppe immer."""
-    assert gruppen.lagewerte_erlaubt(5)
-    assert [gruppen.lagewerte_erlaubt(5, [5 + d]) for d in range(5)] == [True, False, False, True, True]
-    assert not gruppen.lagewerte_erlaubt(5, [9, 6])          # eine Obergruppe genügt
-    assert gruppen.lagewerte_erlaubt(5, [8, 5])
-    # In der Antwortform: verborgen wie eine zu kleine Gruppe, ohne Wert und ohne Zahl.
-    werte = [1.0, 2.0, 3.0, 4.0, 5.0]
-    assert antwort.verteilung(werte, obergruppen=[6]) == {"status": gruppen.STATUS_UNTER}
-    assert antwort.verteilung(werte, obergruppen=[7]) == {"status": gruppen.STATUS_UNTER}
-    # Gegenprobe: Abstand 0 und 3, und ohne Obergruppe.
-    for ober in ([5], [8], []):
-        assert antwort.verteilung(werte, obergruppen=ober)["n"] == 5
-
-
-def test_abstandsregel_mehrere_stufen():
-    """§2 Regel 16, mehrere Stufen: ist eine Obergruppe selbst nach der Regel verborgen, zählen ihre Obergruppen mit.
-
-    Zelle = Region = Größe (je drei Anlagen), ganze Community eine oder zwei mehr: Region und Größe sind verborgen
-    (Abstand zur Community 1 oder 2), die Zelle hätte zu ihnen Abstand 0 — sie zeigte deren Werte.
-    """
-    O = gruppen.Obergruppe
-    for mehr in (1, 2):
-        alle = O(3 + mehr)
-        assert not gruppen.lagewerte_erlaubt(3, [O(3, (alle,))])            # Region verborgen
-        assert not gruppen.lagewerte_erlaubt(3, [O(3, (alle,)), O(3, (alle,))])
-        # Gegenprobe: nur eine Stufe gezählt (die Obergruppen ohne ihre eigenen) zeigte die Zelle.
-        assert gruppen.lagewerte_erlaubt(3, [3, 3])
-    # Abstand 0 oder 3 zur Community: Region und Größe gezeigt, die Zelle auch.
-    for mehr in (0, 3):
-        alle = O(3 + mehr)
-        assert gruppen.lagewerte_erlaubt(3, [O(3, (alle,)), O(3, (alle,))])
-    # Eine gezeigte Obergruppe hält die Stufen darüber ab: Region 6 (Community 9, Abstand 3), Zelle 3 (Abstand 3).
-    assert gruppen.lagewerte_erlaubt(3, [O(6, (O(9),))])
-    # Drei Stufen: Zelle 3 · darüber 3 · darüber 3 · ganz oben 4 — die beiden mittleren sind verborgen (sie zeigten
-    # über den Abstand 0 die Werte der nächsten), also zählt die oberste mit: Abstand 1.
-    assert not gruppen.lagewerte_erlaubt(3, [O(3, (O(3, (O(4),)),))])
-    assert gruppen.lagewerte_erlaubt(3, [O(3, (O(3, (O(6),)),))])          # Gegenprobe: oben Abstand 3
-
-
-def test_uebrige_mit_schwelle_acht_regel_17():
-    """§2 Regel 17: die Reihe einer Summe neben Lagewerten entsteht mit der Schwelle acht (Regel 5 mit Nachrücken)."""
-    assert gruppen.SUMME_NEBEN_LAGE_AB == 8
-    zeilen = [Zeile("A", 70.0, 7), Zeile("B", 100.0, 10), Zeile("C", 120.0, 12)]
-    e = gruppen.mit_uebrige(zeilen, gruppen.SUMME_NEBEN_LAGE_AB)
-    # A (7) geht in den Rest; Rest 7 < 8 → die kleinste gezeigte (B) rückt nach.
-    assert set(e.gezeigt) == {"C"} and e.im_rest == ["A", "B"] and (e.uebrige.summe, e.uebrige.n) == (170.0, 17)
-    assert e.zeile_fuer("A") == (e.uebrige, gruppen.STATUS_UEBRIGE)
-    assert _gesamt_minus_gezeigt(zeilen, e) == 170.0 != 70.0
-    # Gegenprobe: mit der Mindestgruppe als Schwelle stünde A allein da (Gesamt minus Gezeigtes = nichts).
-    assert set(gruppen.mit_uebrige(zeilen).gezeigt) == {"A", "B", "C"}
-    # Ab acht steht jede Region selbst.
-    e = gruppen.mit_uebrige([Zeile("A", 80.0, 8), Zeile("C", 120.0, 12)], gruppen.SUMME_NEBEN_LAGE_AB)
-    assert set(e.gezeigt) == {"A", "C"} and e.uebrige.n == 0
 
 
 # ── Zeile «übrige» mit Nachrücken (§2 Regel 5) ─────────────────────────────────────────────────────
@@ -245,6 +194,15 @@ def test_vorlaeufig():
     # Ein älterer Monat wird nie vorläufig: Oktober (10 von 100) zählt nicht, nur der jüngste.
     assert not gruppen.ist_vorlaeufig({(2026, 9): 100, OKT: 10, NOV: 90})
 
+
+def test_ende_ohne_vorlaeufigen_monat():
+    """§2 Regel 11: «12 Monate» und das laufende Jahr enden am jüngsten Monat, wenn er nicht vorläufig ist, sonst
+    an seinem Vormonat."""
+    assert gruppen.ende_ohne_vorlaeufigen({OKT: 100, NOV: 60}) == OKT            # vorläufig
+    assert gruppen.ende_ohne_vorlaeufigen({OKT: 100, NOV: 80}) == NOV            # nicht vorläufig
+    assert gruppen.ende_ohne_vorlaeufigen({(2026, 12): 100, (2027, 1): 10}) == (2026, 12)   # vorläufiger Januar
+    assert gruppen.ende_ohne_vorlaeufigen({OKT: 100, NOV: 60, DEZ: 2}) == OKT    # Folgemonat unter drei zählt nicht
+    assert gruppen.ende_ohne_vorlaeufigen({OKT: 2}) is None
 
 # ── Summen über mehrere Monate (§2 Regel 14) ───────────────────────────────────────────────────────
 

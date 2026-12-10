@@ -1,0 +1,338 @@
+{
+ "kopf": {
+  "stand": "2030-04-02T08:00:00+00:00",
+  "mindestgruppe": 3,
+  "quartile_ab": 5,
+  "anlagen": {
+   "wert": 100,
+   "n": 100,
+   "status": "ok"
+  },
+  "monatswerte": 2000,
+  "regionen": 8,
+  "juengster_monat": "2030-03",
+  "juengster_monat_anlagen": 60,
+  "vormonat_anlagen": {
+   "wert": 80,
+   "n": 80,
+   "status": "ok"
+  },
+  "vorlaeufig": true
+ },
+ "filter": {
+  "z": "2030-03",
+  "b": "ueber-2000",
+  "anlagen": {
+   "wert": 3,
+   "n": 3,
+   "status": "ok"
+  },
+  "zeitraum": {
+   "wert": "2030-03",
+   "art": "monat",
+   "von": "2030-03",
+   "bis": "2030-03",
+   "monate": 1,
+   "ohne_vorlaeufigen_monat": null
+  },
+  "optionen": {
+   "klassen": [
+    {
+     "b": "bis-800",
+     "name": "bis 800 Wp",
+     "status": "ok"
+    },
+    {
+     "b": "800-2000",
+     "name": "über 800 bis 2 000 Wp",
+     "status": "ok"
+    },
+    {
+     "b": "ueber-2000",
+     "name": "über 2 000 Wp",
+     "status": "ok"
+    }
+   ],
+   "monate": [
+    "2027-01",
+    "2027-02",
+    "2027-03",
+    "2027-04",
+    "2027-05",
+    "2027-06",
+    "2027-07",
+    "2027-08",
+    "2027-09",
+    "2027-10",
+    "2027-11",
+    "2027-12",
+    "2028-01",
+    "2028-02",
+    "2028-03",
+    "2028-04",
+    "2028-05",
+    "2028-06",
+    "2028-07",
+    "2028-08",
+    "2028-09",
+    "2028-10",
+    "2028-11",
+    "2028-12",
+    "2029-01",
+    "2029-02",
+    "2029-03",
+    "2029-04",
+    "2029-05",
+    "2029-06",
+    "2029-07",
+    "2029-08",
+    "2029-09",
+    "2029-10",
+    "2029-11",
+    "2029-12",
+    "2030-01",
+    "2030-02",
+    "2030-03"
+   ],
+   "jahre": [
+    "2027",
+    "2028",
+    "2029",
+    "2030"
+   ]
+  }
+ },
+ "kennzahlen": {
+  "anteil": {
+   "wert": 25.0,
+   "n": 25,
+   "status": "ok",
+   "von": 100
+  },
+  "erzeugt_kwh": {
+   "status": "unter_mindestgruppe"
+  },
+  "erzeugung_je_geraet": {
+   "zeitraum": {
+    "status": "unter_mindestgruppe"
+   },
+   "vorjahr": {
+    "status": "unter_mindestgruppe"
+   }
+  },
+  "ertrag_je_kwp": {
+   "zeitraum": {
+    "status": "unter_mindestgruppe"
+   },
+   "vorjahr": {
+    "status": "unter_mindestgruppe"
+   }
+  }
+ },
+ "erzeugung_je_monat": {
+  "jahr": 2030,
+  "monate": [
+   {
+    "monat": "2030-01",
+    "wert": 20.0,
+    "mittelwert": 22.0,
+    "n": 3,
+    "status": "ok"
+   },
+   {
+    "monat": "2030-02",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2030-03",
+    "status": "unter_mindestgruppe"
+   }
+  ],
+  "vorjahr": 2029,
+  "vorjahr_monate": [
+   {
+    "monat": "2029-01",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-02",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-03",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-04",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-05",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-06",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-07",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-08",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-09",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-10",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-11",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2029-12",
+    "status": "unter_mindestgruppe"
+   }
+  ]
+ },
+ "balkon_gegen_dach": {
+  "jahr": 2030,
+  "monate": [
+   {
+    "monat": "2030-01",
+    "balkon": {
+     "status": "unter_mindestgruppe"
+    },
+    "dach": {
+     "wert": 15.0,
+     "mittelwert": 16.0,
+     "n": 60,
+     "status": "ok",
+     "q1": 12.0,
+     "q3": 18.0
+    }
+   },
+   {
+    "monat": "2030-02",
+    "balkon": {
+     "status": "unter_mindestgruppe"
+    },
+    "dach": {
+     "wert": 30.0,
+     "mittelwert": 31.0,
+     "n": 60,
+     "status": "ok",
+     "q1": 24.0,
+     "q3": 36.0
+    }
+   },
+   {
+    "monat": "2030-03",
+    "balkon": {
+     "status": "unter_mindestgruppe"
+    },
+    "dach": {
+     "wert": 60.0,
+     "mittelwert": 61.0,
+     "n": 60,
+     "status": "ok",
+     "q1": 48.0,
+     "q3": 72.0
+    }
+   }
+  ]
+ },
+ "verbreitung_nach_region": {
+  "regionen": [
+   {
+    "region": "BW",
+    "wert": 30.0,
+    "n": 6,
+    "status": "ok",
+    "von": 20
+   },
+   {
+    "region": "BY",
+    "wert": 25.0,
+    "n": 5,
+    "status": "ok",
+    "von": 20
+   },
+   {
+    "region": "HE",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "region": "NI",
+    "wert": 20.0,
+    "n": 3,
+    "status": "ok",
+    "von": 15
+   },
+   {
+    "region": "NW",
+    "wert": 35.0,
+    "n": 7,
+    "status": "ok",
+    "von": 20
+   }
+  ],
+  "uebrige": {
+   "region": "uebrige",
+   "regionen": 3,
+   "wert": 40.0,
+   "n": 4,
+   "status": "uebrige",
+   "von": 10
+  }
+ },
+ "nach_groesse": {
+  "klassen": [
+   {
+    "klasse": "bis-800",
+    "name": "bis 800 Wp",
+    "wert": 10,
+    "n": 10,
+    "status": "ok"
+   },
+   {
+    "klasse": "800-2000",
+    "name": "über 800 bis 2 000 Wp",
+    "wert": 9,
+    "n": 9,
+    "status": "ok"
+   },
+   {
+    "klasse": "ueber-2000",
+    "name": "über 2 000 Wp",
+    "wert": 3,
+    "n": 3,
+    "status": "ok"
+   }
+  ],
+  "ohne_angabe": {
+   "wert": 3,
+   "n": 3,
+   "status": "ok"
+  },
+  "markiert": "ueber-2000"
+ },
+ "allein_oder_zusaetzlich": {
+  "nur_balkonkraftwerk": {
+   "status": "unter_mindestgruppe"
+  },
+  "zusaetzlich": {
+   "wert": 3,
+   "n": 3,
+   "status": "ok"
+  },
+  "ohne_angabe": {
+   "status": "unter_mindestgruppe"
+  }
+ }
+}

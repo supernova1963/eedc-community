@@ -1,10 +1,12 @@
-// Filterzeile: Zeitraum als vier Knöpfe (jüngster Monat · 12 Monate · laufendes Jahr · Gesamt), Region, Größe. Die
-// wählbaren Werte kommen aus der Antwort (`filter.optionen`, `kopf.juengster_monat`), nicht aus einer Liste hier. Steht
-// in der Adresse ein anderer gültiger Zeitraum (älterer Monat, älteres Jahr), zeigt die Zeile ihn als gewählten Knopf.
+// Filterzeile: Zeitraum als vier Knöpfe (jüngster Monat · 12 Monate · laufendes Jahr · Gesamt) und die Auswahlen der
+// Seite (Region, Größe oder Klasse der Modulleistung — nur die eigenen Filter der Seite). Die wählbaren Werte kommen aus
+// der Antwort (`filter.optionen`, `kopf.juengster_monat`), nicht aus einer Liste hier; das laufende Jahr ist das jüngste
+// wählbare Jahr der Antwort (ein Jahr, das nur aus einem vorläufigen Januar bestünde, ist nicht wählbar). Steht in der
+// Adresse ein anderer gültiger Zeitraum (älterer Monat, älteres Jahr), zeigt die Zeile ihn als gewählten Knopf.
 import { monatsname } from '../format'
 import { regionsname } from '../regionen'
-import type { LageAntwort } from '../typen'
-import type { Filter, FilterWechsel } from '../useFilter'
+import type { Groessenklasse, Kopf } from '../typen'
+import type { Filter, FilterSchluessel, FilterWechsel } from '../useFilter'
 
 const MONAT = /^\d{4}-\d{2}$/
 
@@ -14,15 +16,27 @@ function zeitraumName(z: string): string {
   return z
 }
 
-interface Props {
-  antwort: LageAntwort | null
-  filter: Filter
-  setze: (w: FilterWechsel) => void
+export interface FilterOptionen {
+  jahre: string[]
+  regionen?: string[]
+  groessen?: Groessenklasse[]
+  /** Klassen der Modulleistung («Balkonkraftwerk»). */
+  klassen?: { b: string; name: string; status: string }[]
 }
 
-export function Filterzeile({ antwort, filter, setze }: Props) {
+interface Props {
+  antwort: { kopf: Kopf; filter: { optionen: FilterOptionen } } | null
+  filter: Filter
+  setze: (w: FilterWechsel) => void
+  /** Die eigenen Filter der Seite (`EIGENE_FILTER`). */
+  eigene: readonly FilterSchluessel[]
+}
+
+export function Filterzeile({ antwort, filter, setze, eigene }: Props) {
   const juengster = antwort?.kopf.juengster_monat ?? null
-  const jahr = juengster ? juengster.slice(0, 4) : null
+  const optionen = antwort?.filter.optionen
+  const jahre = optionen?.jahre ?? []
+  const jahr = jahre.length ? jahre[jahre.length - 1] : null
   const z = filter.z
   const knoepfe: { name: string; z: string | null; an: boolean; aus?: boolean }[] = [
     { name: juengster ? monatsname(juengster) : 'Jüngster Monat', z: null, an: z === null || z === juengster },
@@ -31,7 +45,6 @@ export function Filterzeile({ antwort, filter, setze }: Props) {
     { name: 'Gesamt', z: 'gesamt', an: z === 'gesamt' },
   ]
   const anderer = z !== null && !knoepfe.some((k) => k.an) ? z : null
-  const optionen = antwort?.filter.optionen
   return (
     <div className="filt">
       <div className="seg" role="group" aria-label="Zeitraum">
@@ -47,20 +60,33 @@ export function Filterzeile({ antwort, filter, setze }: Props) {
           </button>
         ) : null}
       </div>
-      <label className="sel">
-        <span className="vh">Region</span>
-        <select value={filter.r ?? ''} onChange={(e) => setze({ r: e.target.value || null })} disabled={!optionen}>
-          <option value="">Alle Regionen</option>
-          {optionen?.regionen.map((r) => <option key={r} value={r}>{regionsname(r)}</option>)}
-        </select>
-      </label>
-      <label className="sel">
-        <span className="vh">Größe</span>
-        <select value={filter.g ?? ''} onChange={(e) => setze({ g: e.target.value || null })} disabled={!optionen}>
-          <option value="">Alle Größen</option>
-          {optionen?.groessen.map((k) => <option key={k.g} value={k.g}>{k.name}</option>)}
-        </select>
-      </label>
+      {eigene.includes('r') ? (
+        <label className="sel">
+          <span className="vh">Region</span>
+          <select value={filter.r ?? ''} onChange={(e) => setze({ r: e.target.value || null })} disabled={!optionen}>
+            <option value="">Alle Regionen</option>
+            {optionen?.regionen?.map((r) => <option key={r} value={r}>{regionsname(r)}</option>)}
+          </select>
+        </label>
+      ) : null}
+      {eigene.includes('g') ? (
+        <label className="sel">
+          <span className="vh">Größe</span>
+          <select value={filter.g ?? ''} onChange={(e) => setze({ g: e.target.value || null })} disabled={!optionen}>
+            <option value="">Alle Größen</option>
+            {optionen?.groessen?.map((k) => <option key={k.g} value={k.g}>{k.name}</option>)}
+          </select>
+        </label>
+      ) : null}
+      {eigene.includes('b') ? (
+        <label className="sel">
+          <span className="vh">Modulleistung</span>
+          <select value={filter.b ?? ''} onChange={(e) => setze({ b: e.target.value || null })} disabled={!optionen}>
+            <option value="">Alle Größen</option>
+            {optionen?.klassen?.map((k) => <option key={k.b} value={k.b}>{k.name}</option>)}
+          </select>
+        </label>
+      ) : null}
     </div>
   )
 }

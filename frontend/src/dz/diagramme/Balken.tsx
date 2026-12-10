@@ -7,7 +7,7 @@ import type { Wert } from '../typen'
 import { WertAnzahl, WertN, WertZahl, lageWerte, useMindestgruppe, wenigerAls, wertSatz, zahlOderLuecke } from '../wert'
 
 /** Obere Grenze einer Achse ab 0: die nächste «runde» Zahl über dem größten Wert. */
-function achsenEnde(groesster: number): number {
+export function achsenEnde(groesster: number): number {
   if (!(groesster > 0)) return 1
   const stufe = 10 ** Math.floor(Math.log10(groesster))
   for (const f of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) {
@@ -17,11 +17,11 @@ function achsenEnde(groesster: number): number {
 }
 
 /** Länge eines Balkens in Prozent der Achse. */
-function laenge(x: number | null, ende: number): number {
+export function laenge(x: number | null, ende: number): number {
   return x === null ? 0 : Math.max(0, Math.min(100, (x / ende) * 100))
 }
 
-const prozentText = (p: number) => `${p.toFixed(1)}%`
+export const prozentText = (p: number) => `${p.toFixed(1)}%`
 
 export interface RangZeile {
   schluessel: string

@@ -1,10 +1,14 @@
-// Marke und Navigation wie im Mockup. Die Navigation zeigt nur Seiten, die es gibt (Schritt A2: «Lage»); jede weitere
-// kommt mit ihrem Schritt. Dazu der Umschalter hell und dunkel.
+// Marke «eedc Community» und Navigation wie im Mockup. Die Navigation zeigt nur Seiten, die es gibt (Schritt A3: Lage,
+// Photovoltaik, Balkonkraftwerk); jede weitere kommt mit ihrem Schritt. Dazu der Umschalter hell und dunkel.
 import { Link, NavLink, useLocation } from 'react-router-dom'
 
 import type { Thema } from '../thema'
 
-const SEITEN = [{ pfad: '/', name: 'Lage' }]
+export const SEITEN = [
+  { pfad: '/', name: 'Lage' },
+  { pfad: '/photovoltaik', name: 'Photovoltaik' },
+  { pfad: '/balkonkraftwerk', name: 'Balkonkraftwerk' },
+]
 
 export function Kopf({ thema, wechseln }: { thema: Thema; wechseln: () => void }) {
   const { search } = useLocation()
@@ -16,7 +20,7 @@ export function Kopf({ thema, wechseln }: { thema: Thema; wechseln: () => void }
             <circle cx="10" cy="10" r="8" className="marke-ring" />
             <circle cx="10" cy="10" r="3.5" className="marke-punkt" />
           </svg>
-          eedc <span>Datenzentrum</span>
+          eedc <span>Community</span>
         </Link>
         <nav className="nav" aria-label="Themen">
           {SEITEN.map((s) => (

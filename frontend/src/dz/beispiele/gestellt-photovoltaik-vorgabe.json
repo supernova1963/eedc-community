@@ -1,0 +1,860 @@
+{
+ "kopf": {
+  "stand": "2030-04-02T08:00:00+00:00",
+  "mindestgruppe": 3,
+  "quartile_ab": 5,
+  "anlagen": {
+   "wert": 100,
+   "n": 100,
+   "status": "ok"
+  },
+  "monatswerte": 2000,
+  "regionen": 8,
+  "juengster_monat": "2030-03",
+  "juengster_monat_anlagen": 60,
+  "vormonat_anlagen": {
+   "wert": 80,
+   "n": 80,
+   "status": "ok"
+  },
+  "vorlaeufig": true
+ },
+ "filter": {
+  "z": "2030-03",
+  "r": null,
+  "g": null,
+  "mit_summen": true,
+  "anlagen": {
+   "wert": 100,
+   "n": 100,
+   "status": "ok"
+  },
+  "zeitraum": {
+   "wert": "2030-03",
+   "art": "monat",
+   "von": "2030-03",
+   "bis": "2030-03",
+   "monate": 1,
+   "ohne_vorlaeufigen_monat": null
+  },
+  "optionen": {
+   "regionen": [
+    "BW",
+    "BY",
+    "HE",
+    "NI",
+    "NW",
+    "uebrige"
+   ],
+   "groessen": [
+    {
+     "g": "bis-7",
+     "name": "bis 7 kWp",
+     "status": "zusammengelegt"
+    },
+    {
+     "g": "7-10",
+     "name": "über 7 bis 10 kWp",
+     "status": "ok"
+    },
+    {
+     "g": "10-15",
+     "name": "über 10 bis 15 kWp",
+     "status": "ok"
+    },
+    {
+     "g": "15-25",
+     "name": "über 15 bis 25 kWp",
+     "status": "ok"
+    },
+    {
+     "g": "ueber-25",
+     "name": "über 25 kWp",
+     "status": "zusammengelegt"
+    }
+   ],
+   "monate": [
+    "2027-01",
+    "2027-02",
+    "2027-03",
+    "2027-04",
+    "2027-05",
+    "2027-06",
+    "2027-07",
+    "2027-08",
+    "2027-09",
+    "2027-10",
+    "2027-11",
+    "2027-12",
+    "2028-01",
+    "2028-02",
+    "2028-03",
+    "2028-04",
+    "2028-05",
+    "2028-06",
+    "2028-07",
+    "2028-08",
+    "2028-09",
+    "2028-10",
+    "2028-11",
+    "2028-12",
+    "2029-01",
+    "2029-02",
+    "2029-03",
+    "2029-04",
+    "2029-05",
+    "2029-06",
+    "2029-07",
+    "2029-08",
+    "2029-09",
+    "2029-10",
+    "2029-11",
+    "2029-12",
+    "2030-01",
+    "2030-02",
+    "2030-03"
+   ],
+   "jahre": [
+    "2027",
+    "2028",
+    "2029",
+    "2030"
+   ]
+  }
+ },
+ "kennzahlen": {
+  "jahresertrag": {
+   "lage": {
+    "wert": 950,
+    "mittelwert": 930,
+    "n": 90,
+    "status": "ok",
+    "q1": 850,
+    "q3": 1050
+   },
+   "davon_hochgerechnet": {
+    "wert": 20,
+    "n": 20,
+    "status": "ok"
+   }
+  },
+  "kwp": {
+   "wert": 10.0,
+   "mittelwert": 12.0,
+   "n": 100,
+   "status": "ok",
+   "q1": 7.5,
+   "q3": 15.0
+  },
+  "neigung_grad": {
+   "wert": 30,
+   "mittelwert": 30,
+   "n": 100,
+   "status": "ok",
+   "q1": 25,
+   "q3": 35
+  },
+  "haeufigste_ausrichtung": {
+   "wert": 40,
+   "n": 40,
+   "status": "ok",
+   "ausrichtung": "süd"
+  },
+  "bester_monat": {
+   "monat": "2030-02",
+   "wert": 40.0,
+   "mittelwert": 38.0,
+   "n": 80,
+   "status": "ok",
+   "q1": 30.0,
+   "q3": 50.0
+  },
+  "schwaechster_monat": {
+   "monat": "2030-01",
+   "wert": 20.0,
+   "mittelwert": 21.0,
+   "n": 80,
+   "status": "ok",
+   "q1": 15.0,
+   "q3": 25.0
+  }
+ },
+ "verteilung_jahresertrag": {
+  "klassen": [
+   {
+    "klasse": "bis-600",
+    "name": "bis 600 kWh/kWp",
+    "wert": 5,
+    "n": 5,
+    "status": "zusammengelegt"
+   },
+   {
+    "klasse": "600-700",
+    "name": "über 600 bis 700 kWh/kWp",
+    "wert": 5,
+    "n": 5,
+    "status": "ok"
+   },
+   {
+    "klasse": "700-800",
+    "name": "über 700 bis 800 kWh/kWp",
+    "wert": 10,
+    "n": 10,
+    "status": "ok"
+   },
+   {
+    "klasse": "800-900",
+    "name": "über 800 bis 900 kWh/kWp",
+    "wert": 15,
+    "n": 15,
+    "status": "ok"
+   },
+   {
+    "klasse": "900-1000",
+    "name": "über 900 bis 1 000 kWh/kWp",
+    "wert": 20,
+    "n": 20,
+    "status": "ok"
+   },
+   {
+    "klasse": "1000-1100",
+    "name": "über 1 000 bis 1 100 kWh/kWp",
+    "wert": 15,
+    "n": 15,
+    "status": "ok"
+   },
+   {
+    "klasse": "1100-1200",
+    "name": "über 1 100 bis 1 200 kWh/kWp",
+    "wert": 10,
+    "n": 10,
+    "status": "ok"
+   },
+   {
+    "klasse": "ueber-1200",
+    "name": "über 1 200 kWh/kWp",
+    "wert": 10,
+    "n": 10,
+    "status": "zusammengelegt"
+   }
+  ]
+ },
+ "nach_ausrichtung": [
+  {
+   "ausrichtung": "süd",
+   "wert": 1050,
+   "mittelwert": 1030,
+   "n": 35,
+   "status": "ok",
+   "q1": 1000,
+   "q3": 1100
+  },
+  {
+   "ausrichtung": "süd-ost",
+   "wert": 950,
+   "mittelwert": 930,
+   "n": 10,
+   "status": "ok",
+   "q1": 900,
+   "q3": 1000
+  },
+  {
+   "ausrichtung": "süd-west",
+   "wert": 1000,
+   "mittelwert": 980,
+   "n": 12,
+   "status": "ok",
+   "q1": 950,
+   "q3": 1050
+  },
+  {
+   "ausrichtung": "ost",
+   "status": "unter_mindestgruppe"
+  },
+  {
+   "ausrichtung": "west",
+   "wert": 900,
+   "mittelwert": 880,
+   "n": 4,
+   "status": "ok"
+  },
+  {
+   "ausrichtung": "nord",
+   "status": "unter_mindestgruppe"
+  },
+  {
+   "ausrichtung": "nord-ost",
+   "status": "unter_mindestgruppe"
+  },
+  {
+   "ausrichtung": "nord-west",
+   "status": "unter_mindestgruppe"
+  },
+  {
+   "ausrichtung": "ost-west",
+   "wert": 850,
+   "mittelwert": 830,
+   "n": 15,
+   "status": "ok",
+   "q1": 800,
+   "q3": 900
+  },
+  {
+   "ausrichtung": "gemischt",
+   "wert": 900,
+   "mittelwert": 880,
+   "n": 14,
+   "status": "ok",
+   "q1": 850,
+   "q3": 950
+  },
+  {
+   "ausrichtung": "unbekannt",
+   "status": "unter_mindestgruppe"
+  }
+ ],
+ "ertrag_gegen_soll": {
+  "monate": [
+   {
+    "monat": "2027-01",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2027-02",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "monat": "2027-03",
+    "wert": 98.0,
+    "mittelwert": 97.0,
+    "n": 10,
+    "status": "ok",
+    "q1": 88.0,
+    "q3": 108.0
+   },
+   {
+    "monat": "2027-04",
+    "wert": 103.0,
+    "mittelwert": 102.0,
+    "n": 10,
+    "status": "ok",
+    "q1": 93.0,
+    "q3": 113.0
+   },
+   {
+    "monat": "2027-05",
+    "wert": 108.0,
+    "mittelwert": 107.0,
+    "n": 10,
+    "status": "ok",
+    "q1": 98.0,
+    "q3": 118.0
+   },
+   {
+    "monat": "2027-06",
+    "wert": 108.0,
+    "mittelwert": 107.0,
+    "n": 10,
+    "status": "ok",
+    "q1": 98.0,
+    "q3": 118.0
+   },
+   {
+    "monat": "2027-07",
+    "wert": 103.0,
+    "mittelwert": 102.0,
+    "n": 10,
+    "status": "ok",
+    "q1": 93.0,
+    "q3": 113.0
+   },
+   {
+    "monat": "2027-08",
+    "wert": 103.0,
+    "mittelwert": 102.0,
+    "n": 10,
+    "status": "ok",
+    "q1": 93.0,
+    "q3": 113.0
+   },
+   {
+    "monat": "2027-09",
+    "wert": 98.0,
+    "mittelwert": 97.0,
+    "n": 10,
+    "status": "ok",
+    "q1": 88.0,
+    "q3": 108.0
+   },
+   {
+    "monat": "2027-10",
+    "wert": 93.0,
+    "mittelwert": 92.0,
+    "n": 10,
+    "status": "ok",
+    "q1": 83.0,
+    "q3": 103.0
+   },
+   {
+    "monat": "2027-11",
+    "wert": 83.0,
+    "mittelwert": 82.0,
+    "n": 10,
+    "status": "ok",
+    "q1": 73.0,
+    "q3": 93.0
+   },
+   {
+    "monat": "2027-12",
+    "wert": 78.0,
+    "mittelwert": 77.0,
+    "n": 10,
+    "status": "ok",
+    "q1": 68.0,
+    "q3": 88.0
+   },
+   {
+    "monat": "2028-01",
+    "wert": 80.0,
+    "mittelwert": 79.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 70.0,
+    "q3": 90.0
+   },
+   {
+    "monat": "2028-02",
+    "wert": 85.0,
+    "mittelwert": 84.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 75.0,
+    "q3": 95.0
+   },
+   {
+    "monat": "2028-03",
+    "wert": 100.0,
+    "mittelwert": 99.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 90.0,
+    "q3": 110.0
+   },
+   {
+    "monat": "2028-04",
+    "wert": 105.0,
+    "mittelwert": 104.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 95.0,
+    "q3": 115.0
+   },
+   {
+    "monat": "2028-05",
+    "wert": 110.0,
+    "mittelwert": 109.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 100.0,
+    "q3": 120.0
+   },
+   {
+    "monat": "2028-06",
+    "wert": 110.0,
+    "mittelwert": 109.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 100.0,
+    "q3": 120.0
+   },
+   {
+    "monat": "2028-07",
+    "wert": 105.0,
+    "mittelwert": 104.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 95.0,
+    "q3": 115.0
+   },
+   {
+    "monat": "2028-08",
+    "wert": 105.0,
+    "mittelwert": 104.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 95.0,
+    "q3": 115.0
+   },
+   {
+    "monat": "2028-09",
+    "wert": 100.0,
+    "mittelwert": 99.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 90.0,
+    "q3": 110.0
+   },
+   {
+    "monat": "2028-10",
+    "wert": 95.0,
+    "mittelwert": 94.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 85.0,
+    "q3": 105.0
+   },
+   {
+    "monat": "2028-11",
+    "wert": 85.0,
+    "mittelwert": 84.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 75.0,
+    "q3": 95.0
+   },
+   {
+    "monat": "2028-12",
+    "wert": 80.0,
+    "mittelwert": 79.0,
+    "n": 15,
+    "status": "ok",
+    "q1": 70.0,
+    "q3": 90.0
+   },
+   {
+    "monat": "2029-01",
+    "wert": 82.0,
+    "mittelwert": 81.0,
+    "n": 20,
+    "status": "ok",
+    "q1": 72.0,
+    "q3": 92.0
+   },
+   {
+    "monat": "2029-02",
+    "wert": 87.0,
+    "mittelwert": 86.0,
+    "n": 20,
+    "status": "ok",
+    "q1": 77.0,
+    "q3": 97.0
+   },
+   {
+    "monat": "2029-03",
+    "wert": 102.0,
+    "mittelwert": 101.0,
+    "n": 20,
+    "status": "ok",
+    "q1": 92.0,
+    "q3": 112.0
+   },
+   {
+    "monat": "2029-04",
+    "wert": 107.0,
+    "mittelwert": 106.0,
+    "n": 20,
+    "status": "ok",
+    "q1": 97.0,
+    "q3": 117.0
+   },
+   {
+    "monat": "2029-05",
+    "wert": 112.0,
+    "mittelwert": 111.0,
+    "n": 20,
+    "status": "ok",
+    "q1": 102.0,
+    "q3": 122.0
+   },
+   {
+    "monat": "2029-06",
+    "wert": 112.0,
+    "mittelwert": 111.0,
+    "n": 20,
+    "status": "ok",
+    "q1": 102.0,
+    "q3": 122.0
+   },
+   {
+    "monat": "2029-07",
+    "wert": 107.0,
+    "mittelwert": 106.0,
+    "n": 20,
+    "status": "ok",
+    "q1": 97.0,
+    "q3": 117.0
+   },
+   {
+    "monat": "2029-08",
+    "wert": 107.0,
+    "mittelwert": 106.0,
+    "n": 20,
+    "status": "ok",
+    "q1": 97.0,
+    "q3": 117.0
+   },
+   {
+    "monat": "2029-09",
+    "wert": 102.0,
+    "mittelwert": 101.0,
+    "n": 20,
+    "status": "ok",
+    "q1": 92.0,
+    "q3": 112.0
+   },
+   {
+    "monat": "2029-10",
+    "wert": 97.0,
+    "mittelwert": 96.0,
+    "n": 20,
+    "status": "ok",
+    "q1": 87.0,
+    "q3": 107.0
+   },
+   {
+    "monat": "2029-11",
+    "wert": 87.0,
+    "mittelwert": 86.0,
+    "n": 20,
+    "status": "ok",
+    "q1": 77.0,
+    "q3": 97.0
+   },
+   {
+    "monat": "2029-12",
+    "wert": 82.0,
+    "mittelwert": 81.0,
+    "n": 20,
+    "status": "ok",
+    "q1": 72.0,
+    "q3": 92.0
+   },
+   {
+    "monat": "2030-01",
+    "wert": 84.0,
+    "mittelwert": 83.0,
+    "n": 25,
+    "status": "ok",
+    "q1": 74.0,
+    "q3": 94.0
+   },
+   {
+    "monat": "2030-02",
+    "wert": 89.0,
+    "mittelwert": 88.0,
+    "n": 25,
+    "status": "ok",
+    "q1": 79.0,
+    "q3": 99.0
+   },
+   {
+    "monat": "2030-03",
+    "wert": 104.0,
+    "mittelwert": 103.0,
+    "n": 10,
+    "status": "ok",
+    "q1": 94.0,
+    "q3": 114.0
+   }
+  ],
+  "jahre": [
+   {
+    "jahr": 2027,
+    "bis": "2027-12",
+    "wert": 95.0,
+    "mittelwert": 94.0,
+    "n": 5,
+    "status": "ok",
+    "q1": 90.0,
+    "q3": 100.0
+   },
+   {
+    "jahr": 2028,
+    "bis": "2028-12",
+    "wert": 98.0,
+    "mittelwert": 97.0,
+    "n": 20,
+    "status": "ok",
+    "q1": 90.0,
+    "q3": 105.0
+   },
+   {
+    "jahr": 2029,
+    "bis": "2029-12",
+    "wert": 102.0,
+    "mittelwert": 101.0,
+    "n": 40,
+    "status": "ok",
+    "q1": 95.0,
+    "q3": 110.0
+   },
+   {
+    "jahr": 2030,
+    "bis": "2030-02",
+    "wert": 90.0,
+    "mittelwert": 91.0,
+    "n": 60,
+    "status": "ok",
+    "q1": 85.0,
+    "q3": 95.0
+   }
+  ],
+  "jahr": 2030,
+  "bester_monat": {
+   "monat": "2030-02",
+   "wert": 89.0,
+   "mittelwert": 88.0,
+   "n": 25,
+   "status": "ok",
+   "q1": 79.0,
+   "q3": 99.0
+  },
+  "schwaechster_monat": {
+   "monat": "2030-01",
+   "wert": 84.0,
+   "mittelwert": 83.0,
+   "n": 25,
+   "status": "ok",
+   "q1": 74.0,
+   "q3": 94.0
+  }
+ },
+ "anlagengroesse": {
+  "klassen": [
+   {
+    "klasse": "bis-7",
+    "name": "bis 7 kWp",
+    "wert": 15,
+    "n": 15,
+    "status": "zusammengelegt"
+   },
+   {
+    "klasse": "7-10",
+    "name": "über 7 bis 10 kWp",
+    "wert": 25,
+    "n": 25,
+    "status": "ok"
+   },
+   {
+    "klasse": "10-15",
+    "name": "über 10 bis 15 kWp",
+    "wert": 30,
+    "n": 30,
+    "status": "ok"
+   },
+   {
+    "klasse": "15-25",
+    "name": "über 15 bis 25 kWp",
+    "wert": 20,
+    "n": 20,
+    "status": "ok"
+   },
+   {
+    "klasse": "ueber-25",
+    "name": "über 25 kWp",
+    "wert": 10,
+    "n": 10,
+    "status": "zusammengelegt"
+   }
+  ],
+  "markiert": []
+ },
+ "nach_inbetriebnahme": [
+  {
+   "klasse": "bis-2025",
+   "name": "bis 2025",
+   "lage": {
+    "wert": 900,
+    "mittelwert": 890,
+    "n": 10,
+    "status": "zusammengelegt",
+    "q1": 850,
+    "q3": 950
+   },
+   "davon_hochgerechnet": {
+    "status": "unter_mindestgruppe"
+   }
+  },
+  {
+   "klasse": "2026",
+   "name": "2026",
+   "lage": {
+    "wert": 950,
+    "mittelwert": 940,
+    "n": 12,
+    "status": "ok",
+    "q1": 900,
+    "q3": 1000
+   },
+   "davon_hochgerechnet": {
+    "status": "unter_mindestgruppe"
+   }
+  },
+  {
+   "klasse": "2027",
+   "name": "2027",
+   "lage": {
+    "wert": 960,
+    "mittelwert": 950,
+    "n": 20,
+    "status": "ok",
+    "q1": 910,
+    "q3": 1010
+   },
+   "davon_hochgerechnet": {
+    "wert": 3,
+    "n": 3,
+    "status": "ok"
+   }
+  },
+  {
+   "klasse": "2028",
+   "name": "2028",
+   "lage": {
+    "wert": 950,
+    "mittelwert": 940,
+    "n": 20,
+    "status": "ok",
+    "q1": 900,
+    "q3": 1000
+   },
+   "davon_hochgerechnet": {
+    "status": "unter_mindestgruppe"
+   }
+  },
+  {
+   "klasse": "2029",
+   "name": "2029",
+   "lage": {
+    "wert": 940,
+    "mittelwert": 930,
+    "n": 18,
+    "status": "ok",
+    "q1": 890,
+    "q3": 990
+   },
+   "davon_hochgerechnet": {
+    "wert": 5,
+    "n": 5,
+    "status": "ok"
+   }
+  },
+  {
+   "klasse": "2030",
+   "name": "2030",
+   "lage": {
+    "wert": 900,
+    "mittelwert": 890,
+    "n": 10,
+    "status": "ok",
+    "q1": 850,
+    "q3": 950
+   },
+   "davon_hochgerechnet": {
+    "wert": 10,
+    "n": 10,
+    "status": "ok"
+   }
+  }
+ ]
+}

@@ -34,7 +34,8 @@
    "art": "gesamt",
    "von": "2026-11",
    "bis": "2030-03",
-   "monate": 41
+   "monate": 41,
+   "ohne_vorlaeufigen_monat": null
   },
   "optionen": {
    "regionen": [
@@ -144,6 +145,7 @@
   },
   "speicher_kwh_median": {
    "wert": 10.0,
+   "mittelwert": 10.0,
    "n": 80,
    "status": "ok",
    "q1": 8.0,
@@ -191,6 +193,7 @@
    {
     "monat": "2030-01",
     "wert": 10.0,
+    "mittelwert": 9.0,
     "n": 70,
     "status": "ok",
     "q1": 5.0,
@@ -199,6 +202,7 @@
    {
     "monat": "2030-02",
     "wert": 20.0,
+    "mittelwert": 19.0,
     "n": 70,
     "status": "ok",
     "q1": 15.0,
@@ -207,6 +211,7 @@
    {
     "monat": "2030-03",
     "wert": 40.0,
+    "mittelwert": 39.0,
     "n": 70,
     "status": "ok",
     "q1": 35.0,
@@ -218,6 +223,7 @@
    {
     "monat": "2029-01",
     "wert": 10.0,
+    "mittelwert": 9.0,
     "n": 70,
     "status": "ok",
     "q1": 5.0,
@@ -226,6 +232,7 @@
    {
     "monat": "2029-02",
     "wert": 20.0,
+    "mittelwert": 19.0,
     "n": 70,
     "status": "ok",
     "q1": 15.0,
@@ -234,6 +241,7 @@
    {
     "monat": "2029-03",
     "wert": 40.0,
+    "mittelwert": 39.0,
     "n": 70,
     "status": "ok",
     "q1": 35.0,
@@ -242,6 +250,7 @@
    {
     "monat": "2029-04",
     "wert": 60.0,
+    "mittelwert": 55.0,
     "n": 70,
     "status": "ok",
     "q1": 55.0,
@@ -250,6 +259,7 @@
    {
     "monat": "2029-05",
     "wert": 80.0,
+    "mittelwert": 75.0,
     "n": 70,
     "status": "ok",
     "q1": 75.0,
@@ -258,6 +268,7 @@
    {
     "monat": "2029-06",
     "wert": 90.0,
+    "mittelwert": 85.0,
     "n": 70,
     "status": "ok",
     "q1": 85.0,
@@ -266,6 +277,7 @@
    {
     "monat": "2029-07",
     "wert": 90.0,
+    "mittelwert": 85.0,
     "n": 70,
     "status": "ok",
     "q1": 85.0,
@@ -274,6 +286,7 @@
    {
     "monat": "2029-08",
     "wert": 80.0,
+    "mittelwert": 75.0,
     "n": 70,
     "status": "ok",
     "q1": 75.0,
@@ -282,6 +295,7 @@
    {
     "monat": "2029-09",
     "wert": 60.0,
+    "mittelwert": 55.0,
     "n": 70,
     "status": "ok",
     "q1": 55.0,
@@ -290,6 +304,7 @@
    {
     "monat": "2029-10",
     "wert": 40.0,
+    "mittelwert": 39.0,
     "n": 70,
     "status": "ok",
     "q1": 35.0,
@@ -298,6 +313,7 @@
    {
     "monat": "2029-11",
     "wert": 20.0,
+    "mittelwert": 19.0,
     "n": 70,
     "status": "ok",
     "q1": 15.0,
@@ -306,6 +322,7 @@
    {
     "monat": "2029-12",
     "wert": 10.0,
+    "mittelwert": 9.0,
     "n": 70,
     "status": "ok",
     "q1": 5.0,
@@ -318,6 +335,7 @@
    {
     "region": "BW",
     "wert": 1050,
+    "mittelwert": 1030,
     "n": 20,
     "status": "ok",
     "q1": 1000,
@@ -326,6 +344,7 @@
    {
     "region": "BY",
     "wert": 1000,
+    "mittelwert": 980,
     "n": 20,
     "status": "ok",
     "q1": 950,
@@ -334,6 +353,7 @@
    {
     "region": "HE",
     "wert": 950,
+    "mittelwert": 930,
     "n": 10,
     "status": "ok",
     "q1": 900,
@@ -342,6 +362,7 @@
    {
     "region": "NI",
     "wert": 900,
+    "mittelwert": 880,
     "n": 10,
     "status": "ok",
     "q1": 850,
@@ -350,6 +371,7 @@
    {
     "region": "NW",
     "wert": 950,
+    "mittelwert": 930,
     "n": 20,
     "status": "ok",
     "q1": 900,
@@ -360,6 +382,7 @@
    "region": "uebrige",
    "regionen": 3,
    "wert": 900,
+   "mittelwert": 880,
    "n": 6,
    "status": "uebrige",
    "q1": 850,

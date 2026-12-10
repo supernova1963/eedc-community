@@ -1,131 +1,77 @@
-"""Router ``dz`` der neuen Seite — eine Route je Seite (Bau-Konzept §3). Schritt A1: «Lage».
+"""Router ``dz`` der neuen Seite — eine Route je Seite (Bau-Konzept §3): «Lage» hier, «Photovoltaik» und
+«Balkonkraftwerk» in eigenen Dateien (``api/dz_photovoltaik.py``, ``api/dz_balkonkraftwerk.py``), alle an diesem
+einen Router.
 
 Bis zum Umschalten (Schritt A8) hängt der Router **nur** unter dem Vorschau-Pfad (``dz/vorschau.py``);
 ohne ihn ist keine dieser Routen erreichbar.
 
-Jede Route liefert alle Flächen ihrer Seite in einer Antwort; die Filter ``z``, ``r``, ``g`` wirken auf alle
-Flächen zugleich (E6). Jeder Wert hat die Form aus ``dz/antwort.py``; Mindestgruppe, Quartil-Schwelle,
-Abstandsregel, Summe neben Lagewerten, Zusammenlegung und Zeile «übrige» kommen aus ``dz/gruppen.py`` — hier
-prüft nichts die Mindestgruppe selbst. Die Route bestimmt nur die Obergruppen einer Lage (§2 Regel 16) und
-reicht deren Anlagenzahl je Zahlenreihe an ``antwort.verteilung``.
+Jede Route liefert alle Flächen ihrer Seite in einer Antwort; die Filter wirken auf alle Flächen zugleich (E6).
+Jeder Wert hat die Form aus ``dz/antwort.py``; Mindestgruppe, Quartil-Schwelle, Zusammenlegung und Zeile «übrige»
+kommen aus ``dz/gruppen.py`` — hier prüft nichts die Mindestgruppe selbst (einfache Regel, Bau-Konzept §2).
 
-Summen nur ohne Filter und je Region (§2 Regel 4); kein Mittelwert, nirgends.
+Summen ohne Filter, je Region und je Größenklasse, jede als Teil ihrer ganzen Reihe mit Zeile «übrige» (§2 Regel 5,
+14); bei Region und Größe zugleich keine Summen, nur Lagewerte (H4).
 """
 
 from __future__ import annotations
 
-from typing import Callable, Iterable, Sized
+from typing import Callable, Iterable
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.dz_balkonkraftwerk import get_balkonkraftwerk
+from api.dz_photovoltaik import get_photovoltaik
 from core.database import get_db
 from dz import antwort, gruppen
 from dz.bestand import AnlageZeile, Bestand, Monat, lade_bestand
 from dz.filter import ART_GESAMT, ART_MONAT, Filter, Optionen, pruefen
+from dz.seite import (
+    ertrag_je_kwp_im_monat, ertrag_je_kwp_im_zeitraum, filter_ausgabe, kopf, monat_str, naechster,
+)
 
 router = APIRouter(prefix="/dz", tags=["Community-Site: Neu"])
 
 
-def _monat_str(m: Monat) -> str:
-    return f"{m[0]:04d}-{m[1]:02d}"
+# ── Summen: die ganze Reihe (Regionen oder Größenklassen), darin die abgefragte Zeile (§2 Regel 5) ─────────────
 
 
-# ── Summen: die ganze Reihe der Regionen, darin die abgefragte Zeile (§2 Regel 4, 5) ───────────────────
+def _reihe(filt: Filter, bestand: Bestand) -> tuple[list[str], Callable[[AnlageZeile], str], str, dict[str, str]] | None:
+    """Die Reihe der Summen: Schlüssel in Reihenfolge, Zuordnung, abgefragte Zeile, Status je Zeile.
 
-
-def _reihe(filt: Filter, bestand: Bestand) -> tuple[list[str], Callable[[AnlageZeile], str], str] | None:
-    """Die Reihe der Summen: Regionen nach dem Kürzel, Zuordnung, abgefragte Zeile — ``None`` für die ganze Community.
-
-    Summen gibt es nur in dieser einen Aufteilung (§2 Regel 4); mit ``g`` ruft niemand die Summen.
+    ``None`` für die ganze Community. Regionen stehen nach dem Kürzel, Größenklassen von unten; eine zusammengelegte
+    Klasse trägt ihren Status. Mit Region und Größe zugleich ruft niemand die Summen (``Filter.mit_summen``).
     """
     if filt.region is not None:
         schluessel = sorted({a.region for a in bestand.anlagen.values()})
-        return schluessel, (lambda a: a.region), filt.region
+        return schluessel, (lambda a: a.region), filt.region, {}
+    if filt.groesse is not None:
+        klassen = filt.groessen
+        return (
+            [k.schluessel for k in klassen],
+            lambda a: gruppen.klasse_fuer(klassen, gruppen.GROESSE, a.kwp).schluessel,
+            filt.groesse.schluessel,
+            {k.schluessel: k.status for k in klassen},
+        )
     return None
 
 
-def _feste_zeile(beitraege: dict[int, float], filt: Filter, bestand: Bestand,
-                 schwelle: int = gruppen.MINDESTGRUPPE) -> tuple[float, int, str]:
-    """Summe, Anlagenzahl und Status der Gruppe aus Beiträgen **aller** Anlagen je Anlage (Reihe mit ``schwelle``)."""
+def _summe(beitraege: dict[int, float], filt: Filter, bestand: Bestand, stellen: int = 1) -> dict:
+    """Summe der Gruppe aus Beiträgen **aller** Anlagen je Anlage, als Zeile ihrer Reihe mit «übrige» (§2 Regel 5)."""
     reihe = _reihe(filt, bestand)
     if reihe is None:
-        return sum(beitraege.values()), len(beitraege), gruppen.STATUS_OK
-    schluessel, zuordnung, gefragt = reihe
+        return antwort.wert(sum(beitraege.values()), len(beitraege), stellen=stellen)
+    schluessel, zuordnung, gefragt, status_je = reihe
     summen = {k: 0.0 for k in schluessel}
     anzahl = {k: 0 for k in schluessel}
     for aid, beitrag in beitraege.items():
         k = zuordnung(bestand.anlagen[aid])
         summen[k] += beitrag
         anzahl[k] += 1
-    ergebnis = gruppen.mit_uebrige([gruppen.Zeile(k, summen[k], anzahl[k]) for k in schluessel], schwelle)
-    zeile, status = ergebnis.zeile_fuer(gefragt)
-    return zeile.summe, zeile.n, status
-
-
-def _summe(beitraege: dict[int, float], filt: Filter, bestand: Bestand, stellen: int = 1,
-           schwelle: int = gruppen.MINDESTGRUPPE) -> dict:
-    """Eine Summe über die Reihe mit Zeile «übrige». ``schwelle``: Mindestgruppe, oder ``SUMME_NEBEN_LAGE_AB`` für eine
-    Summe neben Lagewerten derselben Größe (§2 Regel 17) — eine Zeile darunter (auch ein Rest, für den keine Region
-    mehr nachrücken kann) steht nicht in der Antwort."""
-    summe, n, status = _feste_zeile(beitraege, filt, bestand, schwelle)
-    if n < schwelle:
-        return dict(antwort.UNTER)
-    return antwort.wert(summe, n, status, stellen=stellen)
-
-
-# ── Lagewerte einer gefilterten Gruppe mit ihren Obergruppen (§2 Regel 16) ─────────────────────────────
-
-
-#: Obergruppen als Baum: je Obergruppe ihre Anlagen und ihre eigenen Obergruppen (bis zur ganzen Community).
-OberBaum = list[tuple[list[int], "OberBaum"]]
-
-
-def _ober_ids(bestand: Bestand, filt: Filter) -> OberBaum:
-    """Die Anlagen jeder Obergruppe der Auswahl (``Filter.obergruppen``), mit deren Obergruppen; ohne Filter keine."""
-    return [([a.id for a in bestand.anlagen.values() if o.enthaelt(a)], _ober_ids(bestand, o))
-            for o in filt.obergruppen()]
-
-
-def _zaehlen(zahlenreihe: Callable[[list[int]], Sized], baum: OberBaum) -> list[gruppen.Obergruppe]:
-    """Die Obergruppen gezählt in einer Zahlenreihe (Anlagen mit Wert), mit ihren eigenen Obergruppen."""
-    return [gruppen.Obergruppe(len(zahlenreihe(ids)), tuple(_zaehlen(zahlenreihe, kinder))) for ids, kinder in baum]
-
-
-def _lage(zahlenreihe: Callable[[list[int]], Sized], gruppe_ids: list[int], ober: OberBaum, **kw) -> dict:
-    """Median und Quartile einer Zahlenreihe der Gruppe; die Obergruppen zählen in **derselben** Zahlenreihe.
-
-    ``zahlenreihe(ids)``: die Werte der Anlagen ``ids`` mit Wert in genau dieser Größe und diesem Zeitraum.
-    """
-    werte = zahlenreihe(gruppe_ids)
-    return antwort.verteilung(list(werte.values()) if isinstance(werte, dict) else list(werte),
-                              obergruppen=_zaehlen(zahlenreihe, ober), **kw)
-
-
-# ── Beiträge je Anlage ────────────────────────────────────────────────────────────────────────────
-
-
-def _ertrag_je_kwp(bestand: Bestand, ids: Iterable[int], monate: tuple[Monat, ...]) -> dict[int, float]:
-    """Ertrag je kWp im Zeitraum — nur Anlagen mit jedem Monat des Zeitraums, nichts hochgerechnet (§2 Regel 11)."""
-    aus = {}
-    for aid in ids:
-        anlage = bestand.anlagen[aid]
-        zeilen = bestand.je_anlage.get(aid, {})
-        if not monate or not anlage.kwp or anlage.kwp <= 0:
-            continue
-        if all(m in zeilen and zeilen[m].ertrag_kwh is not None for m in monate):
-            aus[aid] = sum(zeilen[m].ertrag_kwh for m in monate) / anlage.kwp
-    return aus
-
-
-def _feld_im_monat(bestand: Bestand, ids: Iterable[int], monat: Monat, feld: str) -> list[float]:
-    """Werte eines Monatsfelds (``is not None``, auch 0 zählt) der Anlagen ``ids`` in einem Monat."""
-    werte = []
-    for aid in ids:
-        zeile = bestand.je_anlage.get(aid, {}).get(monat)
-        if zeile is not None and getattr(zeile, feld) is not None:
-            werte.append(getattr(zeile, feld))
-    return werte
+    zeile, status = gruppen.mit_uebrige([gruppen.Zeile(k, summen[k], anzahl[k]) for k in schluessel]).zeile_fuer(gefragt)
+    if status == gruppen.STATUS_OK:
+        status = status_je.get(gefragt, gruppen.STATUS_OK)
+    return antwort.wert(zeile.summe, zeile.n, status, stellen=stellen)
 
 
 def _je_monat(bestand: Bestand, monate: tuple[Monat, ...], feld: str) -> dict[Monat, dict[int, float]]:
@@ -144,96 +90,66 @@ def _zeitsumme(je_monat: dict[Monat, dict[int, float]], filt: Filter, bestand: B
     if reihe is None:
         z = gruppen.reihe_ueber_monate(je_monat)
     else:
-        schluessel, zuordnung, gefragt = reihe
+        schluessel, zuordnung, gefragt, status_je = reihe
         z = gruppen.reihe_ueber_monate(je_monat, lambda aid: zuordnung(bestand.anlagen[aid]), schluessel, gefragt)
+        if z.status == gruppen.STATUS_OK:
+            z.status = status_je.get(gefragt, gruppen.STATUS_OK)
     if not z.monate:
         return dict(antwort.UNTER)
     return antwort.wert(z.summe, len(z.anlagen), z.status, stellen=1,
-                        monate_gezaehlt=len(z.monate), erster_monat=_monat_str(z.monate[0]))
+                        monate_gezaehlt=len(z.monate), erster_monat=monat_str(z.monate[0]))
 
 
 # ── Flächen ───────────────────────────────────────────────────────────────────────────────────────
 
 
-def _kopf(bestand: Bestand, opt: Optionen) -> dict:
-    """Kopf jeder Antwort. Anlagenzahlen über die Antwortform (§2 Regel 19) — außer ``juengster_monat_anlagen``:
-    der jüngste Monat der Seite ist der jüngste mit Mindestgruppe, seine Zahl ist nie unter drei."""
-    juengster = opt.juengster
-    return {
-        "stand": bestand.geladen_am.isoformat(timespec="seconds"),
-        "mindestgruppe": gruppen.MINDESTGRUPPE,
-        "quartile_ab": gruppen.QUARTILE_AB,
-        "anlagen": antwort.anzahl(len(bestand.anlagen)),
-        "monatswerte": len(bestand.monate),
-        "regionen": len({a.region for a in bestand.anlagen.values()}),
-        "juengster_monat": _monat_str(juengster) if juengster else None,
-        "juengster_monat_anlagen": bestand.anzahl_je_monat[juengster] if juengster else None,
-        "vormonat_anlagen": antwort.anzahl(bestand.anzahl_je_monat.get(gruppen.vormonat(juengster), 0))
-        if juengster else None,
-        "vorlaeufig": gruppen.ist_vorlaeufig(bestand.anzahl_je_monat),
-    }
+def _feld_im_monat(bestand: Bestand, ids: Iterable[int], monat: Monat, feld: str) -> list[float]:
+    """Werte eines Monatsfelds (``is not None``, auch 0 zählt) der Anlagen ``ids`` in einem Monat."""
+    werte = []
+    for aid in ids:
+        zeile = bestand.je_anlage.get(aid, {}).get(monat)
+        if zeile is not None and getattr(zeile, feld) is not None:
+            werte.append(getattr(zeile, feld))
+    return werte
 
 
-def _filter_ausgabe(filt: Filter, opt: Optionen, gruppe_ids: list[int]) -> dict:
-    """Gewählte Filter, Anlagenzahl der gewählten Gruppe (Antwortform) und die wählbaren Werte (§2 Regel 19)."""
-    return {
-        "z": filt.zeitraum.wert, "r": filt.region, "g": filt.groesse.schluessel if filt.groesse else None,
-        "mit_summen": filt.mit_summen,
-        "anlagen": antwort.anzahl(len(gruppe_ids)),
-        "zeitraum": filt.zeitraum.ausgabe(),
-        "optionen": {
-            "regionen": [*opt.regionen.gezeigt, *([gruppen.UEBRIGE] if opt.regionen.uebrige.n else [])],
-            "groessen": [{"g": k.schluessel, "name": k.name, "status": k.status} for k in opt.groessen],
-            "monate": [_monat_str(m) for m in opt.monate],
-            "jahre": [str(j) for j in opt.jahre],
-        },
-    }
-
-
-def _monatszahl(bestand: Bestand, filt: Filter, gruppe_ids: list[int], ober: OberBaum) -> dict:
+def _monatszahl(bestand: Bestand, filt: Filter, gruppe_ids: list[int]) -> dict:
     """Ertrag je kWp; bei einem Monat dazu Autarkie und Eigenverbrauch (§2 Regel 11, 13).
 
-    Jede Größe hat dieselbe Form: ``zeitraum`` und ``vorjahr`` (Median, Quartile ab fünf, Anlagenzahl) — kein
-    Mittelwert (§2 Regel 4). Jede ist eine eigene Zahlenreihe für die Abstandsregel (§2 Regel 16). Größen,
-    die der Zeitraum nicht trägt, stehen als ``null``.
+    Jede Größe hat dieselbe Form: ``zeitraum`` und ``vorjahr`` (Median, Durchschnitt, Quartile ab fünf,
+    Anlagenzahl). Größen, die der Zeitraum nicht trägt, stehen als ``null``.
     """
     zr = filt.zeitraum
     aus: dict = {"ertrag_je_kwp": None, "autarkie_prozent": None, "eigenverbrauch_prozent": None}
     if zr.art != ART_GESAMT and zr.monate:
         aus["ertrag_je_kwp"] = {
-            schluessel: _lage(lambda ids, m=monate: _ertrag_je_kwp(bestand, ids, m), gruppe_ids, ober)
+            schluessel: antwort.verteilung(list(ertrag_je_kwp_im_zeitraum(bestand, gruppe_ids, monate).values()))
             for schluessel, monate in (("zeitraum", zr.monate), ("vorjahr", zr.vorjahr or ()))
         }
     if zr.art == ART_MONAT:
         for feld in ("autarkie_prozent", "eigenverbrauch_prozent"):
             aus[feld] = {
-                schluessel: _lage(lambda ids, m=monat, f=feld: _feld_im_monat(bestand, ids, m, f),
-                                  gruppe_ids, ober, stellen=1)
+                schluessel: antwort.verteilung(_feld_im_monat(bestand, gruppe_ids, monat, feld), stellen=1)
                 for schluessel, monat in (("zeitraum", zr.monate[0]), ("vorjahr", zr.vorjahr[0]))
             }
     return aus
 
 
-def _summen(bestand: Bestand, filt: Filter, gruppe_ids: list[int], ober: OberBaum) -> dict:
-    """Summen der ganzen Community oder einer Region, je Zahlenreihe über die Zeile «übrige» (§2 Regel 4, 5).
+def _summen(bestand: Bestand, filt: Filter, gruppe_ids: list[int]) -> dict:
+    """Summen der ganzen Community, einer Region oder einer Größenklasse, je Zahlenreihe über die Zeile «übrige».
 
     Summen aus Stammdaten (Anlagen, kWp, Speicher) haben keine Zeitachse (§2 Regel 5); Summen aus Monatswerten
     sind Summen gezeigter Monatszellen (§2 Regel 14) und nennen ``monate_gezaehlt`` und ``erster_monat``.
-    Neben dem Median der Speicherkapazität steht ihre Summe erst ab acht Anlagen (§2 Regel 17): die Reihe der
-    Speicher-Summe entsteht mit der Schwelle acht — eine Region darunter steht dort im Rest, die Zeile «übrige»
-    trägt die Summe des Rests; der Median der gewählten Region bleibt ihr eigener.
+    Neben der Speicher-Summe steht der Median der Speicherkapazität der Gruppe.
     """
     alle = bestand.anlagen.values()
     monate = filt.zeitraum.monate
-    median = _lage(lambda ids: [bestand.anlagen[i].speicher_kwh for i in ids if bestand.anlagen[i].hat_speicher],
-                   gruppe_ids, ober, stellen=1)
-    summe = _summe({a.id: a.speicher_kwh for a in alle if a.hat_speicher}, filt, bestand,
-                   schwelle=gruppen.SUMME_NEBEN_LAGE_AB)
+    speicher = [bestand.anlagen[i].speicher_kwh for i in gruppe_ids if bestand.anlagen[i].hat_speicher]
     return {
         "anlagen": _summe({a.id: 1.0 for a in alle}, filt, bestand, stellen=0),
         "kwp": _summe({a.id: a.kwp for a in alle}, filt, bestand),
-        "speicher_kwh": summe,
-        "speicher_kwh_median": median,
+        "speicher_kwh": _summe({a.id: a.speicher_kwh for a in alle if a.hat_speicher}, filt, bestand),
+        "speicher_kwh_median": antwort.verteilung(speicher, stellen=1),
         "erzeugt_kwh": _zeitsumme(_je_monat(bestand, monate, "ertrag_kwh"), filt, bestand),
         "selbst_verbraucht_kwh": _zeitsumme(_je_monat(bestand, monate, "eigenverbrauch_kwh"), filt, bestand),
         "wp_waerme_kwh": _zeitsumme(_je_monat(bestand, monate, "wp_waerme_kwh"), filt, bestand),
@@ -242,67 +158,42 @@ def _summen(bestand: Bestand, filt: Filter, gruppe_ids: list[int], ober: OberBau
     }
 
 
-def _jahresgang(bestand: Bestand, filt: Filter, gruppe_ids: list[int], ober: OberBaum) -> dict | None:
-    """Median des Ertrags je kWp je Monat; jeder Monat ist eine eigene Zahlenreihe (§2 Regel 16)."""
+def _jahresgang(bestand: Bestand, filt: Filter, gruppe_ids: list[int]) -> dict | None:
+    """Median des Ertrags je kWp je Monat, bis zum jüngsten Monat mit Daten."""
     jahr = filt.zeitraum.jahr
     if jahr is None:
         return None
     letzter = max(bestand.anzahl_je_monat)
-
-    def werte(monat: Monat, ids: list[int]) -> list[float]:
-        menge = set(ids)
-        return [
-            z.ertrag_kwh / bestand.anlagen[z.anlage_id].kwp
-            for z in bestand.je_monat.get(monat, [])
-            if z.anlage_id in menge and z.ertrag_kwh is not None and bestand.anlagen[z.anlage_id].kwp > 0
-        ]
 
     def reihe(j: int) -> list[dict]:
         aus = []
         for m in range(1, 13):
             if (j, m) > letzter:
                 break
-            aus.append({"monat": _monat_str((j, m)),
-                        **_lage(lambda ids, monat=(j, m): werte(monat, ids), gruppe_ids, ober)})
+            aus.append({"monat": monat_str((j, m)),
+                        **antwort.verteilung(ertrag_je_kwp_im_monat(bestand, gruppe_ids, (j, m)))})
         return aus
 
     return {"jahr": jahr, "monate": reihe(jahr), "vorjahr": jahr - 1, "vorjahr_monate": reihe(jahr - 1)}
 
 
 def _jahresertrag_nach_region(bestand: Bestand, filt: Filter) -> dict:
-    """Median des Jahresertrags je Region (``core/spez_ertrag``), Reihe mit «übrige». ``g`` wirkt, ``r`` nicht.
-
-    Obergruppen einer Zeile (§2 Regel 16), gezählt in derselben Zahlenreihe (Anlagen mit Jahresertrag): ohne
-    ``g`` die ganze Community; mit ``g`` die Region (bzw. die Regionen der Zeile «übrige») ohne ``g`` und die
-    Größenklasse über alle Regionen, beide mit der ganzen Community als ihrer Obergruppe.
-    """
+    """Median des Jahresertrags je Region (``core/spez_ertrag``), Reihe mit «übrige». ``g`` wirkt, ``r`` nicht."""
     werte: dict[str, list[float]] = {}
-    ohne_g: dict[str, int] = {}
     for a in bestand.anlagen.values():
-        je = bestand.jahresertrag.get(a.id)
-        hat = je is not None and je.wert is not None
-        ohne_g[a.region] = ohne_g.get(a.region, 0) + hat
         if filt.groesse is not None and not filt.groesse.enthaelt(gruppen.GROESSE.index(a.kwp)):
             continue
+        je = bestand.jahresertrag.get(a.id)
         werte.setdefault(a.region, [])
-        if hat:
+        if je is not None and je.wert is not None:
             werte[a.region].append(je.wert)
-    alle_n = sum(ohne_g.values())
-
-    def ober(regionen: list[str]) -> list[gruppen.Obergruppe]:
-        alle = gruppen.Obergruppe(alle_n)
-        if filt.groesse is None:
-            return [alle]
-        return [gruppen.Obergruppe(sum(ohne_g[r] for r in regionen), (alle,)),
-                gruppen.Obergruppe(sum(len(w) for w in werte.values()), (alle,))]
-
     reihe = gruppen.mit_uebrige([gruppen.Zeile(r, 0.0, len(w)) for r, w in sorted(werte.items())])
-    zeilen = [{"region": r, **antwort.verteilung(werte[r], stellen=0, obergruppen=ober([r]))} for r in reihe.gezeigt]
+    zeilen = [{"region": r, **antwort.verteilung(werte[r], stellen=0)} for r in reihe.gezeigt]
     uebrige = None
     if reihe.uebrige.n:
         rest = [w for r in reihe.im_rest for w in werte[r]]
         uebrige = {"region": gruppen.UEBRIGE, "regionen": sum(1 for r in reihe.im_rest if werte[r]),
-                   **antwort.verteilung(rest, gruppen.STATUS_UEBRIGE, stellen=0, obergruppen=ober(reihe.im_rest))}
+                   **antwort.verteilung(rest, gruppen.STATUS_UEBRIGE, stellen=0)}
     return {"regionen": zeilen, "uebrige": uebrige}
 
 
@@ -316,8 +207,8 @@ def _anlagen_mit_daten(bestand: Bestand, opt: Optionen, gruppe_ids: list[int]) -
     m = erster
     while m <= letzter:
         n = sum(1 for z in bestand.je_monat.get(m, []) if z.anlage_id in menge)
-        aus.append({"monat": _monat_str(m), **antwort.anzahl(n)})
-        m = (m[0] + 1, 1) if m[1] == 12 else (m[0], m[1] + 1)
+        aus.append({"monat": monat_str(m), **antwort.anzahl(n)})
+        m = naechster(m)
     return aus
 
 
@@ -348,14 +239,17 @@ async def get_lage(
     bestand = await lade_bestand(db)
     filt, opt = pruefen(bestand, z, r, g)
     gruppe_ids = [a.id for a in bestand.anlagen.values() if filt.enthaelt(a)]
-    ober = _ober_ids(bestand, filt)
     return {
-        "kopf": _kopf(bestand, opt),
-        "filter": _filter_ausgabe(filt, opt, gruppe_ids),
-        "monatszahl": _monatszahl(bestand, filt, gruppe_ids, ober),
-        "summen": _summen(bestand, filt, gruppe_ids, ober) if filt.mit_summen else None,
-        "jahresgang": _jahresgang(bestand, filt, gruppe_ids, ober),
+        "kopf": kopf(bestand, opt),
+        "filter": filter_ausgabe(filt, opt, gruppe_ids),
+        "monatszahl": _monatszahl(bestand, filt, gruppe_ids),
+        "summen": _summen(bestand, filt, gruppe_ids) if filt.mit_summen else None,
+        "jahresgang": _jahresgang(bestand, filt, gruppe_ids),
         "jahresertrag_nach_region": _jahresertrag_nach_region(bestand, filt),
         "anlagen_mit_daten": _anlagen_mit_daten(bestand, opt, gruppe_ids),
         "ausstattung": _ausstattung(bestand, gruppe_ids),
     }
+
+
+router.add_api_route("/photovoltaik", get_photovoltaik, methods=["GET"])
+router.add_api_route("/balkonkraftwerk", get_balkonkraftwerk, methods=["GET"])

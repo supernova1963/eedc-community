@@ -1,9 +1,12 @@
-// Gerüst der neuen Seite: Router unter dem Pfad-Anfang, Kopf, hell und dunkel. Schritt A2: eine Seite, «Lage».
+// Gerüst der neuen Seite: Router unter dem Pfad-Anfang, Kopf, hell und dunkel. Seiten: Lage (A2), Photovoltaik und
+// Balkonkraftwerk (A3).
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 
 import { routerBasis } from './pfad'
+import { Balkonkraftwerk } from './seiten/Balkonkraftwerk'
 import { Fehlt } from './seiten/Fehlt'
 import { Lage } from './seiten/Lage'
+import { Photovoltaik } from './seiten/Photovoltaik'
 import { Kopf } from './teile/Kopf'
 import { useThema } from './thema'
 
@@ -14,6 +17,8 @@ export function Seiten() {
   return (
     <Routes>
       <Route path="/" element={<Lage />} />
+      <Route path="/photovoltaik" element={<Photovoltaik />} />
+      <Route path="/balkonkraftwerk" element={<Balkonkraftwerk />} />
       <Route path="*" element={<Fehlt />} />
     </Routes>
   )

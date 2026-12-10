@@ -6,7 +6,8 @@
   (Regel W und V; keine Regel ist hier kopiert): Wärmepumpen-Strom nur, wo ``wp_strom_zaehlt_zeile``,
   Wärme (Heizung + Warmwasser) nur, wo ``wp_waerme_zaehlt_zeile`` gilt. Gespeichert bleibt alles.
   Für ``autarkie_prozent`` und ``eigenverbrauch_prozent`` gibt es dort kein Prädikat; jede Zeile mit Wert zählt.
-  Erzeugung, Eigenverbrauch und Kilometer sind keine Regel-Felder (Docstring des Moduls).
+  Erzeugung, Eigenverbrauch, Kilometer, Soll und Erzeugung des Balkonkraftwerks sind keine Regel-Felder (Docstring
+  des Moduls).
 * **Jahresertrag je Anlage** aus ``core/spez_ertrag.lade_spez_jahresertraege`` — keine eigene Formel.
 
 Der Speicher ist je Prozess; ``zuruecksetzen()`` leert ihn (Tests).
@@ -40,6 +41,8 @@ class AnlageZeile:
     speicher_kwh: float | None
     bkw_wp: float | None
     ausrichtung: str
+    neigung_grad: int | None
+    installation_jahr: int | None
     hat_speicher: bool
     hat_waermepumpe: bool
     hat_eauto: bool
@@ -60,6 +63,10 @@ class MonatsZeile:
     eauto_km: float | None
     autarkie_prozent: float | None
     eigenverbrauch_prozent: float | None
+    #: Langjähriges Soll des Monats (PVGIS, von eedc je Anlage gesendet).
+    soll_ertrag_kwh: float | None
+    #: Erzeugung des Balkonkraftwerks (in ``ertrag_kwh`` enthalten, ``schemas.py``).
+    bkw_erzeugung_kwh: float | None
 
 
 @dataclass
@@ -94,7 +101,7 @@ async def _laden(db: AsyncSession) -> Bestand:
     anlagen = {
         a.id: AnlageZeile(
             id=a.id, region=a.region, kwp=a.kwp, speicher_kwh=a.speicher_kwh, bkw_wp=a.bkw_wp,
-            ausrichtung=a.ausrichtung,
+            ausrichtung=a.ausrichtung, neigung_grad=a.neigung_grad, installation_jahr=a.installation_jahr,
             hat_speicher=a.speicher_kwh is not None and a.speicher_kwh > 0,
             hat_waermepumpe=bool(a.hat_waermepumpe), hat_eauto=bool(a.hat_eauto),
             hat_wallbox=bool(a.hat_wallbox), hat_balkonkraftwerk=bool(a.hat_balkonkraftwerk),
@@ -112,7 +119,8 @@ async def _laden(db: AsyncSession) -> Bestand:
             anlage_id=mw.anlage_id, monat=(mw.jahr, mw.monat), ertrag_kwh=mw.ertrag_kwh,
             eigenverbrauch_kwh=mw.eigenverbrauch_kwh, wp_strom_kwh=strom, wp_waerme_kwh=waerme,
             eauto_km=mw.eauto_km, autarkie_prozent=mw.autarkie_prozent,
-            eigenverbrauch_prozent=mw.eigenverbrauch_prozent,
+            eigenverbrauch_prozent=mw.eigenverbrauch_prozent, soll_ertrag_kwh=mw.soll_ertrag_kwh,
+            bkw_erzeugung_kwh=mw.bkw_erzeugung_kwh,
         ))
     jahresertrag = await lade_spez_jahresertraege(db)
     return Bestand(anlagen=anlagen, monate=monate, jahresertrag=jahresertrag,

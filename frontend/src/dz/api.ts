@@ -1,9 +1,9 @@
-// Ein Abruf je Seite mit den Filtern der Adresse; Zustände: lädt · Fehler · Antwort. Nur `z`, `r`, `g` gehen in den
-// Abruf — kein anderer Parameter der Adresse (auch nicht `anlage`).
+// Ein Abruf je Seite mit den Filtern der Adresse; Zustände: lädt · Fehler · Antwort. Nur die eigenen Filter der Seite
+// gehen in den Abruf (`EIGENE_FILTER`) — kein anderer Parameter der Adresse (auch nicht `anlage`).
 import { useEffect, useState } from 'react'
 
 import { routenAdresse } from './pfad'
-import type { Filter } from './useFilter'
+import type { Filter, FilterSchluessel } from './useFilter'
 
 export type Zustand<T> =
   | { art: 'laedt'; daten: T | null }
@@ -12,11 +12,12 @@ export type Zustand<T> =
   | { art: 'unbekannter_filter'; satz: string }
   | { art: 'fehler'; satz: string }
 
-export function abrufAdresse(route: string, filter: Filter): string {
+export function abrufAdresse(route: string, filter: Filter, eigene: readonly FilterSchluessel[]): string {
   const suche = new URLSearchParams()
-  if (filter.z) suche.set('z', filter.z)
-  if (filter.r) suche.set('r', filter.r)
-  if (filter.g) suche.set('g', filter.g)
+  for (const k of eigene) {
+    const wert = filter[k]
+    if (wert) suche.set(k, wert)
+  }
   const s = suche.toString()
   return s ? `${routenAdresse(route)}?${s}` : routenAdresse(route)
 }
@@ -30,10 +31,12 @@ async function satzAus(antwort: Response): Promise<string | null> {
   }
 }
 
-export async function abrufen<T>(route: string, filter: Filter, signal?: AbortSignal): Promise<Zustand<T>> {
+export async function abrufen<T>(
+  route: string, filter: Filter, eigene: readonly FilterSchluessel[], signal?: AbortSignal,
+): Promise<Zustand<T>> {
   let antwort: Response
   try {
-    antwort = await fetch(abrufAdresse(route, filter), { signal, headers: { Accept: 'application/json' } })
+    antwort = await fetch(abrufAdresse(route, filter, eigene), { signal, headers: { Accept: 'application/json' } })
   } catch (e) {
     if ((e as Error)?.name === 'AbortError') throw e
     return { art: 'fehler', satz: 'Der Server ist nicht erreichbar.' }
@@ -49,19 +52,21 @@ export async function abrufen<T>(route: string, filter: Filter, signal?: AbortSi
   }
 }
 
-/** Abruf einer Route mit den Filtern; ein neuer Filter bricht den laufenden Abruf ab. */
-export function useRoute<T>(route: string, filter: Filter, versuch = 0): Zustand<T> {
+/** Abruf einer Route mit ihren eigenen Filtern; ein neuer Filter bricht den laufenden Abruf ab. */
+export function useRoute<T>(route: string, filter: Filter, eigene: readonly FilterSchluessel[], versuch = 0): Zustand<T> {
   const [zustand, setZustand] = useState<Zustand<T>>({ art: 'laedt', daten: null })
+  const adresse = abrufAdresse(route, filter, eigene)
   useEffect(() => {
     const abbruch = new AbortController()
     setZustand((vorher) => ({ art: 'laedt', daten: vorher.art === 'antwort' || vorher.art === 'laedt' ? vorher.daten : null }))
-    abrufen<T>(route, filter, abbruch.signal).then(
+    abrufen<T>(route, filter, eigene, abbruch.signal).then(
       (z) => {
         if (!abbruch.signal.aborted) setZustand(z)
       },
       () => undefined,
     )
     return () => abbruch.abort()
-  }, [route, filter, versuch])
+    // Neu abrufen, wenn sich die Adresse des Abrufs ändert — nicht bei einem Filter, den die Seite nicht sendet.
+  }, [adresse, versuch])
   return zustand
 }

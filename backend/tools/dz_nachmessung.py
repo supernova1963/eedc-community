@@ -1,4 +1,4 @@
-"""Nachmessung an der Kopie des Bestands — «Community-Site: Neu» (Schritt A1, erweitert in A2b, 10.12.2026).
+"""Nachmessung an der Kopie des Bestands — «Community-Site: Neu» (Schritt A1, erweitert in A2b und A3, 10.12.2026).
 
 Läuft **nur** gegen die lokale PostgreSQL-Kopie (Zugang ``~/.config/eedc-community-kopie/zugang.env``,
 Start ``bash ~/claude/eedc-werkzeug/community-kopie/kopie-ziehen.sh start``). Die Kennungen der Kopie sind
@@ -10,7 +10,7 @@ Aufruf (in ``backend/``, mit ``backend/venv``)::
 
     python -m tools.dz_nachmessung alt-aufnehmen     # alle alten GET-Routen aufnehmen (am unveränderten Stand)
     python -m tools.dz_nachmessung alt-vergleichen   # dieselben Aufrufe noch einmal, bytegleich vergleichen
-    python -m tools.dz_nachmessung dz                # Route «Lage» über das ganze Raster der Filterwerte
+    python -m tools.dz_nachmessung dz                # die dz-Routen über das Raster ihrer Filterwerte
 
 **alt-aufnehmen / alt-vergleichen.** Die Liste der Aufrufe steht unten (:func:`_alte_aufrufe`); Routen mit
 Kennung laufen an fünf fest gewählten Anlagen (Stelle 1, ¼, ½, ¾ und letzte in der Reihenfolge der
@@ -32,7 +32,6 @@ import re
 import sys
 from datetime import date
 from pathlib import Path
-from typing import Iterable
 
 _BACKEND = Path(__file__).resolve().parent.parent
 _ZUGANG = Path.home() / ".config" / "eedc-community-kopie" / "zugang.env"
@@ -243,23 +242,25 @@ async def _alt(modus: str) -> int:
 
 # ══ dz: Route «Lage» über das ganze Raster ═══════════════════════════════════════════════════════════
 #
-# Prüfungen je Antwort: (1) die Form — kein Wert mit einer Anlagenzahl unter drei, kein Quartil unter
-# fünf, kein ``unter_mindestgruppe`` mit Wert oder Zahl, kein Höchst- oder Kleinstwert; (2) jede genannte
-# Anlagenzahl gleich einer eigenen Zählung in SQL direkt an der Kopie (nicht über ``dz/bestand.py``). Gezählt
-# wird je Zelle (Region × Rohklasse der Größe); eine Gruppe ist die Summe ihrer Zellen. Welche Gruppen einer
-# Reihe gezeigt werden und welche im Rest stehen, folgt aus ``dz/gruppen`` — angewandt auf die SQL-Zählungen.
-# Der Jahresertrag je Anlage hat keine SQL-Form; er kommt als zweiter Weg direkt aus ``core/spez_ertrag``
-# (nicht über den Bestand). Dazu für jede Reihe von Summen (nur Regionen, §2 Regel 4): Gesamt minus Gezeigtes
-# ist null oder die Zeile «übrige» mit mindestens drei Anlagen.
+# Prüfungen je Antwort (einfache Regel, Bau-Konzept §2): (1) die Form — kein Wert mit einer Anlagenzahl unter drei,
+# kein Quartil unter fünf, kein ``unter_mindestgruppe`` mit Wert oder Zahl, kein Höchst- oder Kleinstwert; (2) jede
+# genannte Anlagenzahl gleich einer eigenen Zählung in SQL direkt an der Kopie (nicht über ``dz/bestand.py``). Gezählt
+# wird je Zelle (Region × Rohklasse der Größe); eine Gruppe ist die Summe ihrer Zellen. Welche Gruppen einer Reihe
+# gezeigt werden und welche im Rest stehen, folgt aus ``dz/gruppen`` — angewandt auf die SQL-Zählungen. Der
+# Jahresertrag je Anlage hat keine SQL-Form; er kommt als zweiter Weg direkt aus ``core/spez_ertrag`` (nicht über den
+# Bestand). Dazu für jede Reihe von Summen (Regionen und Größenklassen): Gesamt minus Gezeigtes ist null oder die
+# Zeile «übrige» mit mindestens drei Anlagen; keine Summen bei Region und Größe zugleich.
 #
-# Seit A2b dazu, je mit einem gestellten Fehler an einer Kopie einer echten Antwort (:func:`_gegenproben`): kein
-# Mittelwert in irgendeiner Antwort, ``summen`` null bei ``g`` (Regel 4) · kein Paar Gruppe/Obergruppe mit Lagewerten
-# im Abstand eins oder zwei (Regel 16) · keine Summe neben ihrem Median unter acht Anlagen (Regel 17) · keine nackte
-# Anlagenzahl unter drei (Regel 19) · Ein-Monats-Summen ohne Filter und je Region gegen eine eigene SQL-Summe.
-# Entfallen mit A2b: die Prüfungen der Größen-Achse für Summen (Reihe der Größenklassen in «Gesamt minus
-# Gezeigtes», Summen und Mittelwert je Größenklasse gegen SQL).
+# Weitere Prüfungen, je mit einem gestellten Fehler an einer Kopie einer echten Antwort (:func:`_gegenproben`): keine
+# nackte Anlagenzahl unter drei (Regel 19) · Ein-Monats-Summen ohne Filter und je Region gegen eine eigene SQL-Summe ·
+# der Durchschnitt (Autarkie, Eigenverbrauch, Ertrag je kWp im Monat) gegen ``avg`` in SQL · das Ende des Zeitraums
+# (§2 Regel 11) gegen die eigene Bestimmung aus den SQL-Zählungen · die Zeitachse (Regel 14) · Größen-Achse.
+# Entfallen mit A3 (einfache Regel): Abstandsregel (Regel 16), Summe neben Median ab acht (Regel 17), «kein
+# Mittelwert», «Summen null bei gewählter Größe».
 
 _VERBOTEN = ("max", "min_", "hoechst", "kleinst")
+#: Beschriftungen neben einem Wert (kein Wert, keine Anlagenzahl): dürfen auch neben ``unter_mindestgruppe`` stehen.
+_BESCHRIFTUNG = {"monat", "region", "regionen", "klasse", "name", "ausrichtung", "jahr", "bis"}
 #: Summen aus Monatswerten — Regel 14 (Summen gezeigter Monatszellen).
 SUMMEN_AUS_MONATEN = ("erzeugt_kwh", "selbst_verbraucht_kwh", "eauto_km", "wp_strom_kwh", "wp_waerme_kwh")
 
@@ -272,7 +273,7 @@ def _form_pruefen(obj, pfad: str, fehler: list[str]) -> int:
         for k in obj:
             if any(v in k.lower() for v in _VERBOTEN):
                 fehler.append(f"{pfad}: Schlüssel {k}")
-        if obj.get("status") == STATUS_UNTER and set(obj) - {"monat", "region"} != {"status"}:
+        if obj.get("status") == STATUS_UNTER and set(obj) - _BESCHRIFTUNG != {"status"}:
             fehler.append(f"{pfad}: unter_mindestgruppe mit Wert oder Zahl")
         if "wert" in obj and "n" in obj:
             werte += 1
@@ -375,14 +376,30 @@ class _Zaehlung:
         )
         qa = select(Anlage.region, k, func.sum(Anlage.kwp),
                     func.sum(Anlage.speicher_kwh).filter(Anlage.speicher_kwh > 0)).group_by(Anlage.region, k)
+        # Durchschnitt (``avg``) je Zelle als Summe und Zahl, damit sich Zellen zu einer Gruppe zusammensetzen lassen.
+        je_kwp = Monatswert.ertrag_kwh / Anlage.kwp
+        qd = (
+            select(Monatswert.jahr, Monatswert.monat, Anlage.region, k,
+                   func.sum(Monatswert.autarkie_prozent), func.count(Monatswert.autarkie_prozent),
+                   func.sum(Monatswert.eigenverbrauch_prozent), func.count(Monatswert.eigenverbrauch_prozent),
+                   func.sum(je_kwp).filter(Anlage.kwp > 0), func.count(je_kwp).filter(Anlage.kwp > 0),
+                   func.avg(Monatswert.autarkie_prozent))
+            .join(Anlage, Anlage.id == Monatswert.anlage_id).where(mi < self._jetzt_index())
+            .group_by(Monatswert.jahr, Monatswert.monat, Anlage.region, k)
+        )
         self.monat_summe: dict = {}
         self.stamm_summe: dict = {}
+        self.monat_mittel: dict = {}
         async with self.engine.connect() as conn:
             for jahr, monat, region, kk, *summen in (await conn.execute(q)).all():
                 self.monat_summe.setdefault((jahr, monat), {})[(region, kk)] = {
                     f: float(v or 0.0) for f, v in zip(("erzeugt_kwh", "selbst_verbraucht_kwh", "eauto_km"), summen)}
             for region, kk, kwp, speicher in (await conn.execute(qa)).all():
                 self.stamm_summe[(region, kk)] = {"kwp": float(kwp or 0.0), "speicher_kwh": float(speicher or 0.0)}
+            for jahr, monat, region, kk, sa, na, se, ne, sk, nk, _ in (await conn.execute(qd)).all():
+                self.monat_mittel.setdefault((jahr, monat), {})[(region, kk)] = {
+                    "autarkie_prozent": (float(sa or 0.0), na), "eigenverbrauch_prozent": (float(se or 0.0), ne),
+                    "ertrag_je_kwp": (float(sk or 0.0), nk)}
 
     async def _jahresertrag(self) -> None:
         from sqlalchemy import select
@@ -509,6 +526,16 @@ class _Erwartung:
         self.regionen = gruppen.mit_uebrige(je_region)
         roh = [_summe_zellen(zaehlung.zellen, "anlagen", None, (i, i)) for i in range(gruppen.GROESSE.anzahl)]
         self.klassen = gruppen.zusammenlegen(gruppen.GROESSE, roh)
+        self.ende = self._ende()
+
+    def _ende(self) -> tuple:
+        """Eigene Bestimmung aus den SQL-Zählungen: jüngster Monat mit drei Anlagen, «vorläufig» (unter 80 % des
+        Vormonats), Ende von «12 Monate» und laufendem Jahr (§2 Regel 11)."""
+        je_monat = {m: sum(v["zeilen"] for v in zellen.values()) for m, zellen in self.z.monat.items()}
+        juengster = max(m for m, n in je_monat.items() if n >= 3)
+        vor = (juengster[0] - 1, 12) if juengster[1] == 1 else (juengster[0], juengster[1] - 1)
+        vorlaeufig = je_monat[juengster] * 5 < je_monat.get(vor, 0) * 4
+        return juengster, vorlaeufig, (vor if vorlaeufig else juengster)
 
     def filter_zellen(self, r, g):
         regionen = None
@@ -522,132 +549,90 @@ class _Erwartung:
             klassen = (k.von, k.bis)
         return regionen, klassen
 
-    def ober_baum(self, r, g) -> list:
-        """Obergruppen der Auswahl (§2 Regel 16) als Zellen-Filter mit ihren eigenen Obergruppen (bis zur Community):
-        ``[((Regionen, Klassen), [ … ])]`` — dieselbe Auswahl mit einem Merkmal weniger."""
-        aus = []
+    def _bereich(self, r):
+        """Reihe der Summen: Schlüssel und je Schlüssel (Regionen, Rohklassen) — Regionen bei ``r``, sonst Klassen."""
         if r is not None:
-            aus.append((self.filter_zellen(None, g), self.ober_baum(None, g)))
-        if g is not None:
-            aus.append((self.filter_zellen(r, None), self.ober_baum(r, None)))
-        return aus
+            return self.alle_regionen, {x: ({x}, None) for x in self.alle_regionen}
+        return ([k.schluessel for k in self.klassen],
+                {k.schluessel: (None, set(range(k.von, k.bis + 1))) for k in self.klassen})
 
-    def zeit_auswahl(self, feld: str, monate: list, r) -> dict:
-        """Regel 14 auf den SQL-Zählungen: je Monat die eigene Zelle der Region oder der Rest des Monats.
+    def zeit_auswahl(self, feld: str, monate: list, r, g) -> dict:
+        """Regel 14 auf den SQL-Zählungen: je Monat die eigene Zelle der Gruppe oder der Rest des Monats.
 
-        Summen gibt es nur für die ganze Community und je Region (§2 Regel 4); die Größen-Achse entfällt.
-        """
+        Summen gibt es ohne Filter, je Region und je Größenklasse; nie bei Region und Größe zugleich."""
         from dz.gruppen import MINDESTGRUPPE
 
         eigen: dict = {}
         rest: dict = {}
         for m in monate:
             zellen = self.z.monat_feld.get(m, {})
-            if r is None:
+            if r is None and g is None:
                 if sum(v.get(feld, 0) for v in zellen.values()) >= MINDESTGRUPPE:
                     eigen[m] = (None, None)
                 continue
+            schluessel, bereich = self._bereich(r)
 
             def n_von(x):
-                return sum(v.get(feld, 0) for (zr, _), v in zellen.items() if zr == x)
+                rr, kk = bereich[x]
+                return sum(v.get(feld, 0) for (zr, zk), v in zellen.items()
+                           if (rr is None or zr in rr) and (kk is None or zk in kk))
 
-            e = self.g.mit_uebrige([self.g.Zeile(x, 0, n_von(x)) for x in self.alle_regionen])
-            if r in e.gezeigt:
-                eigen[m] = ({r}, None)
+            e = self.g.mit_uebrige([self.g.Zeile(x, 0, n_von(x)) for x in schluessel])
+            gefragt = r if r is not None else g
+            if gefragt in e.gezeigt:
+                eigen[m] = bereich[gefragt]
             elif e.uebrige.n >= MINDESTGRUPPE:
-                rest[m] = (set(e.im_rest), None)
-        return eigen if eigen or r is None else rest
+                rr = set().union(*[bereich[x][0] or set() for x in e.im_rest]) if r is not None else None
+                kk = set().union(*[bereich[x][1] or set() for x in e.im_rest]) if r is None else None
+                rest[m] = (rr, kk)
+        return eigen if eigen or (r is None and g is None) else rest
 
-    def reihe_regionen(self, daten: dict, feld: str, r, schwelle: int | None = None) -> set | None:
-        """Regionen der Zeile, die eine Region in ihrer Reihe von Summen trägt (eigene Zeile oder «übrige»).
+    def reihe_zellen(self, daten: dict, feld: str, r, g) -> tuple:
+        """(Regionen, Rohklassen) der Zeile, die eine Gruppe in ihrer Reihe von Summen trägt (eigene oder «übrige»)."""
+        if r is None and g is None:
+            return None, None
+        schluessel, bereich = self._bereich(r)
 
-        ``schwelle``: Mindestgruppe, für die Speicher-Summe acht (§2 Regel 17)."""
-        if r is None:
-            return None
-        e = self.g.mit_uebrige([self.g.Zeile(x, 0, _summe_zellen(daten, feld, {x}, None)) for x in self.alle_regionen],
-                               schwelle or self.g.MINDESTGRUPPE)
-        return {r} if r in e.gezeigt else set(e.im_rest)
+        def n_von(x):
+            rr, kk = bereich[x]
+            return sum(v.get(feld, 0) for (zr, zk), v in daten.items()
+                       if (rr is None or zr in rr) and (kk is None or zk in kk))
 
-    def reihe_n(self, daten: dict, feld: str, r, schwelle: int | None = None) -> int:
-        """Anlagenzahl der Zeile, die eine Region in ihrer Reihe trägt (eigene Zeile oder «übrige»)."""
-        return _summe_zellen(daten, feld, self.reihe_regionen(daten, feld, r, schwelle), None)
+        e = self.g.mit_uebrige([self.g.Zeile(x, 0, n_von(x)) for x in schluessel])
+        gefragt = r if r is not None else g
+        teile = [gefragt] if gefragt in e.gezeigt else e.im_rest
+        rr = set().union(*[bereich[x][0] or set() for x in teile]) if r is not None else None
+        kk = set().union(*[bereich[x][1] or set() for x in teile]) if r is None else None
+        return rr, kk
 
-
-def _abstand_trifft(n: int, ober: Iterable) -> bool:
-    """Eigene Fassung der Regel 16 mit mehreren Stufen. ``ober``: ``[(Anlagenzahl, [Obergruppen …])]``.
-
-    Trifft, wenn eine Obergruppe eine oder zwei Anlagen mehr hat — oder wenn eine Obergruppe selbst getroffen ist und
-    eine ihrer Obergruppen gegen ``n`` trifft."""
-    from dz.gruppen import MINDESTGRUPPE
-
-    return any(0 < o - n < MINDESTGRUPPE or (_abstand_trifft(o, kinder) and _abstand_trifft(n, kinder))
-               for o, kinder in ober)
-
-
-def _verborgen_erwartet(erwartet: int, ober: Iterable = ()) -> bool:
-    """Eigene Fassung der Regeln 3 und 16: unter drei, oder die Abstandsregel trifft (Zahl oder ``(Zahl, [ … ])``)."""
-    from dz.gruppen import MINDESTGRUPPE
-
-    baum = [o if isinstance(o, tuple) else (o, []) for o in ober]
-    return erwartet < MINDESTGRUPPE or _abstand_trifft(erwartet, baum)
+    def reihe_n(self, daten: dict, feld: str, r, g) -> int:
+        """Anlagenzahl der Zeile, die eine Gruppe in ihrer Reihe trägt (eigene Zeile oder «übrige»)."""
+        rr, kk = self.reihe_zellen(daten, feld, r, g)
+        return sum(v.get(feld, 0) for (zr, zk), v in daten.items()
+                   if (rr is None or zr in rr) and (kk is None or zk in kk))
 
 
-def _vergleich(erwartet: int, ist: dict | None, pfad: str, fehler: list[str], ober: Iterable[int] = ()) -> int:
-    from dz.gruppen import STATUS_UNTER
+def _vergleich(erwartet: int, ist: dict | None, pfad: str, fehler: list[str]) -> int:
+    from dz.gruppen import MINDESTGRUPPE, STATUS_UNTER
 
     if ist is None:
         fehler.append(f"{pfad}: fehlt")
         return 0
-    if _verborgen_erwartet(erwartet, ober):
+    if erwartet < MINDESTGRUPPE:
         if ist.get("status") != STATUS_UNTER:
-            fehler.append(f"{pfad}: erwartet unter_mindestgruppe (SQL {erwartet}, Obergruppen {list(ober)}), "
-                          f"steht n={ist.get('n')}")
+            fehler.append(f"{pfad}: erwartet unter_mindestgruppe (SQL {erwartet}), steht n={ist.get('n')}")
     elif ist.get("n") != erwartet:
         fehler.append(f"{pfad}: n={ist.get('n')} gegen SQL {erwartet}")
     return 1
 
 
-class _Verborgen:
-    """Zählt, was die Abstandsregel (Regel 16, auch über mehrere Stufen) an der Kopie verbirgt — nur Anzahlen, je Fläche.
-
-    Gezählt wird je Stelle einmal (``(Fläche, Gruppe, Zeitraum oder Monat)``), nicht je Aufruf: «Jahresertrag nach
-    Region» steht in jeder Antwort derselben Größe, ein Monat des Jahresgangs in jeder Antwort desselben Jahres.
-    """
-
-    def __init__(self):
-        self.regel16: dict[str, set] = {}
-        #: davon nur über mehrere Stufen verborgen (eine Stufe hätte gezeigt)
-        self.mehrstufig: dict[str, set] = {}
-
-
-    def r16(self, flaeche: str, schluessel) -> None:
-        self.regel16.setdefault(flaeche, set()).add(schluessel)
-
-
-async def _anlagenzahlen_pruefen(d: dict, r, g, z: _Zaehlung, e: _Erwartung, fehler: list[str],
-                                 verborgen: _Verborgen) -> int:
-    from dz.gruppen import MINDESTGRUPPE, SUMME_NEBEN_LAGE_AB
-
+async def _anlagenzahlen_pruefen(d: dict, r, g, z: _Zaehlung, e: _Erwartung, fehler: list[str]) -> int:
     regionen, klassen = e.filter_zellen(r, g)
-    ober = e.ober_baum(r, g)
     n = 0
     zr = d["filter"]["zeitraum"]
 
-    def zelle(daten, feld, rr=regionen, kk=klassen):
-        return _summe_zellen(daten, feld, rr, kk)
-
-    def gezaehlt(daten, feld, baum):
-        return [(zelle(daten, feld, *f), gezaehlt(daten, feld, kinder)) for f, kinder in baum]
-
-    def lage(daten, feld, ist, pfad, flaeche, schluessel) -> tuple[int, int]:
-        """Lagewerte einer Zahlenreihe: Anlagenzahl der Gruppe und der Obergruppen aus SQL (Regel 3 und 16)."""
-        erwartet = zelle(daten, feld)
-        obz = gezaehlt(daten, feld, ober)
-        if erwartet >= MINDESTGRUPPE and _verborgen_erwartet(erwartet, obz):
-            verborgen.r16(flaeche, schluessel)
-            if not _verborgen_erwartet(erwartet, [o for o, _ in obz]):
-                verborgen.mehrstufig.setdefault(flaeche, set()).add(schluessel)
-        return _vergleich(erwartet, ist, pfad, fehler, obz), (0 if _verborgen_erwartet(erwartet, obz) else erwartet)
+    def zelle(daten, feld):
+        return _summe_zellen(daten, feld, regionen, klassen)
 
     for name in ("speicher", "waermepumpe", "eauto", "wallbox", "balkonkraftwerk"):
         n += _vergleich(zelle(z.zellen, name), d["ausstattung"][name], f"ausstattung.{name}", fehler)
@@ -665,50 +650,42 @@ async def _anlagenzahlen_pruefen(d: dict, r, g, z: _Zaehlung, e: _Erwartung, feh
                         f"anlagen_mit_daten.{eintrag['monat']}", fehler)
     if d["jahresgang"]:
         for eintrag in d["jahresgang"]["monate"] + d["jahresgang"]["vorjahr_monate"]:
-            n += lage(z.monat.get(_monat_aus(eintrag["monat"]), {}), "ertrag", eintrag,
-                      f"jahresgang.{eintrag['monat']}", "Jahresgang", (r, g, eintrag["monat"]))[0]
+            n += _vergleich(zelle(z.monat.get(_monat_aus(eintrag["monat"]), {}), "ertrag"), eintrag,
+                            f"jahresgang.{eintrag['monat']}", fehler)
     mz = d["monatszahl"]
     if zr["art"] != "gesamt" and zr["von"]:
         von, bis = _mi(*_monat_aus(zr["von"])), _mi(*_monat_aus(zr["bis"]))
         jetzt, vorher = await z.fenster(von, bis), await z.fenster(von - 12, bis - 12)
-        n += lage(jetzt, "vollstaendig", mz["ertrag_je_kwp"]["zeitraum"], "monatszahl", "Monatszahl Ertrag je kWp",
-                  (zr["wert"], r, g, "zeitraum"))[0]
-        n += lage(vorher, "vollstaendig", mz["ertrag_je_kwp"]["vorjahr"], "monatszahl.vorjahr",
-                  "Monatszahl Ertrag je kWp", (zr["wert"], r, g, "vorjahr"))[0]
-        if set(mz["ertrag_je_kwp"]) != {"zeitraum", "vorjahr"}:
-            fehler.append(f"monatszahl: Schlüssel {sorted(mz['ertrag_je_kwp'])}")
+        n += _vergleich(zelle(jetzt, "vollstaendig"), mz["ertrag_je_kwp"]["zeitraum"], "monatszahl", fehler)
+        n += _vergleich(zelle(vorher, "vollstaendig"), mz["ertrag_je_kwp"]["vorjahr"], "monatszahl.vorjahr", fehler)
         if zr["art"] == "monat":
             m = _monat_aus(zr["von"])
             for feld, schluessel in (("autarkie", "autarkie_prozent"), ("eigenverbrauch", "eigenverbrauch_prozent")):
-                flaeche = "Monatszahl " + ("Autarkie" if feld == "autarkie" else "Eigenverbrauch")
-                n += lage(z.monat.get(m, {}), feld, mz[schluessel]["zeitraum"], schluessel, flaeche,
-                          (zr["wert"], r, g, "zeitraum"))[0]
-                n += lage(z.monat.get((m[0] - 1, m[1]), {}), feld, mz[schluessel]["vorjahr"], f"{schluessel}.vorjahr",
-                          flaeche, (zr["wert"], r, g, "vorjahr"))[0]
+                n += _vergleich(zelle(z.monat.get(m, {}), feld), mz[schluessel]["zeitraum"], schluessel, fehler)
+                n += _vergleich(zelle(z.monat.get((m[0] - 1, m[1]), {}), feld), mz[schluessel]["vorjahr"],
+                                f"{schluessel}.vorjahr", fehler)
         elif mz["autarkie_prozent"] is not None or mz["eigenverbrauch_prozent"] is not None:
             fehler.append("monatszahl: Prozentwerte bei mehreren Monaten")
     elif mz["ertrag_je_kwp"] is not None:
         fehler.append("monatszahl bei gesamt")
     summen = d["summen"]
-    if g is None and summen is None:
-        fehler.append("summen fehlen ohne g")
-    elif g is None:
-        n += _vergleich(e.reihe_n(z.zellen, "anlagen", r), summen["anlagen"], "summen.anlagen", fehler)
-        n += _vergleich(e.reihe_n(z.zellen, "anlagen", r), summen["kwp"], "summen.kwp", fehler)
-        n += lage(z.zellen, "speicher", summen["speicher_kwh_median"], "summen.speicher_median",
-                  "Median der Speicherkapazität", (r,))[0]
-        # Regel 17: die Reihe der Speicher-Summe entsteht mit der Schwelle acht; eine Zeile darunter steht nicht da.
-        summe_n = e.reihe_n(z.zellen, "speicher", r, SUMME_NEBEN_LAGE_AB)
-        if summe_n < SUMME_NEBEN_LAGE_AB:
-            n += 1
-            if summen["speicher_kwh"].get("status") != "unter_mindestgruppe":
-                fehler.append(f"summen.speicher_kwh: Zeile unter acht Anlagen gezeigt (SQL {summe_n})")
-        else:
-            n += _vergleich(summe_n, summen["speicher_kwh"], "summen.speicher_kwh", fehler)
+    mit_summen = r is None or g is None
+    if d["filter"].get("mit_summen") is not mit_summen:
+        fehler.append(f"filter.mit_summen {d['filter'].get('mit_summen')} bei r={r} g={g}")
+    if not mit_summen:
+        if summen is not None:
+            fehler.append("summen bei Region und Größe zugleich")
+    elif summen is None:
+        fehler.append("summen fehlen")
+    else:
+        n += _vergleich(e.reihe_n(z.zellen, "anlagen", r, g), summen["anlagen"], "summen.anlagen", fehler)
+        n += _vergleich(e.reihe_n(z.zellen, "anlagen", r, g), summen["kwp"], "summen.kwp", fehler)
+        n += _vergleich(e.reihe_n(z.zellen, "speicher", r, g), summen["speicher_kwh"], "summen.speicher_kwh", fehler)
+        n += _vergleich(zelle(z.zellen, "speicher"), summen["speicher_kwh_median"], "summen.speicher_median", fehler)
         if zr["von"]:
             monate = _monate_von_bis(zr["von"], zr["bis"])
             for feld in SUMMEN_AUS_MONATEN:
-                auswahl = e.zeit_auswahl(feld, monate, r)
+                auswahl = e.zeit_auswahl(feld, monate, r, g)
                 erwartet = await z.verschiedene(feld, auswahl) if auswahl else 0
                 n += _vergleich(erwartet, summen[feld], f"summen.{feld}", fehler)
                 if "wert" in summen[feld]:
@@ -717,205 +694,76 @@ async def _anlagenzahlen_pruefen(d: dict, r, g, z: _Zaehlung, e: _Erwartung, feh
                             summen[feld].get("erster_monat") != "%04d-%02d" % gezaehlt[0]:
                         fehler.append(f"summen.{feld}: gezählte Monate {summen[feld].get('monate_gezaehlt')} "
                                       f"ab {summen[feld].get('erster_monat')} gegen SQL {len(gezaehlt)}")
-    # Jahresertrag nach Region: g wirkt, r nicht. Obergruppen je Zeile (Regel 16): ohne g die ganze Community;
-    # mit g die Region(en) der Zeile ohne g und die Größenklasse über alle Regionen.
+    # Jahresertrag nach Region: g wirkt, r nicht.
     _, nur_g = e.filter_zellen(None, g)
 
-    def je(x, mit_g=True):
+    def je(x):
         return sum(v for (rr, kk), v in z.jahresertrag.items()
-                   if rr == x and (not mit_g or nur_g is None or nur_g[0] <= kk <= nur_g[1]))
+                   if rr == x and (nur_g is None or nur_g[0] <= kk <= nur_g[1]))
 
-    je_region = [e.g.Zeile(x, 0, je(x)) for x in e.alle_regionen]
-    alle_n = sum(je(x, False) for x in e.alle_regionen)
-    klasse_n = sum(je(x) for x in e.alle_regionen)
-
-    def ober_je(xs):
-        alle = (alle_n, [])
-        return [alle] if g is None else [(sum(je(x, False) for x in xs), [alle]), (klasse_n, [alle])]
-
-    reihe = e.g.mit_uebrige(je_region)
+    reihe = e.g.mit_uebrige([e.g.Zeile(x, 0, je(x)) for x in e.alle_regionen])
     gezeigt = {zeile["region"]: zeile for zeile in d["jahresertrag_nach_region"]["regionen"]}
     if set(gezeigt) != set(reihe.gezeigt):
         fehler.append("jahresertrag_nach_region: andere Regionen gezeigt")
     for x, zeile in reihe.gezeigt.items():
-        obz = ober_je([x])
-        if zeile.n >= MINDESTGRUPPE and _verborgen_erwartet(zeile.n, obz):
-            verborgen.r16("Jahresertrag nach Region", (g, x))
-        n += _vergleich(zeile.n, gezeigt.get(x), f"jahresertrag.{x}", fehler, obz)
+        n += _vergleich(zeile.n, gezeigt.get(x), f"jahresertrag.{x}", fehler)
     if reihe.uebrige.n:
-        obz = ober_je(reihe.im_rest)
-        if reihe.uebrige.n >= MINDESTGRUPPE and _verborgen_erwartet(reihe.uebrige.n, obz):
-            verborgen.r16("Jahresertrag nach Region", (g, "uebrige"))
-        n += _vergleich(reihe.uebrige.n, d["jahresertrag_nach_region"]["uebrige"], "jahresertrag.uebrige", fehler,
-                        obz)
+        n += _vergleich(reihe.uebrige.n, d["jahresertrag_nach_region"]["uebrige"], "jahresertrag.uebrige", fehler)
     return n
 
 
 def _rest_pruefen(antworten: dict, fehler: list[str]) -> int:
-    """Gesamt minus Gezeigtes je Reihe von Summen: null oder die Zeile «übrige» mit mindestens drei Anlagen (bei der
-    Speicher-Summe mindestens acht, §2 Regel 17).
+    """Gesamt minus Gezeigtes je Reihe von Summen (Regionen und Größenklassen): null oder die Zeile «übrige» mit
+    mindestens drei Anlagen.
 
-    Summen gibt es nur in einer Aufteilung, der Regionen (§2 Regel 4); die Größen-Achse entfällt. Summen aus
-    Monatswerten werden hier nur für einen Monat geprüft. Über mehrere Monate ist jede Summe die Summe einzeln
-    gezeigter Monatszellen (:func:`_zeitachse_pruefen`); Gesamt minus Gezeigtes ist dann die Summe der
+    Summen aus Monatswerten werden hier nur für einen Monat geprüft. Über mehrere Monate ist jede Summe die Summe
+    einzeln gezeigter Monatszellen (:func:`_zeitachse_pruefen`); Gesamt minus Gezeigtes ist dann die Summe der
     Monats-Reste, deren jeder hier je Monat geprüft ist.
     """
-    from dz.gruppen import MINDESTGRUPPE, STATUS_UEBRIGE, SUMME_NEBEN_LAGE_AB
+    from dz.gruppen import MINDESTGRUPPE, STATUS_UEBRIGE
 
     geprueft = 0
     felder = ("anlagen", "kwp", "speicher_kwh", "erzeugt_kwh", "selbst_verbraucht_kwh", "wp_waerme_kwh",
               "wp_strom_kwh", "eauto_km")
     zs = sorted({z for z, _, _ in antworten})
     for z in zs:
-        gesamt = antworten[(z, None, None)]
-        schluessel = [x for x in gesamt["filter"]["optionen"]["regionen"] if x != "uebrige"]
-        gruppe = {x: antworten[(z, x, None)] for x in schluessel}
-        rest = antworten.get((z, "uebrige", None))
-        for feld in felder:
-            if feld in SUMMEN_AUS_MONATEN and gesamt["filter"]["zeitraum"]["art"] != "monat":
+        gesamt = antworten.get((z, None, None))
+        if gesamt is None:
+            continue
+        for achse in ("r", "g"):
+            if achse == "r":
+                schluessel = [x for x in gesamt["filter"]["optionen"]["regionen"] if x != "uebrige"]
+                gruppe = {x: antworten.get((z, x, None)) for x in schluessel}
+                rest = antworten.get((z, "uebrige", None))
+            else:
+                schluessel = [k["g"] for k in gesamt["filter"]["optionen"]["groessen"]]
+                gruppe = {x: antworten.get((z, None, x)) for x in schluessel}
+                rest = None  # die Größenreihe hat keinen wählbaren Rest; ihr Rest steht in jeder Antwort der Reihe
+            if any(a is None for a in gruppe.values()):
                 continue
-            g_wert = gesamt["summen"][feld]
-            if "wert" not in g_wert:
-                continue
-            gezeigt = [a["summen"][feld] for a in gruppe.values() if a["summen"][feld].get("status") != STATUS_UEBRIGE]
-            gezeigt = [w for w in gezeigt if "wert" in w]
-            differenz = g_wert["wert"] - sum(w["wert"] for w in gezeigt)
-            toleranz = 0.05 * (len(gezeigt) + 2) + 1e-9
-            rest_zeilen = [a["summen"][feld] for a in gruppe.values()
-                           if a["summen"][feld].get("status") == STATUS_UEBRIGE]
-            if rest is not None and rest["summen"][feld].get("status") == STATUS_UEBRIGE:
-                rest_zeilen.append(rest["summen"][feld])
-            geprueft += 1
-            if abs(differenz) <= toleranz:
-                continue
-            passend = [w for w in rest_zeilen if abs(w["wert"] - differenz) <= toleranz]
-            # Speicher-Summe (Regel 17): der Rest gehört zu mindestens acht Anlagen, sonst zu mindestens drei.
-            mindest = SUMME_NEBEN_LAGE_AB if feld == "speicher_kwh" else MINDESTGRUPPE
-            if not passend or passend[0]["n"] < mindest:
-                fehler.append(f"{z} r {feld}: Gesamt minus Gezeigtes {differenz:.1f} ohne Zeile «übrige» "
-                              f"ab {mindest} Anlagen")
-    return geprueft
-
-
-# ── Prüfungen aus Schritt A2b (je mit gestelltem Fehler in :func:`_gegenproben`) ─────────────────────────
-
-
-def _mittelwert_pruefen(obj, fehler: list[str], pfad: str = "") -> int:
-    """§2 Regel 4: kein Schlüssel mit «mittelwert» (gleich welcher Schreibung) in irgendeiner Antwort. Zählt Schlüssel."""
-    n = 0
-    if isinstance(obj, dict):
-        for k, v in obj.items():
-            n += 1
-            if "mittelwert" in k.lower():
-                fehler.append(f"{pfad}.{k}: Mittelwert")
-            n += _mittelwert_pruefen(v, fehler, f"{pfad}.{k}")
-    elif isinstance(obj, list):
-        for i, v in enumerate(obj):
-            n += _mittelwert_pruefen(v, fehler, f"{pfad}[{i}]")
-    return n
-
-
-def _summen_g_pruefen(d: dict, g, fehler: list[str]) -> int:
-    """§2 Regel 4: ``summen`` ist ``null``, sobald ``g`` gesetzt ist; ``filter.mit_summen`` sagt dasselbe."""
-    if d["filter"].get("mit_summen") is not (g is None):
-        fehler.append(f"filter.mit_summen {d['filter'].get('mit_summen')} bei g={g}")
-    if g is None:
-        return 0
-    if d["summen"] is not None:
-        fehler.append(f"summen bei g={g}")
-    return 1
-
-
-def _lage_stellen(d: dict) -> dict:
-    """Jede Stelle mit Lagewerten einer Antwort, je Zahlenreihe benannt (gleicher Name = gleiche Zahlenreihe)."""
-    aus = {}
-    for groesse, w in d["monatszahl"].items():
-        if w:
-            for teil in ("zeitraum", "vorjahr"):
-                aus[f"monatszahl.{groesse}.{teil}"] = w[teil]
-    if d["jahresgang"]:
-        for e in d["jahresgang"]["monate"] + d["jahresgang"]["vorjahr_monate"]:
-            aus[f"jahresgang.{e['monat']}"] = e
-    if d["summen"]:
-        aus["summen.speicher_kwh_median"] = d["summen"]["speicher_kwh_median"]
-    for zeile in d["jahresertrag_nach_region"]["regionen"]:   # «übrige» trägt je g andere Regionen: über SQL geprüft
-        aus[f"jahresertrag.{zeile['region']}"] = zeile
-    return aus
-
-
-def _ober_schluessel(z, r, g) -> list:
-    """Obergruppen einer Auswahl als Aufruf-Schlüssel: dieselbe Auswahl mit einem Merkmal weniger — und bei Region und
-    Größe zugleich auch die ganze Community (mehrere Stufen, Regel 16: zeigen Zelle und Community Lagewerte, darf ihr
-    Abstand nicht eins oder zwei sein, gleich ob die Stufe dazwischen gezeigt oder verborgen ist)."""
-    aus = [k for k, gilt in (((z, None, g), r is not None), ((z, r, None), g is not None)) if gilt]
-    return aus + [(z, None, None)] if r is not None and g is not None else aus
-
-
-def _abstand_pruefen(antworten: dict, fehler: list[str], e: _Erwartung | None = None) -> tuple[int, int]:
-    """§2 Regel 16 an den Antworten: kein Paar Gruppe und Obergruppe, das in derselben Zahlenreihe beide Lagewerte
-    trägt und sich um eine oder zwei Anlagen unterscheidet. Obergruppen ohne eigene Antwort (die Größenklasse über
-    alle Regionen und die ganze Community bei «Jahresertrag nach Region») zählt SQL (``e``).
-
-    Ergebnis: (Paare aus zwei Antworten, Zeilen «Jahresertrag nach Region» gegen SQL).
-    """
-    from dz.gruppen import MINDESTGRUPPE
-
-    paare = 0
-    for (z, r, g), d in antworten.items():
-        stellen = _lage_stellen(d)
-        for ok in _ober_schluessel(z, r, g):
-            o = antworten.get(ok)
-            if o is None:
-                continue
-            ostellen = _lage_stellen(o)
-            for pfad, w in stellen.items():
-                ow = ostellen.get(pfad)
-                if "wert" in w and ow is not None and "wert" in ow:
-                    paare += 1
-                    if 0 < ow["n"] - w["n"] < MINDESTGRUPPE:
-                        fehler.append(f"z={z} r={r} g={g} {pfad}: Lagewerte bei Abstand {ow['n'] - w['n']} "
-                                      f"zur Obergruppe {ok[1:]}")
-    zeilen = 0
-    if e is not None:
-        je_g: dict = {}
-        for (z, r, g), d in antworten.items():
-            je_g.setdefault(g, d)   # «Jahresertrag nach Region» hängt nur von g ab
-        for g, d in je_g.items():
-            _, nur_g = e.filter_zellen(None, g)
-
-            def je(x, mit_g=True):
-                return sum(v for (rr, kk), v in e.z.jahresertrag.items()
-                           if rr == x and (not mit_g or nur_g is None or nur_g[0] <= kk <= nur_g[1]))
-
-            reihe = e.g.mit_uebrige([e.g.Zeile(x, 0, je(x)) for x in e.alle_regionen])
-            alle = sum(je(x, False) for x in e.alle_regionen)
-            klasse = sum(je(x) for x in e.alle_regionen)
-            jnr = d["jahresertrag_nach_region"]
-            for zeile in [*jnr["regionen"], *([jnr["uebrige"]] if jnr["uebrige"] else [])]:
-                if "wert" not in zeile:
+            for feld in felder:
+                if feld in SUMMEN_AUS_MONATEN and gesamt["filter"]["zeitraum"]["art"] != "monat":
                     continue
-                xs = reihe.im_rest if zeile["region"] == e.g.UEBRIGE else [zeile["region"]]
-                ober = [alle] if g is None else [sum(je(x, False) for x in xs), klasse, alle]
-                zeilen += 1
-                if any(0 < o - zeile["n"] < MINDESTGRUPPE for o in ober):
-                    fehler.append(f"g={g} jahresertrag.{zeile['region']}: Lagewerte bei Abstand zur Obergruppe {ober}")
-    return paare, zeilen
-
-
-def _regel17_pruefen(d: dict, fehler: list[str]) -> int:
-    """§2 Regel 17: nirgends Summe und Median derselben Größe für eine Gruppe unter acht Anlagen. Zählt Antworten.
-
-    Eine gezeigte Speicher-Summe hat mindestens acht Anlagen; trägt sie die eigene Zeile der Gruppe (nicht «übrige»),
-    hat auch der Median daneben mindestens acht."""
-    from dz.gruppen import STATUS_UEBRIGE, SUMME_NEBEN_LAGE_AB
-
-    if not d["summen"]:
-        return 0
-    s, m = d["summen"]["speicher_kwh"], d["summen"]["speicher_kwh_median"]
-    if "wert" in s and (s["n"] < SUMME_NEBEN_LAGE_AB or (
-            s["status"] != STATUS_UEBRIGE and "wert" in m and m["n"] < SUMME_NEBEN_LAGE_AB)):
-        fehler.append(f"summen.speicher_kwh neben Median: n={s['n']} und {m.get('n')}")
-    return 1
+                g_wert = gesamt["summen"][feld]
+                if "wert" not in g_wert:
+                    continue
+                gezeigt = [a["summen"][feld] for a in gruppe.values()
+                           if a["summen"][feld].get("status") != STATUS_UEBRIGE]
+                gezeigt = [w for w in gezeigt if "wert" in w]
+                differenz = g_wert["wert"] - sum(w["wert"] for w in gezeigt)
+                toleranz = 0.05 * (len(gezeigt) + 2) + 1e-9
+                rest_zeilen = [a["summen"][feld] for a in gruppe.values()
+                               if a["summen"][feld].get("status") == STATUS_UEBRIGE]
+                if rest is not None and rest["summen"][feld].get("status") == STATUS_UEBRIGE:
+                    rest_zeilen.append(rest["summen"][feld])
+                geprueft += 1
+                if abs(differenz) <= toleranz:
+                    continue
+                passend = [w for w in rest_zeilen if abs(w["wert"] - differenz) <= toleranz]
+                if not passend or passend[0]["n"] < MINDESTGRUPPE:
+                    fehler.append(f"{z} {achse} {feld}: Gesamt minus Gezeigtes {differenz:.1f} ohne Zeile «übrige» "
+                                  f"ab drei Anlagen")
+    return geprueft
 
 
 #: Schlüssel, unter denen eine Anlagenzahl ohne Antwortform stehen darf (nachweislich nie unter drei).
@@ -965,16 +813,16 @@ def _werte_pruefen(d: dict, r, z: _Zaehlung, e: _Erwartung, fehler: list[str]) -
         w = d["summen"][feld]
         if "wert" not in w:
             continue
-        regionen, _ = e.zeit_auswahl(feld, [m], r)[m]
+        regionen, _ = e.zeit_auswahl(feld, [m], r, None)[m]
         soll = sum(v[feld] for (rr, _), v in z.monat_summe.get(m, {}).items() if regionen is None or rr in regionen)
         n += 1
         if abs(w["wert"] - soll) > 0.05 + 1e-6:
             fehler.append(f"summen.{feld}: weicht von der eigenen SQL-Summe ab")   # ohne Werte in der Ausgabe
-    for feld, zaehl, schwelle in (("kwp", "anlagen", None), ("speicher_kwh", "speicher", e.g.SUMME_NEBEN_LAGE_AB)):
+    for feld, zaehl in (("kwp", "anlagen"), ("speicher_kwh", "speicher")):
         w = d["summen"][feld]
         if "wert" not in w:
             continue
-        regionen = e.reihe_regionen(z.zellen, zaehl, r, schwelle)
+        regionen, _ = e.reihe_zellen(z.zellen, zaehl, r, None)
         soll = sum(v[feld] for (rr, _), v in z.stamm_summe.items() if regionen is None or rr in regionen)
         n += 1
         if abs(w["wert"] - soll) > 0.05 + 1e-6:
@@ -982,11 +830,68 @@ def _werte_pruefen(d: dict, r, z: _Zaehlung, e: _Erwartung, fehler: list[str]) -
     return n
 
 
-def _gegenproben(antworten: dict, z: _Zaehlung, e: _Erwartung) -> list[tuple[str, bool]]:
-    """Je Prüfung aus A2b ein gestellter Fehler an einer Kopie einer echten Antwort: schlägt die Prüfung an?"""
-    import copy
+def _mittel_pruefen(d: dict, r, g, z: _Zaehlung, e: _Erwartung, fehler: list[str]) -> int:
+    """Durchschnitt gegen ``avg`` in SQL — Stichprobe: Autarkie und Eigenverbrauch eines Monats (Monatszahl) und der
+    Ertrag je kWp jedes Monats im Jahresgang, für die gewählte Gruppe. Toleranz: die Rundung der Antwort."""
+    regionen, klassen = e.filter_zellen(r, g)
 
-    from dz.gruppen import SUMME_NEBEN_LAGE_AB
+    def avg(monat, feld):
+        teile = [v[feld] for (rr, kk), v in z.monat_mittel.get(monat, {}).items()
+                 if (regionen is None or rr in regionen) and (klassen is None or klassen[0] <= kk <= klassen[1])]
+        anzahl = sum(c for _, c in teile)
+        return sum(s_ for s_, _ in teile) / anzahl if anzahl else None
+
+    def pruefe(w, soll, stellen, pfad) -> int:
+        if "mittelwert" not in w:
+            if "wert" in w:
+                fehler.append(f"{pfad}: Lage ohne Durchschnitt")
+            return 0
+        if soll is None or abs(w["mittelwert"] - soll) > 0.5 * 10 ** -stellen + 1e-6:
+            fehler.append(f"{pfad}: Durchschnitt weicht von avg in SQL ab")   # ohne Werte in der Ausgabe
+        return 1
+
+    n = 0
+    zr = d["filter"]["zeitraum"]
+    if zr["art"] == "monat":
+        m = _monat_aus(zr["von"])
+        for feld in ("autarkie_prozent", "eigenverbrauch_prozent"):
+            n += pruefe(d["monatszahl"][feld]["zeitraum"], avg(m, feld), 1, f"monatszahl.{feld}")
+    if d["jahresgang"]:
+        for eintrag in d["jahresgang"]["monate"]:
+            n += pruefe(eintrag, avg(_monat_aus(eintrag["monat"]), "ertrag_je_kwp"), 2, f"jahresgang.{eintrag['monat']}")
+    return n
+
+
+def _ende_pruefen(d: dict, e: _Erwartung, fehler: list[str]) -> int:
+    """Zeitraum-Ende (§2 Regel 11) gegen die eigene Bestimmung aus den SQL-Zählungen: «12 Monate» und das Jahr des
+    Endes enden am letzten nicht vorläufigen Monat und nennen den ausgelassenen Monat; ein einzelner Monat, ein
+    vergangenes Jahr und «Gesamt» lassen nichts aus; kein wählbares Jahr nach dem Ende."""
+    juengster, vorlaeufig, ende = e.ende
+    zr = d["filter"]["zeitraum"]
+    text = "%04d-%02d"
+    ohne = text % juengster if vorlaeufig else None
+    if zr["art"] == "12m":
+        start = (ende[0] - 1, ende[1] + 1) if ende[1] < 12 else (ende[0], 1)
+        soll = (text % start, text % ende, 12, ohne)
+    elif zr["art"] == "jahr" and int(zr["wert"]) == ende[0]:
+        soll = (f"{ende[0]:04d}-01", text % ende, ende[1], ohne if juengster[0] == ende[0] else None)
+    elif zr["art"] == "jahr":
+        soll = (f"{zr['wert']}-01", f"{zr['wert']}-12", 12, None)
+    elif zr["art"] == "gesamt":
+        soll = (zr["von"], text % juengster, zr["monate"], None)
+    else:
+        soll = (zr["wert"], zr["wert"], 1, None)
+    ist = (zr["von"], zr["bis"], zr["monate"], zr.get("ohne_vorlaeufigen_monat", "fehlt"))
+    if ist != soll:
+        fehler.append(f"zeitraum {zr['wert']}: {ist} gegen eigene Bestimmung {soll}")
+    if any(int(j) > ende[0] for j in d["filter"]["optionen"]["jahre"]):
+        fehler.append("optionen.jahre: ein Jahr nach dem Ende ist wählbar")
+    return 1
+
+
+async def _gegenproben(antworten: dict, z: _Zaehlung, e: _Erwartung) -> list[tuple[str, bool]]:
+    """Je Prüfung ein gestellter Fehler an einer Kopie einer echten Antwort: schlägt die Prüfung an?"""
+    import copy
 
     ergebnis: list[tuple[str, bool]] = []
 
@@ -998,62 +903,161 @@ def _gegenproben(antworten: dict, z: _Zaehlung, e: _Erwartung) -> list[tuple[str
     def erste(bedingung):
         return next((k for k, d in antworten.items() if bedingung(k, d)), None)
 
-    k = erste(lambda k, d: d["monatszahl"]["ertrag_je_kwp"] is not None)
+    k = erste(lambda k, d: d["monatszahl"]["ertrag_je_kwp"] is not None and "q1" in d["monatszahl"]["ertrag_je_kwp"][
+        "zeitraum"])
     d = copy.deepcopy(antworten[k])
-    d["monatszahl"]["ertrag_je_kwp"]["mittelwert"] = {"wert": 1.0, "n": 50, "status": "ok"}
-    probe("kein Mittelwert", lambda f: _mittelwert_pruefen(d, f))
-
-    kg = erste(lambda k, d: k[2] is not None)
-    dg = copy.deepcopy(antworten[kg])
-    dg["summen"] = copy.deepcopy(antworten[(kg[0], None, None)]["summen"])
-    probe("summen null bei g", lambda f: _summen_g_pruefen(dg, kg[2], f))
-
-    pfad = "monatszahl.ertrag_je_kwp.zeitraum"
-    kr = erste(lambda k, d: k[1] is not None and k[2] is None and "wert" in _lage_stellen(d).get(pfad, {})
-               and "wert" in _lage_stellen(antworten[(k[0], None, None)]).get(pfad, {}))
-    gemeinschaft = antworten[(kr[0], None, None)]
-    dr = copy.deepcopy(antworten[kr])
-    dr["monatszahl"]["ertrag_je_kwp"]["zeitraum"]["n"] = gemeinschaft["monatszahl"]["ertrag_je_kwp"]["zeitraum"]["n"] - 1
-    probe("Regel 16 (Paar aus zwei Antworten)",
-          lambda f: _abstand_pruefen({(kr[0], None, None): gemeinschaft, kr: dr}, f))
-    kc = erste(lambda k, d: k[1] is not None and k[2] is not None and "wert" in _lage_stellen(d).get(pfad, {})
-               and "wert" in _lage_stellen(antworten[(k[0], None, None)]).get(pfad, {}))
-    gem_c = antworten[(kc[0], None, None)]
-    dc = copy.deepcopy(antworten[kc])
-    dc["monatszahl"]["ertrag_je_kwp"]["zeitraum"]["n"] = gem_c["monatszahl"]["ertrag_je_kwp"]["zeitraum"]["n"] - 2
-    probe("Regel 16 (Zelle gegen Community, mehrere Stufen)",
-          lambda f: _abstand_pruefen({(kc[0], None, None): gem_c, kc: dc}, f))
-    kj = erste(lambda k, d: k[2] is not None and any("wert" in z_ for z_ in d["jahresertrag_nach_region"]["regionen"]))
-    dj = copy.deepcopy(antworten[kj])
-    zeile = next(z_ for z_ in dj["jahresertrag_nach_region"]["regionen"] if "wert" in z_)
-    _, nur_g = e.filter_zellen(None, kj[2])
-    klasse = sum(v for (rr, kk), v in z.jahresertrag.items() if nur_g[0] <= kk <= nur_g[1])
-    zeile["n"] = klasse - 1
-    probe("Regel 16 (Jahresertrag gegen SQL)", lambda f: _abstand_pruefen({kj: dj}, f, e))
-
-    # Regel 17 gegen Regel 5: eine Region mit eigener Speicher-Summe verborgen, ohne sie in den Rest zu legen.
-    kz = erste(lambda k, d: k[1] is not None and k[2] is None and d["summen"]["speicher_kwh"].get("status") == "ok")
-    reihe = {k: v for k, v in antworten.items() if k[0] == kz[0] and k[2] is None}
-    verborgen = copy.deepcopy(reihe[kz])
-    verborgen["summen"]["speicher_kwh"] = {"status": "unter_mindestgruppe"}
-    probe("Rest der Speicher-Summe ab acht", lambda f: _rest_pruefen({**reihe, kz: verborgen}, f))
-
-    ks = erste(lambda k, d: d["summen"] is not None and "wert" in d["summen"]["speicher_kwh_median"])
-    ds = copy.deepcopy(antworten[ks])
-    ds["summen"]["speicher_kwh_median"]["n"] = SUMME_NEBEN_LAGE_AB - 1
-    ds["summen"]["speicher_kwh"] = {"wert": 70.0, "n": SUMME_NEBEN_LAGE_AB - 1, "status": "ok"}
-    probe("Regel 17", lambda f: _regel17_pruefen(ds, f))
+    d["monatszahl"]["ertrag_je_kwp"]["zeitraum"]["n"] = 2
+    probe("kein Wert unter drei", lambda f: _form_pruefen(d, "", f))
+    dq = copy.deepcopy(antworten[k])
+    dq["monatszahl"]["ertrag_je_kwp"]["zeitraum"]["n"] = 4
+    probe("kein Quartil unter fünf", lambda f: _form_pruefen(dq, "", f))
 
     dn = copy.deepcopy(antworten[k])
     dn["kopf"]["vormonat_anlagen"] = 2
     probe("nackte Anlagenzahl", lambda f: _nackt_pruefen(dn, f))
+
+    ka = erste(lambda k, d: k[1] is not None and k[2] is not None and "wert" in d["filter"]["anlagen"])
+    da = copy.deepcopy(antworten[ka])
+    da["filter"]["anlagen"]["n"] += 1
+    fehler_a: list[str] = []
+    await _anlagenzahlen_pruefen(da, ka[1], ka[2], z, e, fehler_a)
+    ergebnis.append(("Anlagenzahl gegen SQL", bool(fehler_a)))
+
+    kb = erste(lambda k, d: k[1] is not None and k[2] is not None)
+    db_ = copy.deepcopy(antworten[kb])
+    db_["summen"] = copy.deepcopy(antworten[(kb[0], kb[1], None)]["summen"])
+    probe("keine Summen bei Region und Größe", lambda f: _summen_rg(db_, kb[1], kb[2], f))
+
+    kg = erste(lambda k, d: k[1] is None and k[2] is not None and d["filter"]["zeitraum"]["art"] == "monat"
+               and "wert" in d["summen"]["kwp"] and d["summen"]["kwp"]["status"] != "uebrige")
+    reihe = {kk: v for kk, v in antworten.items() if kk[0] == kg[0]}
+    falsch = copy.deepcopy(reihe[kg])
+    falsch["summen"]["kwp"]["wert"] += 1.0
+    probe("Größen-Achse der Summen", lambda f: _rest_pruefen({**reihe, kg: falsch}, f))
 
     kw = erste(lambda k, d: k[1] is not None and d["summen"] is not None and d["filter"]["zeitraum"]["art"] == "monat"
                and "wert" in d["summen"]["erzeugt_kwh"])
     dw = copy.deepcopy(antworten[kw])
     dw["summen"]["erzeugt_kwh"]["wert"] += 1.0
     probe("Werte gegen SQL", lambda f: _werte_pruefen(dw, kw[1], z, e, f))
+
+    km = erste(lambda k, d: k[2] is None and d["filter"]["zeitraum"]["art"] == "monat"
+               and "mittelwert" in d["monatszahl"]["autarkie_prozent"]["zeitraum"])
+    dm = copy.deepcopy(antworten[km])
+    dm["monatszahl"]["autarkie_prozent"]["zeitraum"]["mittelwert"] += 1.0
+    probe("Durchschnitt gegen SQL", lambda f: _mittel_pruefen(dm, km[1], km[2], z, e, f))
+
+    kz = erste(lambda k, d: d["filter"]["zeitraum"]["art"] == "12m")
+    dz_ = copy.deepcopy(antworten[kz])
+    dz_["filter"]["zeitraum"]["bis"] = "%04d-%02d" % e.ende[0]
+    probe("Zeitraum-Ende", lambda f: _ende_pruefen(dz_, e, f))
+
+    kt = erste(lambda k, d: d["filter"]["zeitraum"]["art"] == "jahr" and d["summen"] is not None
+               and "wert" in d["summen"]["erzeugt_kwh"] and d["summen"]["erzeugt_kwh"]["monate_gezaehlt"] > 1)
+    zeit = {kk: v for kk, v in antworten.items() if kk[1:] == kt[1:]}
+    dt = copy.deepcopy(zeit[kt])
+    dt["summen"]["erzeugt_kwh"]["wert"] += 1.0
+    probe("Zeitachse (Regel 14)", lambda f: _zeitachse_pruefen({**zeit, kt: dt}, f))
     return ergebnis
+
+
+def _summen_rg(d: dict, r, g, fehler: list[str]) -> int:
+    """Keine Summen bei Region und Größe zugleich (H4); ``filter.mit_summen`` sagt dasselbe."""
+    if r is None or g is None:
+        return 0
+    if d["summen"] is not None or d["filter"].get("mit_summen") is not False:
+        fehler.append(f"summen bei r={r} und g={g}")
+    return 1
+
+
+async def _lage(client, zaehlung: _Zaehlung, erwartung: _Erwartung) -> list[str]:
+    """Route «Lage» über das ganze Raster (Zeiträume × Regionen × Größen); gibt die Fehler zurück, druckt die Zahlen."""
+    basis = f"/{VORSCHAU_PFAD_MESSUNG}/api/dz/lage"
+    fehler: list[str] = []
+    antworten: dict = {}
+    werte = anlagenzahlen = 0
+    zahl = dict.fromkeys(("nackt", "werte", "mittel", "ende", "summen_rg"), 0)
+    start = (await client.get(basis)).json()
+    opt = start["filter"]["optionen"]
+    zs = [*opt["monate"], "12m", *opt["jahre"], "gesamt"]
+    rs = [None, *opt["regionen"]]
+    gs = [None, *(k["g"] for k in opt["groessen"])]
+    for z in zs:
+        for r in rs:
+            for g in gs:
+                params = {k: v for k, v in (("z", z), ("r", r), ("g", g)) if v is not None}
+                antwort = await client.get(basis, params=params)
+                if antwort.status_code != 200:
+                    fehler.append(f"{params}: Status {antwort.status_code}")
+                    continue
+                if antwort.headers.get("x-robots-tag") != "noindex, nofollow":
+                    fehler.append(f"{params}: Kopfzeile fehlt")
+                d = antwort.json()
+                antworten[(z, r, g)] = d
+                vorher = len(fehler)
+                werte += _form_pruefen(d, "", fehler)
+                anlagenzahlen += await _anlagenzahlen_pruefen(d, r, g, zaehlung, erwartung, fehler)
+                zahl["nackt"] += _nackt_pruefen(d, fehler)
+                zahl["mittel"] += _mittel_pruefen(d, r, g, zaehlung, erwartung, fehler)
+                zahl["ende"] += _ende_pruefen(d, erwartung, fehler)
+                zahl["summen_rg"] += _summen_rg(d, r, g, fehler)
+                if g is None:
+                    zahl["werte"] += _werte_pruefen(d, r, zaehlung, erwartung, fehler)
+                for i in range(vorher, len(fehler)):
+                    fehler[i] = f"{params} {fehler[i]}"
+    # §2 Regel 19: ein Monat unter der Mindestgruppe antwortet wie ein Monat ohne Daten (und sein Jahr ebenso).
+    klein = [m for m, v in sorted(zaehlung.monat.items()) if 0 < sum(x["zeilen"] for x in v.values()) < 3]
+    leer_satz = (await client.get(basis, params={"z": "1999-01"})).json().get("detail", "")
+    regel19 = 0
+    for m in klein:
+        text = "%04d-%02d" % m
+        antwort = await client.get(basis, params={"z": text})
+        regel19 += 1
+        if antwort.status_code != 422 or antwort.json().get("detail") != leer_satz.replace("1999-01", text):
+            fehler.append(f"z={text}: Monat unter der Mindestgruppe antwortet anders als ein leerer Monat")
+        if text in opt["monate"]:
+            fehler.append(f"z={text}: Monat unter der Mindestgruppe in filter.optionen.monate")
+    for jahr in sorted({m[0] for m in klein} - {int(j) for j in opt["jahre"]}):
+        regel19 += 1
+        if (await client.get(basis, params={"z": str(jahr)})).status_code != 422:
+            fehler.append(f"z={jahr}: Jahr ohne wählbaren Monat ist wählbar")
+    kopf = start["kopf"]
+    regionen_ohne_xx = len(set(erwartung.alle_regionen) - {erwartung.g.OHNE_ZUORDNUNG})
+    for name, erwartet in (("monatswerte", zaehlung.monatswerte), ("regionen", regionen_ohne_xx)):
+        anlagenzahlen += 1
+        if kopf[name] != erwartet:
+            fehler.append(f"kopf.{name}: {kopf[name]} gegen SQL {erwartet}")
+    anlagenzahlen += _vergleich(sum(v["anlagen"] for v in zaehlung.zellen.values()), kopf["anlagen"], "kopf.anlagen",
+                                fehler)
+    juengster = _monat_aus(kopf["juengster_monat"])
+    vor = (juengster[0] - 1, 12) if juengster[1] == 1 else (juengster[0], juengster[1] - 1)
+    anlagenzahlen += 1
+    erwartet = _summe_zellen(zaehlung.monat.get(juengster, {}), "zeilen", None, None)
+    if kopf["juengster_monat_anlagen"] != erwartet:
+        fehler.append(f"kopf.juengster_monat_anlagen: {kopf['juengster_monat_anlagen']} gegen SQL {erwartet}")
+    anlagenzahlen += _vergleich(_summe_zellen(zaehlung.monat.get(vor, {}), "zeilen", None, None),
+                                kopf["vormonat_anlagen"], "kopf.vormonat_anlagen", fehler)
+    reihen = _rest_pruefen(antworten, fehler)
+    zeitachse = _zeitachse_pruefen(antworten, fehler)
+    gegenproben = await _gegenproben(antworten, zaehlung, erwartung)
+    for name, schlaegt_an in gegenproben:
+        if not schlaegt_an:
+            fehler.append(f"Gegenprobe «{name}»: der gestellte Fehler wird nicht erkannt")
+    print(f"dz lage: {len(antworten)} Aufrufe ({len(zs)} Zeiträume × {len(rs)} Regionen × {len(gs)} Größen), "
+          f"{werte} Werte in der Form geprüft, {anlagenzahlen} Anlagenzahlen gegen SQL, "
+          f"{reihen} Reihen «Gesamt minus Gezeigtes» (Regionen und Größenklassen), {zeitachse} Summen über mehrere "
+          f"Monate gegen ihre Monatszellen; {len(fehler)} Fehler")
+    print(f"  nackte Anlagenzahlen {zahl['nackt']} · Ein-Monats-Summen gegen SQL {zahl['werte']} · Durchschnitt gegen "
+          f"avg in SQL {zahl['mittel']} · Zeitraum-Ende {zahl['ende']} Antworten · keine Summen bei Region und Größe "
+          f"{zahl['summen_rg']} Antworten · Regel 19 {regel19} Monate und Jahre unter der Mindestgruppe")
+    print("  Gegenproben (gestellter Fehler erkannt): "
+          + " · ".join(f"{name} {'ja' if an else 'NEIN'}" for name, an in gegenproben))
+    juengster_e, vorlaeufig_e, ende_e = erwartung.ende
+    print(f"  Kopf: {kopf['anlagen'].get('wert')} Anlagen, {kopf['monatswerte']} Monatswerte, {kopf['regionen']} "
+          f"Regionen, jüngster Monat {kopf['juengster_monat']} mit {kopf['juengster_monat_anlagen']} "
+          f"(Vormonat {kopf['vormonat_anlagen'].get('wert', 'unter 3')}), vorläufig {kopf['vorlaeufig']}; "
+          f"Ende von «12 Monate» und laufendem Jahr {'%04d-%02d' % ende_e}")
+    return fehler
 
 
 async def _dz() -> int:
@@ -1070,105 +1074,15 @@ async def _dz() -> int:
     zaehlung = _Zaehlung(engine)
     await zaehlung.laden()
     erwartung = _Erwartung(zaehlung)
-    basis = f"/{VORSCHAU_PFAD_MESSUNG}/api/dz/lage"
     fehler: list[str] = []
-    antworten: dict = {}
-    verborgen = _Verborgen()
-    werte = anlagenzahlen = 0
-    zahl = dict.fromkeys(("mittelwert", "summen_g", "regel17", "nackt", "werte"), 0)
+    from tools import dz_nachmessung_bkw, dz_nachmessung_pv
+
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url="http://kopie") as client:
-        start = (await client.get(basis)).json()
-        opt = start["filter"]["optionen"]
-        zs = [*opt["monate"], "12m", *opt["jahre"], "gesamt"]
-        rs = [None, *opt["regionen"]]
-        gs = [None, *(k["g"] for k in opt["groessen"])]
-        for z in zs:
-            for r in rs:
-                for g in gs:
-                    params = {k: v for k, v in (("z", z), ("r", r), ("g", g)) if v is not None}
-                    antwort = await client.get(basis, params=params)
-                    if antwort.status_code != 200:
-                        fehler.append(f"{params}: Status {antwort.status_code}")
-                        continue
-                    if antwort.headers.get("x-robots-tag") != "noindex, nofollow":
-                        fehler.append(f"{params}: Kopfzeile fehlt")
-                    d = antwort.json()
-                    antworten[(z, r, g)] = d
-                    vorher = len(fehler)
-                    werte += _form_pruefen(d, "", fehler)
-                    anlagenzahlen += await _anlagenzahlen_pruefen(d, r, g, zaehlung, erwartung, fehler, verborgen)
-                    zahl["mittelwert"] += _mittelwert_pruefen(d, fehler)
-                    zahl["summen_g"] += _summen_g_pruefen(d, g, fehler)
-                    zahl["regel17"] += _regel17_pruefen(d, fehler)
-                    zahl["nackt"] += _nackt_pruefen(d, fehler)
-                    if g is None:
-                        zahl["werte"] += _werte_pruefen(d, r, zaehlung, erwartung, fehler)
-                    for i in range(vorher, len(fehler)):
-                        fehler[i] = f"{params} {fehler[i]}"
-        # §2 Regel 19: ein Monat unter der Mindestgruppe antwortet wie ein Monat ohne Daten (und sein Jahr ebenso).
-        klein = [m for m, v in sorted(zaehlung.monat.items()) if 0 < sum(x["zeilen"] for x in v.values()) < 3]
-        leer_satz = (await client.get(basis, params={"z": "1999-01"})).json().get("detail", "")
-        regel19 = 0
-        for m in klein:
-            text = "%04d-%02d" % m
-            antwort = await client.get(basis, params={"z": text})
-            regel19 += 1
-            if antwort.status_code != 422 or antwort.json().get("detail") != leer_satz.replace("1999-01", text):
-                fehler.append(f"z={text}: Monat unter der Mindestgruppe antwortet anders als ein leerer Monat")
-            if text in opt["monate"]:
-                fehler.append(f"z={text}: Monat unter der Mindestgruppe in filter.optionen.monate")
-        for jahr in sorted({m[0] for m in klein} - {int(j) for j in opt["jahre"]}):
-            regel19 += 1
-            if (await client.get(basis, params={"z": str(jahr)})).status_code != 422:
-                fehler.append(f"z={jahr}: Jahr ohne wählbaren Monat ist wählbar")
-    kopf = start["kopf"]
-    for name, erwartet in (("monatswerte", zaehlung.monatswerte), ("regionen", len(erwartung.alle_regionen))):
-        anlagenzahlen += 1
-        if kopf[name] != erwartet:
-            fehler.append(f"kopf.{name}: {kopf[name]} gegen SQL {erwartet}")
-    anlagenzahlen += _vergleich(sum(v["anlagen"] for v in zaehlung.zellen.values()), kopf["anlagen"], "kopf.anlagen",
-                                fehler)
-    juengster = _monat_aus(kopf["juengster_monat"])
-    vor = (juengster[0] - 1, 12) if juengster[1] == 1 else (juengster[0], juengster[1] - 1)
-    anlagenzahlen += 1
-    erwartet = _summe_zellen(zaehlung.monat.get(juengster, {}), "zeilen", None, None)
-    if kopf["juengster_monat_anlagen"] != erwartet:
-        fehler.append(f"kopf.juengster_monat_anlagen: {kopf['juengster_monat_anlagen']} gegen SQL {erwartet}")
-    anlagenzahlen += _vergleich(_summe_zellen(zaehlung.monat.get(vor, {}), "zeilen", None, None),
-                                kopf["vormonat_anlagen"], "kopf.vormonat_anlagen", fehler)
-    reihen = _rest_pruefen(antworten, fehler)
-    zeitachse = _zeitachse_pruefen(antworten, fehler)
-    paare, jnr_zeilen = _abstand_pruefen(antworten, fehler, erwartung)
-    gegenproben = _gegenproben(antworten, zaehlung, erwartung)
-    for name, schlaegt_an in gegenproben:
-        if not schlaegt_an:
-            fehler.append(f"Gegenprobe «{name}»: der gestellte Fehler wird nicht erkannt")
+        fehler += await _lage(client, zaehlung, erwartung)
+        fehler += await dz_nachmessung_pv.pruefen(client, engine, zaehlung, erwartung, VORSCHAU_PFAD_MESSUNG)
+        fehler += await dz_nachmessung_bkw.pruefen(client, engine, zaehlung, erwartung, VORSCHAU_PFAD_MESSUNG)
     await engine.dispose()
-    dauer = time.monotonic() - beginn
-    print(f"dz: {len(antworten)} Aufrufe ({len(zs)} Zeiträume × {len(rs)} Regionen × {len(gs)} Größen), "
-          f"{werte} Werte in der Form geprüft, {anlagenzahlen} Anlagenzahlen gegen SQL, "
-          f"{reihen} Reihen «Gesamt minus Gezeigtes» (Regionen), {zeitachse} Summen über mehrere Monate gegen ihre "
-          f"Monatszellen; {len(fehler)} Fehler; {dauer:.1f} s")
-    print(f"  A2b: kein Mittelwert {zahl['mittelwert']} Schlüssel · summen null bei g {zahl['summen_g']} Antworten · "
-          f"Regel 16 {paare} Paare Gruppe/Obergruppe mit Lagewerten und {jnr_zeilen} Zeilen «Jahresertrag nach Region» "
-          f"gegen SQL · Regel 17 {zahl['regel17']} Antworten mit Speicher-Summe und -Median · nackte Anlagenzahlen "
-          f"{zahl['nackt']} · Werte gegen SQL {zahl['werte']} Summen · Regel 19 {regel19} Monate und Jahre unter der "
-          f"Mindestgruppe")
-    print("  Gegenproben (gestellter Fehler erkannt): "
-          + " · ".join(f"{name} {'ja' if an else 'NEIN'}" for name, an in gegenproben))
-    print("  An der Kopie verborgen (Stellen, je einmal gezählt): Abstandsregel "
-          + (" · ".join(f"{f} {len(s)}" for f, s in sorted(verborgen.regel16.items())) or "keine")
-          + "; davon nur über mehrere Stufen: "
-          + (" · ".join(f"{f} {len(s_)}" for f, s_ in sorted(verborgen.mehrstufig.items())) or "keine"))
-    speicher = [erwartung.g.Zeile(x, 0, _summe_zellen(zaehlung.zellen, "speicher", {x}, None))
-                for x in erwartung.alle_regionen]
-    rest8 = erwartung.g.mit_uebrige(speicher, erwartung.g.SUMME_NEBEN_LAGE_AB)
-    rest3 = erwartung.g.mit_uebrige(speicher)
-    print(f"  Speicher-Summe (Regel 17, Schwelle acht): {len(rest8.im_rest)} von {len(speicher)} Regionen im Rest "
-          f"(mit der Mindestgruppe wären es {len(rest3.im_rest)}), {len(rest8.gezeigt)} mit eigener Zeile")
-    print(f"  Kopf: {kopf['anlagen'].get('wert')} Anlagen, {kopf['monatswerte']} Monatswerte, {kopf['regionen']} "
-          f"Regionen, jüngster Monat {kopf['juengster_monat']} mit {kopf['juengster_monat_anlagen']} "
-          f"(Vormonat {kopf['vormonat_anlagen'].get('wert', 'unter 3')}), vorläufig {kopf['vorlaeufig']}")
+    print(f"dz: {len(fehler)} Fehler; {time.monotonic() - beginn:.1f} s")
     for f in fehler[:40]:
         print(f"  FEHLER {f}")
     return 0 if not fehler else 1

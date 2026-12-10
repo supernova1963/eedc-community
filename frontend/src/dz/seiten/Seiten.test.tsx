@@ -1,0 +1,155 @@
+// Seiten «Photovoltaik» und «Balkonkraftwerk» an gestellten Antworten (frontend/src/dz/beispiele/gestellt-*.json:
+// erfundene Zahlen, erfundener Stand März 2030 — keine Antwort des Bestands, Bau-Konzept §2 Regel 18). Dass die gestellten
+// Dateien die Form der echten Antwort haben, prüft der Server (backend/tests/test_dz_lage.py).
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { ROUTER_ZUKUNFT, Rahmen } from '../App'
+import bkwKlasse from '../beispiele/gestellt-balkonkraftwerk-klasse.json'
+import bkwVerborgen from '../beispiele/gestellt-balkonkraftwerk-verborgen.json'
+import bkwVorgabe from '../beispiele/gestellt-balkonkraftwerk-vorgabe.json'
+import lageVorgabe from '../beispiele/gestellt-lage-vorgabe.json'
+import pvRegion from '../beispiele/gestellt-photovoltaik-region.json'
+import pvVerborgen from '../beispiele/gestellt-photovoltaik-verborgen.json'
+import pvVorgabe from '../beispiele/gestellt-photovoltaik-vorgabe.json'
+
+const abrufe: string[] = []
+let antwortJe: (url: string) => unknown = () => ({})
+
+beforeEach(() => {
+  abrufe.length = 0
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    abrufe.push(url)
+    return new Response(JSON.stringify(antwortJe(url)), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  }))
+})
+afterEach(() => vi.unstubAllGlobals())
+
+function oeffnen(adresse: string, antwort: (url: string) => unknown) {
+  antwortJe = antwort
+  render(
+    <MemoryRouter initialEntries={[adresse]} future={ROUTER_ZUKUNFT}>
+      <Rahmen />
+    </MemoryRouter>,
+  )
+}
+
+/** Seitentext mit gewöhnlichen Leerzeichen (vor Einheiten und in Tausendern stehen geschützte). */
+const text = () => (document.body.textContent ?? '').replace(/[  ]/g, ' ')
+const flaeche = (titel: string) => screen.getByRole('heading', { name: titel }).closest('section') as HTMLElement
+const titelDerFlaechen = () => Array.from(document.querySelectorAll('h2.pt')).map((h) => h.textContent)
+
+describe('Seite «Photovoltaik»', () => {
+  it('Vorgabe: jede Fläche, Durchschnitt unter dem Median, keine größte Anlage, Kopf und Regionen aus der Antwort', async () => {
+    oeffnen('/photovoltaik', () => pvVorgabe)
+    expect(await screen.findByText('Jahresertrag, Median')).toBeInTheDocument()
+    expect(titelDerFlaechen()).toEqual([
+      'Verteilung des Jahresertrags', 'Jahresertrag nach Ausrichtung', 'Ertrag gegen langjähriges Soll', 'Sonnenjahr 2030',
+      'Anlagengröße', 'Jahresertrag nach Jahr der Inbetriebnahme',
+    ])
+    expect(text()).toContain('Durchschnitt 930 · 90 Anlagen')       // Kachel Jahresertrag
+    expect(text()).toContain('Durchschnitt 12,0 · 100 Anlagen')     // Kachel Anlagengröße
+    expect(text()).toContain('häufigste Ausrichtung Süd · 40 Anlagen')
+    expect(text()).toContain('Bester Monat 2030')
+    expect(text()).not.toMatch(/Größte|Höchst|kleinste/i)
+    expect(text()).not.toContain('Tageskalender')
+    expect(screen.getByRole('link', { name: /eedc Community/ })).toBeInTheDocument()
+    expect(text()).toContain('Regionen 8')
+    // Ausrichtung: nur Zeilen mit Wert, absteigend nach Median; der Satz zu den fehlenden.
+    const ausrichtung = flaeche('Jahresertrag nach Ausrichtung')
+    expect(Array.from(ausrichtung.querySelectorAll('.hrow .nm')).map((n) => n.textContent)).toEqual(
+      ['Süd', 'Süd-West', 'Süd-Ost', 'West', 'Gemischt', 'Ost-West'])
+    expect(within(ausrichtung).getByText('Ausrichtungen mit weniger als 3 Anlagen fehlen.')).toBeInTheDocument()
+    // Monatsraster: Feld je Monat, leere Felder, vorläufiger Monat gekennzeichnet, sieben Stufen.
+    const raster = flaeche('Ertrag gegen langjähriges Soll')
+    expect(raster.querySelectorAll('.hc')).toHaveLength(48)
+    expect(raster.querySelector('[data-monat="2027-01"]')?.className).toContain('leer')
+    expect(raster.querySelector('[data-monat="2030-03"]')?.className).toContain('vorlaeufig')
+    expect(raster.querySelector('[data-monat="2028-06"]')?.className).toContain('s4')   // 110 % → Stufe «bis 110»
+    expect(raster.querySelectorAll('.ramp i')).toHaveLength(7)
+    expect(abrufe).toEqual(['/api/dz/photovoltaik'])
+  })
+
+  it('Region über «12 Monate»: Zeitraum-Satz ohne den vorläufigen Monat, Säulen der Region', async () => {
+    oeffnen('/photovoltaik?z=12m&r=NW&b=bis-800', () => pvRegion)
+    expect(await screen.findByText('Jahresertrag, Median')).toBeInTheDocument()
+    expect(text()).toContain('12 Monate: März 2029 bis Februar 2030. Der März 2030 ist noch vorläufig und zählt hier noch nicht.')
+    expect(text()).toContain('Zahl der Anlagen je Klasse, kWp — Nordrhein-Westfalen')
+    expect(document.querySelectorAll('[data-markiert="ja"]')).toHaveLength(0)
+    // Jede Seite sendet nur ihre eigenen Filter: `b` bleibt in der Adresse, geht aber nicht in den Abruf.
+    expect(abrufe).toEqual(['/api/dz/photovoltaik?z=12m&r=NW'])
+  })
+
+  it('Verborgene Werte: «weniger als 3 Anlagen», markierte Säule der gewählten Größe', async () => {
+    oeffnen('/photovoltaik?r=NW&g=7-10', () => pvVerborgen)
+    expect(await screen.findByText('Jahresertrag, Median')).toBeInTheDocument()
+    const groesse = flaeche('Anlagengröße')
+    const markiert = groesse.querySelectorAll('[data-markiert="ja"]')
+    expect(markiert).toHaveLength(1)
+    expect(markiert[0].getAttribute('title')).toContain('bis 10')
+    expect(text()).toContain('Die Säulen zeigen alle Größen; die gewählte Größe ist hervorgehoben.')
+    expect(within(flaeche('Jahresertrag nach Ausrichtung')).getAllByText('Süd')).toHaveLength(1)
+    // Jahr ohne Wert im Sonnenjahr, Felder ohne Wert im Raster, «Davon hochgerechnet» verborgen.
+    expect(text()).toContain('weniger als 3 Anlagen')
+    expect(flaeche('Ertrag gegen langjähriges Soll').querySelectorAll('.hc.leer').length).toBeGreaterThan(20)
+    expect(text()).toContain('Photovoltaik · Nordrhein-Westfalen')
+  })
+})
+
+describe('Seite «Balkonkraftwerk»', () => {
+  it('Vorgabe: jede Fläche, Durchschnitt der Erzeugung je Gerät, kein höchster Monatswert', async () => {
+    oeffnen('/balkonkraftwerk', () => bkwVorgabe)
+    expect(await screen.findByText('Anlagen mit Balkonkraftwerk')).toBeInTheDocument()
+    expect(titelDerFlaechen()).toEqual([
+      'Erzeugung je Monat', 'Verbreitung nach Region', 'Ertrag je kWp: Balkon gegen Dach', 'Allein oder zusätzlich', 'Nach Größe',
+    ])
+    expect(text()).toContain('25 von 100 Anlagen')
+    expect(text()).toContain('Erzeugt im März 2030')
+    expect(text()).toContain('Durchschnitt 42,0 · 15 Anlagen')   // Erzeugung je Gerät
+    expect(text()).toContain('enthält der gemeldete Ertrag dessen Erzeugung')
+    expect(text()).not.toMatch(/Höchst|Was davon im Haus|Rechnet es sich/i)
+    // Erzeugung je Monat: drei Säulen 2030
+    expect(flaeche('Erzeugung je Monat').querySelectorAll('.col')).toHaveLength(3)
+    // Verbreitung: verborgene Region als «weniger als 3 Anlagen»
+    expect(within(flaeche('Verbreitung nach Region')).getByText('weniger als 3 Anlagen')).toBeInTheDocument()
+    // Filterzeile: Zeitraum und Klasse der Modulleistung, keine Region und keine Größe
+    expect(screen.getByRole('combobox', { name: 'Modulleistung' })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Region' })).toBeNull()
+    expect(abrufe).toEqual(['/api/dz/balkonkraftwerk'])
+  })
+
+  it('Klasse über «12 Monate»: nur `z` und `b` gehen in den Abruf, markierte Klasse, Zeitraum-Satz', async () => {
+    oeffnen('/balkonkraftwerk?z=12m&b=bis-800&r=NW&g=7-10', () => bkwKlasse)
+    expect(await screen.findByText('Anlagen mit Balkonkraftwerk')).toBeInTheDocument()
+    expect(abrufe).toEqual(['/api/dz/balkonkraftwerk?z=12m&b=bis-800'])
+    expect(text()).toContain('12 Monate: März 2029 bis Februar 2030. Der März 2030 ist noch vorläufig und zählt hier noch nicht.')
+    const zeile = flaeche('Nach Größe').querySelector('.hrow.hervor .nm')
+    expect(zeile?.textContent).toBe('bis 800 Wp')
+    expect(text()).toContain('Balkonkraftwerk · Module bis 800 Wp')
+  })
+
+  it('Verborgene Werte: Lücken in den Säulen mit «weniger als 3 Anlagen»', async () => {
+    oeffnen('/balkonkraftwerk?b=ueber-2000', () => bkwVerborgen)
+    expect(await screen.findByText('Anlagen mit Balkonkraftwerk')).toBeInTheDocument()
+    const saeulen = flaeche('Erzeugung je Monat')
+    expect(saeulen.querySelectorAll('.col.luecke')).toHaveLength(2)
+    expect(within(saeulen).getByText('Säulen ohne Balken: weniger als 3 Anlagen.')).toBeInTheDocument()
+    expect(document.querySelector('.segbar')).toBeNull()   // «nur Balkonkraftwerk» verborgen: kein Teilbalken
+  })
+})
+
+describe('Navigation', () => {
+  it('Lage · Photovoltaik · Balkonkraftwerk; ein Wechsel behält die Adresse, jede Seite sendet ihre Filter', async () => {
+    oeffnen('/?z=12m&r=NW', (url) => (url.includes('photovoltaik') ? pvRegion : url.includes('balkon') ? bkwKlasse : lageVorgabe))
+    expect(await screen.findByText('Installierte Leistung')).toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: 'Themen' })
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Lage', 'Photovoltaik', 'Balkonkraftwerk'])
+    await act(async () => fireEvent.click(within(nav).getByRole('link', { name: 'Photovoltaik' })))
+    expect(await screen.findByText('Jahresertrag, Median')).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Photovoltaik' })).toHaveClass('on')
+    await act(async () => fireEvent.click(within(nav).getByRole('link', { name: 'Balkonkraftwerk' })))
+    expect(await screen.findByText('Anlagen mit Balkonkraftwerk')).toBeInTheDocument()
+    expect(abrufe).toEqual(['/api/dz/lage?z=12m&r=NW', '/api/dz/photovoltaik?z=12m&r=NW', '/api/dz/balkonkraftwerk?z=12m'])
+  })
+})

@@ -1,15 +1,18 @@
-"""Route «Lage» der neuen Seite (``api/dz.py``) mit Filter, Bestand und Antwortform — «Community-Site: Neu», A1.
+"""Routen der neuen Seite (``api/dz.py``: «Lage», ``api/dz_photovoltaik.py``, ``api/dz_balkonkraftwerk.py``) mit Filter,
+Bestand und Antwortform — «Community-Site: Neu», A1 bis A3.
 
 Gefahren über den Vorschau-Pfad einer eigenen App (``dz/vorschau.richte_vorschau_ein``) gegen die
 SQLite-Testdatenbank. Geprüft wird, was ein Anwender sähe:
 
 * **Unter der Mindestgruppe steht nicht in der Antwort** — die rohe Antwort wird nach den Werten der einen
   kleinen Anlage durchsucht, nicht nur ein Feld (Gegenprobe: mit drei solchen Anlagen stehen sie drin).
-* Summen nur ohne Filter und je Region, kein Mittelwert (§2 Regel 4), unbekannte Werte 422, Zeile «übrige» bei
-  abgefragter Gruppe (§2 Regel 5); ein Monat unter der Mindestgruppe ist nicht wählbar (§2 Regel 19).
-* Abstandsregel (§2 Regel 16) und Summe neben Median erst ab acht Anlagen (§2 Regel 17).
-* Monatszahl über mehrere Monate nur mit vollständigen Anlagen, bei ``gesamt`` ``null`` (§2 Regel 11);
-  Autarkie und Eigenverbrauch nur bei einem Monat (§2 Regel 13); Quartile erst ab fünf.
+* Einfache Regel (Bau-Konzept §2): Summen ohne Filter, je Region und je Größenklasse, nicht bei beiden zugleich;
+  Durchschnitt in jeder Lage; eine Lage ab drei Anlagen, ohne Abstandsregel und ohne eigene Schwelle für eine
+  Summe neben einem Median. Unbekannte Werte 422, Zeile «übrige» bei abgefragter Gruppe (§2 Regel 5); ein Monat
+  unter der Mindestgruppe ist nicht wählbar (§2 Regel 19).
+* Monatszahl über mehrere Monate nur mit vollständigen Anlagen, bei ``gesamt`` ``null`` (§2 Regel 11); «12 Monate»
+  und das laufende Jahr enden am letzten nicht vorläufigen Monat; Autarkie und Eigenverbrauch nur bei einem Monat
+  (§2 Regel 13); Quartile erst ab fünf. ``kopf.regionen`` ohne «ohne Zuordnung».
 * Unmögliche Mengen zählen nicht (``core/mengen_plausibel``, je ein Fall Regel W und V).
 * Die gestellten Beispieldateien der Oberfläche haben die Form einer echten Antwort (§2 Regel 18).
 """
@@ -34,9 +37,10 @@ PFAD = "testpfad-vorschau-0001"
 _NR = iter(range(1, 10**6))
 
 
-async def _anlage(db, *, region="NW", kwp=10.0, speicher_kwh=None, monate=None, **ausstattung) -> Anlage:
-    a = Anlage(anlage_hash=f"{next(_NR):064x}", region=region, kwp=kwp, ausrichtung="süd", neigung_grad=30,
-               installation_jahr=2020, speicher_kwh=speicher_kwh, **ausstattung)
+async def _anlage(db, *, region="NW", kwp=10.0, speicher_kwh=None, monate=None, ausrichtung="süd",
+                  installation_jahr=2020, **ausstattung) -> Anlage:
+    a = Anlage(anlage_hash=f"{next(_NR):064x}", region=region, kwp=kwp, ausrichtung=ausrichtung, neigung_grad=30,
+               installation_jahr=installation_jahr, speicher_kwh=speicher_kwh, **ausstattung)
     db.add(a)
     await db.flush()
     for (jahr, monat), felder in (monate or {}).items():
@@ -55,9 +59,9 @@ async def rufe(db, tmp_path):
 
     app.dependency_overrides[get_db] = _db
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-        async def _rufe(query: str = "") -> httpx.Response:
+        async def _rufe(query: str = "", route: str = "lage") -> httpx.Response:
             bestand.zuruecksetzen()  # Daten ändern sich im Test
-            return await client.get(f"/{PFAD}/api/dz/lage{query}")
+            return await client.get(f"/{PFAD}/api/dz/{route}{query}")
 
         yield _rufe
     bestand.zuruecksetzen()
@@ -73,14 +77,18 @@ def _pruefe_form(obj, pfad="") -> int:
     gezaehlt = 0
     if isinstance(obj, dict):
         for k in obj:
-            assert not any(w in k.lower() for w in ("max", "min_", "hoechst", "kleinst", "mittelwert")), (pfad, k)
-        if obj.get("status") == "unter_mindestgruppe":
-            assert set(obj) - {"monat", "region"} == {"status"}, pfad   # nur die Beschriftung daneben
+            assert not any(w in k.lower() for w in ("max", "min_", "hoechst", "kleinst")), (pfad, k)
+        if obj.get("status") == "unter_mindestgruppe":   # nur die Beschriftung daneben
+            assert set(obj) - {"monat", "region", "regionen", "klasse", "name", "ausrichtung", "jahr", "bis"} == {
+                "status"}, pfad
         if "wert" in obj and "n" in obj:
             assert obj["n"] >= 3, pfad
             gezaehlt += 1
         if "q1" in obj or "q3" in obj:
             assert obj["n"] >= 5, pfad
+            assert "mittelwert" in obj, pfad   # jede Lage trägt den Durchschnitt
+        if "mittelwert" in obj:
+            assert obj["n"] >= 3, pfad
         for k, v in obj.items():
             gezaehlt += _pruefe_form(v, f"{pfad}.{k}")
     elif isinstance(obj, list):
@@ -138,42 +146,55 @@ async def test_unter_mindestgruppe_steht_nicht_in_der_antwort(db, rufe):
     assert by.status_code == 200
     assert _steht_drin(by.text, "98.76") and _steht_drin(by.text, "33.3")
     mz = by.json()["monatszahl"]
-    assert mz["ertrag_je_kwp"]["zeitraum"] == {"wert": 98.76, "n": 3, "status": "ok"}
-    assert mz["autarkie_prozent"]["zeitraum"] == {"wert": 33.3, "n": 3, "status": "ok"}
+    assert mz["ertrag_je_kwp"]["zeitraum"] == {"wert": 98.76, "mittelwert": 98.76, "n": 3, "status": "ok"}
+    assert mz["autarkie_prozent"]["zeitraum"] == {"wert": 33.3, "mittelwert": 33.3, "n": 3, "status": "ok"}
     assert by.json()["summen"]["eauto_km"] == {"wert": 12727.2, "n": 3, "status": "ok",
                                                "monate_gezaehlt": 1, "erster_monat": "2024-02"}
 
 
 @pytest.mark.asyncio
-async def test_summen_nur_community_und_region_uebrige_und_422(db, rufe):
-    """§2 Regel 4: Summen ohne Filter und je Region (auch «uebrige»); mit ``g`` keine; nirgends ein Mittelwert."""
+async def test_summen_je_region_und_groesse_uebrige_und_422(db, rufe):
+    """Einfache Regel: Summen ohne Filter, je Region (auch «uebrige») und je Größenklasse — als Zeile ihrer Reihe mit
+    «übrige» (Regel 5); bei Region und Größe zugleich keine Summen, nur Lagewerte (H4). Jede Lage trägt den
+    Durchschnitt."""
     await _welt_lage(db)
-    # Größe gewählt, mit und ohne Region: keine Summe, kein Mittelwert; der Median bleibt.
-    for query in ("?z=2024-02&r=NW&g=bis-10", "?z=2024-02&g=bis-10", "?z=2024-02&g=ueber-10", "?z=12m&g=bis-10"):
-        mit_g = await rufe(query)
-        assert mit_g.json()["summen"] is None and "mittelwert" not in mit_g.text, query
-        assert mit_g.json()["filter"]["mit_summen"] is False, query
+    # Region und Größe zugleich: keine Summe; Median und Durchschnitt bleiben.
+    for query in ("?z=2024-02&r=NW&g=bis-10", "?z=12m&r=uebrige&g=ueber-10"):
+        beide = (await rufe(query)).json()
+        assert beide["summen"] is None and beide["filter"]["mit_summen"] is False, query
     frei = (await rufe("?z=2024-02&r=NW&g=bis-10")).json()
     assert frei["monatszahl"]["ertrag_je_kwp"]["zeitraum"]["wert"] == 10.0
+    assert frei["monatszahl"]["ertrag_je_kwp"]["zeitraum"]["mittelwert"] == 10.0
     assert frei["filter"]["anlagen"] == {"wert": 5, "n": 5, "status": "ok"}   # Gruppengröße als eigenes Feld
-    # Ohne Filter und je Region: Summen, kein Mittelwert.
+    # Größe allein: Summen der Größenreihe; die zusammengelegte Klasse trägt ihren Status.
+    klein = (await rufe("?z=2024-02&g=bis-10")).json()
+    assert klein["filter"]["mit_summen"] is True
+    assert klein["summen"]["anlagen"] == {"wert": 5, "n": 5, "status": "zusammengelegt"}   # «bis 10» = drei Rohklassen
+    gross = (await rufe("?z=2024-02&g=ueber-10")).json()
+    assert {"g": "ueber-10", "name": "über 10 kWp", "status": "zusammengelegt"} in gross["filter"]["optionen"]["groessen"]
+    assert gross["summen"]["anlagen"] == {"wert": 4, "n": 4, "status": "zusammengelegt"}
+    assert gross["summen"]["kwp"] == {"wert": 72.5, "n": 4, "status": "zusammengelegt"}
+    assert gross["summen"]["eauto_km"]["wert"] == 7242.4 and gross["summen"]["eauto_km"]["n"] == 4
+    assert "q1" not in gross["monatszahl"]["ertrag_je_kwp"]["zeitraum"]   # vier Anlagen: nur Median, Durchschnitt
+    assert gross["monatszahl"]["ertrag_je_kwp"]["zeitraum"]["mittelwert"] == 28.44   # (3 × 5,0 + 98,76) ÷ 4
+    # Gegenprobe Größen-Achse: Gesamt minus gezeigte Klassen ist null — jede Klasse hat ihre eigene Zeile.
+    alle = (await rufe("?z=2024-02")).json()["summen"]
+    assert alle["kwp"]["wert"] - klein["summen"]["kwp"]["wert"] - gross["summen"]["kwp"]["wert"] == 0
+    # Je Region: Summen, und der Durchschnitt in jeder Lage.
     nw = (await rufe("?z=2024-02&r=NW")).json()
     assert nw["filter"]["mit_summen"] is True and nw["filter"]["anlagen"] == {"wert": 5, "n": 5, "status": "ok"}
     assert nw["summen"]["anlagen"] == {"wert": 5, "n": 5, "status": "ok"}
     assert set(nw["monatszahl"]["ertrag_je_kwp"]) == {"zeitraum", "vorjahr"}
     for z in ("", "?z=2024-02", "?z=12m", "?z=2024", "?z=gesamt"):
-        assert "mittelwert" not in (await rufe(z)).text, z
+        antwort = (await rufe(z)).json()
+        for zeile in [*antwort["jahresertrag_nach_region"]["regionen"], *(antwort["jahresgang"] or {}).get("monate", [])]:
+            assert "wert" not in zeile or "mittelwert" in zeile, (z, zeile)
     # Die Zeile «übrige»: HE (3) ist nachgerückt, damit BY (1) nicht als Gesamt minus Gezeigtes erscheint.
     rest = (await rufe("?z=2024-02&r=uebrige")).json()["summen"]
     assert rest["anlagen"] == {"wert": 4, "n": 4, "status": "uebrige"}
     gesamt = (await rufe("?z=2024-02")).json()["summen"]
     assert gesamt["eauto_km"]["wert"] - nw["summen"]["eauto_km"]["wert"] == rest["eauto_km"]["wert"]
     assert (await rufe("?z=2024-02&r=uebrige")).json()["filter"]["anlagen"] == {"wert": 4, "n": 4, "status": "ok"}
-    # Zusammengelegte Klasse: der Status steht in der Filterzeile; Summen gibt es dort keine.
-    gross = (await rufe("?z=2024-02&g=ueber-10")).json()
-    assert {"g": "ueber-10", "name": "über 10 kWp", "status": "zusammengelegt"} in gross["filter"]["optionen"]["groessen"]
-    assert gross["summen"] is None and gross["filter"]["anlagen"] == {"wert": 4, "n": 4, "status": "ok"}
-    assert "q1" not in gross["monatszahl"]["ertrag_je_kwp"]["zeitraum"]   # vier Anlagen: nur Median
     # Unbekannte Werte: 422 mit deutschem Satz.
     for query in ("z=2023-13", "z=2030", "z=morgen", "r=BY", "r=HE", "r=ZZ", "g=7-10", "g=alle"):
         antwort = await rufe(f"?{query}")
@@ -206,15 +227,17 @@ async def test_monatszahl_zeitraeume_und_quartile(db, rufe):
     assert maerz["kopf"]["juengster_monat_anlagen"] == 6
     assert maerz["monatszahl"]["ertrag_je_kwp"]["zeitraum"]["n"] == 6
     assert maerz["monatszahl"]["ertrag_je_kwp"]["vorjahr"] == {"status": "unter_mindestgruppe"}
-    assert maerz["monatszahl"]["autarkie_prozent"]["zeitraum"] == {"wert": 15.0, "n": 4, "status": "ok"}
+    assert maerz["monatszahl"]["autarkie_prozent"]["zeitraum"] == {"wert": 15.0, "mittelwert": 15.0, "n": 4,
+                                                                    "status": "ok"}
     april = (await rufe("?z=2024-04")).json()["monatszahl"]["autarkie_prozent"]["zeitraum"]
-    assert (april["n"], april["q1"], april["wert"], april["q3"]) == (6, 12.5, 25.0, 37.5)
+    assert (april["n"], april["q1"], april["wert"], april["q3"], april["mittelwert"]) == (6, 12.5, 25.0, 37.5, 25.0)
     mai = (await rufe("?z=2024-05")).json()["monatszahl"]["eigenverbrauch_prozent"]["zeitraum"]
-    assert mai == {"wert": 71.0, "n": 3, "status": "ok"}
+    assert mai == {"wert": 71.0, "mittelwert": 71.0, "n": 3, "status": "ok"}
 
     for z in ("2024", "12m"):
         mz = (await rufe(f"?z={z}")).json()["monatszahl"]
-        assert mz["ertrag_je_kwp"]["zeitraum"] == {"wert": 120.0, "n": 5, "status": "ok", "q1": 120.0, "q3": 120.0}
+        assert mz["ertrag_je_kwp"]["zeitraum"] == {"wert": 120.0, "mittelwert": 120.0, "n": 5, "status": "ok",
+                                                  "q1": 120.0, "q3": 120.0}
         assert mz["autarkie_prozent"] is None and mz["eigenverbrauch_prozent"] is None
     gesamt = (await rufe("?z=gesamt")).json()["monatszahl"]
     assert gesamt == {"ertrag_je_kwp": None, "autarkie_prozent": None, "eigenverbrauch_prozent": None}
@@ -306,125 +329,270 @@ async def test_summen_ueber_mehrere_monate_nur_gezeigte_monatszellen(db, rufe):
     assert (await rufe("?z=2023-12")).status_code == 200 and (await rufe("?z=2023")).status_code == 200
 
 
-#: Abstandsregel: je Monat (Autarkie) die Zahl der NW-Anlagen mit 20 kWp (B) und der HE-Anlagen (C) mit Wert.
-#: Die fünf NW-Anlagen mit 10 kWp (A) haben jeden Monat einen Wert.
-_ABSTAND = {1: (0, 0), 2: (1, 0), 3: (2, 3), 4: (3, 1), 5: (3, 2), 6: (3, 3)}
-
-
 @pytest.mark.asyncio
-async def test_abstandsregel_je_obergruppe(db, rufe, monkeypatch):
-    """§2 Regel 16: eine Gruppe zeigt in einer Zahlenreihe Lagewerte nur, wenn keine Obergruppe dort eine oder zwei
-    Anlagen mehr hat. Klassen: «bis 10 kWp» (A und C, zehn Anlagen) · «über 10 kWp» (B, fünf).
+async def test_lage_ab_drei_ohne_abstandsregel_und_speicher_summe_ab_drei(db, rufe):
+    """Einfache Regel: eine Lage erscheint, sobald die Gruppe in der Zahlenreihe drei Anlagen hat — auch wenn die ganze
+    Community dort nur eine oder zwei mehr hat (Regel 16 entfällt). Die Speicher-Summe entsteht wie jede Summe:
+    Reihe mit «übrige» an der Mindestgruppe, neben ihrem Median (Regel 17 entfällt).
 
-    Monat (B, C) · Zelle NW × bis 10 (5) gegen NW (5 + B) und bis 10 (5 + C) · NW gegen Community (5 + B + C) ·
-    bis 10 gegen Community: Abstand 0 und 3 zeigen, 1 und 2 nicht.
+    Welt: NW drei Anlagen mit 10 kWp und Autarkie, HE fünf mit 20 kWp, im Monat k davon mit Autarkie (k = 0 … 3).
     """
-    for gruppe, region, kwp in (("A", "NW", 10.0), ("B", "NW", 20.0), ("C", "HE", 10.0)):
-        for i in range(5):
-            monate = {}
-            for m, (b, c) in _ABSTAND.items():
-                hat = gruppe == "A" or (gruppe == "B" and i < b) or (gruppe == "C" and i < c)
-                monate[(2024, m)] = {"autarkie_prozent": 10.0 * (i + 1)} if hat else {}
-            await _anlage(db, region=region, kwp=kwp, monate=monate)
-
-    def aut(query):
-        return rufe(query)
-
-    erwartet = {   # Monat: (Zelle, NW, bis 10) gezeigt?
-        1: (True, True, True),     # Abstände 0 · 0 · 0
-        2: (False, True, False),   # Zelle–NW 1; NW–Community 0; bis 10–Community 1
-        3: (False, True, False),   # Zelle–NW 2, Zelle–bis 10 3; NW–Community 3; bis 10–Community 2
-        4: (False, False, True),   # Zelle–bis 10 1; NW–Community 1; bis 10–Community 3
-        5: (False, False, True),   # Zelle–bis 10 2; NW–Community 2; bis 10–Community 3
-        6: (True, True, True),     # Abstände 3 · 3 · 3
-    }
-    for m, (zelle, nw, klasse) in erwartet.items():
-        z = f"z=2024-{m:02d}"
-        for query, gezeigt in ((f"?{z}&r=NW&g=bis-10", zelle), (f"?{z}&r=NW", nw), (f"?{z}&g=bis-10", klasse)):
-            w = (await aut(query)).json()["monatszahl"]["autarkie_prozent"]["zeitraum"]
-            if gezeigt:
-                assert "wert" in w and w["n"] >= 5, (query, w)
-            else:
-                assert w == {"status": "unter_mindestgruppe"}, (query, w)
-        # Ohne Filter gibt es keine Obergruppe; der Ertrag (alle 15 mit Wert) ist nie betroffen.
-        alle = (await aut(f"?{z}")).json()["monatszahl"]
-        assert "wert" in alle["autarkie_prozent"]["zeitraum"]
-        assert "wert" in (await aut(f"?{z}&r=NW&g=bis-10")).json()["monatszahl"]["ertrag_je_kwp"]["zeitraum"]
-
-    # Gegenprobe: ohne die Abstandsregel zeigen alle diese Gruppen ihre Lagewerte (sie haben je mindestens fünf).
-    from dz import antwort as antwort_modul
-
-    monkeypatch.setattr(antwort_modul, "lagewerte_erlaubt", lambda n, ober=(): True)
-    for m in (2, 3, 4, 5):
-        z = f"z=2024-{m:02d}"
-        for query in (f"?{z}&r=NW&g=bis-10", f"?{z}&r=NW", f"?{z}&g=bis-10"):
-            assert "wert" in (await aut(query)).json()["monatszahl"]["autarkie_prozent"]["zeitraum"], query
-
-
-@pytest.mark.asyncio
-async def test_summe_neben_median_erst_ab_acht(db, rufe):
-    """§2 Regel 17: Summe der Speicherkapazität neben ihrem Median erst ab acht Anlagen — eine Region darunter steht
-    in der Reihe der Speicher-Summe im Rest (Schwelle acht, Nachrücken); ihr Median bleibt ihr eigener."""
-    m = {(2024, 1): {}}
-    for _ in range(5):
-        await _anlage(db, region="NW", speicher_kwh=10.0, monate=m)
-    # Fünf Anlagen mit Speicher in der ganzen Community: der Rest erreicht acht nie — keine Summe, nur der Median.
-    alle = (await rufe("?z=2024-01")).json()["summen"]
-    assert alle["speicher_kwh"] == {"status": "unter_mindestgruppe"} and alle["speicher_kwh_median"]["n"] == 5
-    for _ in range(2):
-        await _anlage(db, region="NW", speicher_kwh=10.0, monate=m)
-    for region, anzahl, kwh in (("HE", 10, 5.0), ("BY", 12, 1.0)):
-        for _ in range(anzahl):
-            await _anlage(db, region=region, speicher_kwh=kwh, monate=m)
-    # NW (7) in den Rest; Rest 7 < 8 → HE (10) rückt nach; BY (12) steht selbst.
-    nw = (await rufe("?z=2024-01&r=NW")).json()["summen"]
-    assert nw["speicher_kwh"] == {"wert": 120.0, "n": 17, "status": "uebrige"}
-    assert nw["speicher_kwh_median"] == {"wert": 10.0, "n": 7, "status": "ok", "q1": 10.0, "q3": 10.0}
-    assert nw["anlagen"] == {"wert": 7, "n": 7, "status": "ok"}   # andere Summen: Schwelle drei
-    assert (await rufe("?z=2024-01&r=HE")).json()["summen"]["speicher_kwh"]["status"] == "uebrige"
-    by = (await rufe("?z=2024-01&r=BY")).json()["summen"]
-    assert by["speicher_kwh"] == {"wert": 12.0, "n": 12, "status": "ok"} and by["speicher_kwh_median"]["n"] == 12
-    # Gesamt minus Gezeigtes ist die Zeile «übrige» (17 Anlagen), nicht die Summe der sieben NW-Anlagen.
-    gesamt = (await rufe("?z=2024-01")).json()["summen"]["speicher_kwh"]
-    assert gesamt["wert"] - by["speicher_kwh"]["wert"] == nw["speicher_kwh"]["wert"] != 70.0
-    # Gegenprobe: mit der achten Anlage steht NW selbst, Summe und Median nebeneinander.
-    await _anlage(db, region="NW", speicher_kwh=10.0, monate=m)
-    nw = (await rufe("?z=2024-01&r=NW")).json()["summen"]
-    assert nw["speicher_kwh"] == {"wert": 80.0, "n": 8, "status": "ok"}
-    assert nw["speicher_kwh_median"]["n"] == 8
-
-
-@pytest.mark.asyncio
-async def test_abstandsregel_mehrere_stufen(db, rufe):
-    """§2 Regel 16, mehrere Stufen: Zelle NW × «bis 15» = NW = «bis 15» (drei Anlagen mit Autarkie), die ganze
-    Community hat k mehr (HE, 20 kWp, k von fünf mit Autarkie). Bei k = 1 oder 2 sind NW und «bis 15» verborgen
-    (Abstand zur Community), und die Zelle mit Abstand 0 zu beiden auch — sonst zeigte sie deren Werte."""
     for i in range(3):
-        await _anlage(db, region="NW", kwp=10.0,
+        await _anlage(db, region="NW", kwp=10.0, speicher_kwh=4.0,
                       monate={(2024, m): {"autarkie_prozent": 10.0 * (i + 1)} for m in range(1, 5)})
     for i in range(5):
-        await _anlage(db, region="HE", kwp=20.0,
+        await _anlage(db, region="HE", kwp=20.0, speicher_kwh=6.0 if i < 3 else None,
                       monate={(2024, m): ({"autarkie_prozent": 50.0} if i < k else {}) for m, k in
                               ((1, 0), (2, 1), (3, 2), (4, 3))})
     klassen = [k["g"] for k in (await rufe("?z=2024-01")).json()["filter"]["optionen"]["groessen"]]
     assert klassen == ["bis-15", "ueber-15"]
-    for monat, gezeigt in ((1, True), (2, False), (3, False), (4, True)):
+    for monat in (1, 2, 3, 4):
         z = f"z=2024-{monat:02d}"
         for query in (f"?{z}&r=NW&g=bis-15", f"?{z}&r=NW", f"?{z}&g=bis-15"):
             w = (await rufe(query)).json()["monatszahl"]["autarkie_prozent"]["zeitraum"]
-            assert ("wert" in w) is gezeigt, (query, w)
-    # Gegenprobe: nur eine Stufe gezählt (Obergruppen ohne ihre eigenen) zeigte die Zelle bei k = 1 und 2.
+            # Gegenprobe zur aufgehobenen Abstandsregel: bei k = 1 und 2 (Abstand zur Community eins oder zwei) stand
+            # hier «unter_mindestgruppe»; jetzt zeigt jede dieser Gruppen ihre drei Werte.
+            assert w == {"wert": 20.0, "mittelwert": 20.0, "n": 3, "status": "ok"}, (query, w)
+    # Speicher: NW (3) und HE (3) je eigene Zeile, Summe neben dem Median, auch unter acht Anlagen.
+    nw = (await rufe("?z=2024-01&r=NW")).json()["summen"]
+    assert nw["speicher_kwh"] == {"wert": 12.0, "n": 3, "status": "ok"}
+    assert nw["speicher_kwh_median"] == {"wert": 4.0, "mittelwert": 4.0, "n": 3, "status": "ok"}
+    he = (await rufe("?z=2024-01&r=HE")).json()["summen"]["speicher_kwh"]
+    assert he == {"wert": 18.0, "n": 3, "status": "ok"}
+    alle = (await rufe("?z=2024-01")).json()["summen"]
+    assert alle["speicher_kwh"]["wert"] == nw["speicher_kwh"]["wert"] + he["wert"]
     from dz import gruppen
 
-    assert gruppen.lagewerte_erlaubt(3, [3, 3]) and not gruppen.lagewerte_erlaubt(
-        3, [gruppen.Obergruppe(3, (gruppen.Obergruppe(4),)), gruppen.Obergruppe(3, (gruppen.Obergruppe(4),))])
+    assert not any(hasattr(gruppen, n) for n in ("SUMME_NEBEN_LAGE_AB", "lagewerte_erlaubt", "Obergruppe"))
+
+
+@pytest.mark.asyncio
+async def test_zeitraum_endet_am_letzten_nicht_vorlaeufigen_monat(db, rufe):
+    """§2 Regel 11 (Gernot 10.12.2026): «12 Monate» und das laufende Jahr enden am letzten nicht vorläufigen Monat;
+    der jüngste Monat bleibt als einzelner Monat wählbar, «Gesamt» reicht bis zu ihm. Liegt das Ende im Vorjahr
+    (vorläufiger Januar), ist das Jahr nicht wählbar."""
+    # Zehn Anlagen 2021-01 … 2021-10, im November vier: November vorläufig (4 < 8), Ende Oktober.
+    for i in range(10):
+        monate = {(2021, m): {"ertrag_kwh": 100.0} for m in range(1, 11)}
+        if i < 4:
+            monate[(2021, 11)] = {"ertrag_kwh": 50.0}
+        await _anlage(db, kwp=10.0, monate=monate)
+    vorl = (await rufe("?z=12m")).json()
+    assert vorl["kopf"]["juengster_monat"] == "2021-11" and vorl["kopf"]["vorlaeufig"] is True
+    zr = vorl["filter"]["zeitraum"]
+    assert (zr["von"], zr["bis"], zr["monate"], zr["ohne_vorlaeufigen_monat"]) == ("2020-11", "2021-10", 12, "2021-11")
+    jahr = (await rufe("?z=2021")).json()["filter"]["zeitraum"]
+    assert (jahr["von"], jahr["bis"], jahr["ohne_vorlaeufigen_monat"]) == ("2021-01", "2021-10", "2021-11")
+    # Zehn Anlagen haben jeden Monat Januar bis Oktober — mit dem November wären es vier gewesen (unter fünf: ohne
+    # Quartile); die Monatszahl trägt alle zehn.
+    assert (await rufe("?z=2021")).json()["monatszahl"]["ertrag_je_kwp"]["zeitraum"]["n"] == 10
+    # Unverändert: ohne z der jüngste Monat, «Gesamt» bis zu ihm, kein ausgelassener Monat.
+    for query, bis in (("", "2021-11"), ("?z=2021-11", "2021-11"), ("?z=gesamt", "2021-11")):
+        zr = (await rufe(query)).json()["filter"]["zeitraum"]
+        assert zr["bis"] == bis and zr["ohne_vorlaeufigen_monat"] is None, query
+    # Gegenprobe: mit vier weiteren Novembern (8 von 10) ist der November nicht vorläufig — Ende November.
+    for _ in range(4):
+        await _anlage(db, kwp=10.0, monate={(2021, 11): {"ertrag_kwh": 50.0}})
+    fertig = (await rufe("?z=12m")).json()
+    assert fertig["kopf"]["vorlaeufig"] is False
+    zr = fertig["filter"]["zeitraum"]
+    assert (zr["bis"], zr["ohne_vorlaeufigen_monat"]) == ("2021-11", None)
+    assert (await rufe("?z=2021")).json()["filter"]["zeitraum"]["bis"] == "2021-11"
+
+
+@pytest.mark.asyncio
+async def test_vorlaeufiger_januar_jahr_nicht_waehlbar_und_regionen_ohne_xx(db, rufe):
+    """Vorläufiger Januar: das Ende liegt im Vorjahr, das neue Jahr ist nicht wählbar (422), «12 Monate» endet im
+    Dezember. Dazu ``kopf.regionen`` ohne «ohne Zuordnung» (XX) — die Region selbst bleibt wählbar."""
+    for i in range(6):
+        monate = {(2018, 12): {}}
+        if i < 3:
+            monate[(2019, 1)] = {}
+        await _anlage(db, region="XX" if i < 3 else "NW", monate=monate)
+    a = (await rufe("?z=12m")).json()
+    assert (a["kopf"]["juengster_monat"], a["kopf"]["vorlaeufig"]) == ("2019-01", True)
+    assert (a["filter"]["zeitraum"]["bis"], a["filter"]["zeitraum"]["ohne_vorlaeufigen_monat"]) == ("2018-12", "2019-01")
+    assert a["filter"]["optionen"]["jahre"] == ["2018"] and "2019-01" in a["filter"]["optionen"]["monate"]
+    antwort = await rufe("?z=2019")
+    assert antwort.status_code == 422 and "keine Daten" in antwort.json()["detail"]
+    assert (await rufe("?z=2019-01")).status_code == 200   # als einzelner Monat wählbar
+    assert (await rufe("?z=2018")).json()["filter"]["zeitraum"]["ohne_vorlaeufigen_monat"] is None
+    # Regionen: NW und XX im Bestand, gezählt wird eine.
+    assert a["kopf"]["regionen"] == 1
+    assert "XX" in a["filter"]["optionen"]["regionen"]
+    # Gegenprobe: eine Anlage in einer weiteren Region zählt mit.
+    await _anlage(db, region="HE", monate={(2018, 12): {}})
+    assert (await rufe("")).json()["kopf"]["regionen"] == 2
+
+
+# ── Seiten «Photovoltaik» und «Balkonkraftwerk» (Schritt A3) ──────────────────────────────────────────────
+
+
+def _letzte_monate(anzahl: int) -> list[tuple[int, int]]:
+    """Die ``anzahl`` jüngsten abgeschlossenen Monate, aufsteigend (der laufende Monat zählt nie)."""
+    from core.spez_ertrag import jetzt_utc
+
+    jahr, monat = jetzt_utc()
+    i = jahr * 12 + monat - 1
+    return [((i - k) // 12, (i - k) % 12 + 1) for k in range(anzahl, 0, -1)]
+
+
+def _t(m: tuple[int, int]) -> str:
+    return f"{m[0]:04d}-{m[1]:02d}"
+
+
+@pytest.mark.asyncio
+async def test_photovoltaik_flaechen(db, rufe):
+    """Photovoltaik: Säulen folgen dem Filter und werden zusammengelegt · Ausrichtung bei zwei und drei Anlagen · Quote
+    nur mit Soll über null · Jahres-Quote nur mit jedem Monat · Inbetriebnahme-Jahre zusammengelegt · kein «max»/«min».
+
+    Jahresertrag = 12 Monate Ertrag ÷ kWp (``core/spez_ertrag``, gemessen). Welt: NW 4 × 960 (süd, 2021, Quote 100) und
+    1 × 1 200 (ost, 2022, Quote 125); HE 2 × 660 (süd-west, 2025, Quote 110) und 1 × 660 (ost, 2025, Soll 0 im jüngsten
+    Monat); BY 1 × 960 (west, 2010, ohne Soll).
+    """
+    m12 = _letzte_monate(12)
+
+    def monate(ertrag, soll, ohne_soll_am_ende=False):
+        return {m: {"ertrag_kwh": ertrag, "soll_ertrag_kwh": 0.0 if ohne_soll_am_ende and m == m12[-1] else soll}
+                for m in m12}
+
+    for _ in range(4):
+        await _anlage(db, region="NW", kwp=10.0, installation_jahr=2021, monate=monate(800.0, 800.0))
+    await _anlage(db, region="NW", kwp=10.0, ausrichtung="ost", installation_jahr=2022, monate=monate(1000.0, 800.0))
+    for _ in range(2):
+        await _anlage(db, region="HE", kwp=20.0, ausrichtung="süd-west", installation_jahr=2025,
+                      monate=monate(1100.0, 1000.0))
+    await _anlage(db, region="HE", kwp=20.0, ausrichtung="ost", installation_jahr=2025,
+                  monate=monate(1100.0, 1000.0, ohne_soll_am_ende=True))
+    await _anlage(db, region="BY", kwp=5.0, ausrichtung="west", installation_jahr=2010, monate=monate(400.0, None))
+
+    antwort = await rufe("", "photovoltaik")
+    assert antwort.status_code == 200 and antwort.headers["x-robots-tag"] == "noindex, nofollow"
+    pv = antwort.json()
+    assert _pruefe_form(pv) > 30   # Wert ab drei, Quartile ab fünf, Durchschnitt in jeder Lage, kein «max»/«min»
+    kz = pv["kennzahlen"]
+    # Durchschnitt (5 × 960 + 1 200 + 3 × 660) ÷ 9 = 886,7 — das Mittel der Werte je Anlage, nicht Σ Ertrag ÷ Σ kWp.
+    assert kz["jahresertrag"]["lage"] == {"wert": 960, "mittelwert": 887, "n": 9, "status": "ok", "q1": 660, "q3": 960}
+    assert kz["jahresertrag"]["davon_hochgerechnet"] == {"status": "unter_mindestgruppe"}   # null hochgerechnet
+    assert kz["haeufigste_ausrichtung"] == {"wert": 4, "n": 4, "status": "ok", "ausrichtung": "süd"}
+    assert kz["bester_monat"]["monat"][:4] == str(m12[-1][0]) and kz["bester_monat"]["n"] == 9
+    # Säulen ohne Filter: «bis 900» (3) und «über 900» (6); mit r=NW eine Säule «alle» (5) — sie folgen dem Filter.
+    saeulen = [(k["klasse"], k["n"], k["status"]) for k in pv["verteilung_jahresertrag"]["klassen"]]
+    assert saeulen == [("bis-900", 3, "zusammengelegt"), ("ueber-900", 6, "zusammengelegt")]
+    nw = (await rufe("?r=NW", "photovoltaik")).json()
+    assert [(k["klasse"], k["n"]) for k in nw["verteilung_jahresertrag"]["klassen"]] == [("alle", 5)]
+    # Ausrichtung: «ost» hat zwei Anlagen — die Zeile ist verborgen; mit der dritten erscheint sie.
+    zeilen = {z["ausrichtung"]: z for z in pv["nach_ausrichtung"]}
+    assert list(zeilen)[:3] == ["süd", "süd-ost", "süd-west"] and len(zeilen) == 11   # Reihenfolge aus schemas.py
+    assert zeilen["ost"] == {"ausrichtung": "ost", "status": "unter_mindestgruppe"}
+    assert zeilen["süd"] == {"ausrichtung": "süd", "wert": 960, "mittelwert": 960, "n": 4, "status": "ok"}
+    # Quote gegen Soll: im jüngsten Monat ohne die Anlage mit Soll 0 und ohne die ohne Soll (7), im Monat davor 8.
+    soll = pv["ertrag_gegen_soll"]
+    zellen = {z["monat"]: z for z in soll["monate"]}
+    assert zellen[_t(m12[-1])]["n"] == 7 and zellen[_t(m12[-2])]["n"] == 8
+    assert zellen[_t(m12[-1])]["wert"] == 100.0 and zellen[_t(m12[-1])]["mittelwert"] == 106.4   # (400+125+220) ÷ 7
+    # Jahres-Quote: nur Anlagen mit Ertrag und Soll in jedem Monat des Jahres bis zum Ende — die Anlage mit Soll 0
+    # im jüngsten Monat fehlt im Jahr des jüngsten Monats.
+    jahr = next(j for j in soll["jahre"] if j["jahr"] == m12[-1][0])
+    assert (jahr["bis"], jahr["n"], jahr["wert"]) == (_t(m12[-1]), 7, 100.0)
+    assert soll["bester_monat"]["monat"][:4] == str(m12[-1][0])
+    # Inbetriebnahme: 2010 … 2025, zusammengelegt an den neun Anlagen — «bis 2021» (5) und «ab 2022» (4).
+    assert [(z["klasse"], z["name"], z["lage"]["n"]) for z in pv["nach_inbetriebnahme"]] == [
+        ("bis-2021", "bis 2021", 5), ("ab-2022", "ab 2022", 4)]
+    # Anlagengröße: ohne g keine Markierung; mit g die Säulen der gewählten Klasse.
+    assert pv["anlagengroesse"]["markiert"] == []
+    klasse = pv["filter"]["optionen"]["groessen"][0]["g"]
+    mit_g = (await rufe(f"?g={klasse}", "photovoltaik")).json()
+    assert mit_g["anlagengroesse"]["markiert"] and mit_g["anlagengroesse"]["klassen"] == pv["anlagengroesse"]["klassen"]
+    # Gegenprobe Ausrichtung: mit der dritten «ost»-Anlage ist die Zeile gezeigt.
+    await _anlage(db, region="NW", kwp=10.0, ausrichtung="ost", installation_jahr=2022, monate=monate(1000.0, 800.0))
+    ost = {z["ausrichtung"]: z for z in (await rufe("", "photovoltaik")).json()["nach_ausrichtung"]}["ost"]
+    assert (ost["n"], ost["wert"]) == (3, 1200)
+    # Unbekannte Filter: 422 wie auf «Lage».
+    assert (await rufe("?g=gibt-es-nicht", "photovoltaik")).status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_balkonkraftwerk_flaechen(db, rufe):
+    """Balkonkraftwerk: Monatszelle der Summe bei zwei und drei Anlagen · Regel 11 · Linie «Dach» ohne Anlagen mit
+    Balkonkraftwerk · Verbreitung verbirgt unter drei · «nur Balkonkraftwerk» am Grenzfall · unbekanntes ``b`` 422.
+
+    Welt (zwölf Monate, Ertrag in jedem): NW sechs Geräte, SN zwei, HE vier (eines ohne Modulleistung), dazu Dächer
+    ohne Balkonkraftwerk (NW 1, HE 2, SN 2). Im drittjüngsten Monat melden nur zwei Geräte eine Erzeugung, im
+    zweitjüngsten drei.
+    """
+    m12 = _letzte_monate(12)
+
+    async def geraet(region, kwp, bkw_wp, nr):
+        def bkw(m):
+            if m == m12[-3] and nr > 2:
+                return None
+            if m == m12[-2] and nr > 3:
+                return None
+            return 40.0
+        await _anlage(db, region=region, kwp=kwp, bkw_wp=bkw_wp, hat_balkonkraftwerk=True,
+                      monate={m: {"ertrag_kwh": 40.0, "bkw_erzeugung_kwh": bkw(m)} for m in m12})
+
+    # nur Balkonkraftwerk: 0,8 kWp bei 800 Wp; 0,8 bei 750 Wp (gerundet 0,8); 0,6 bei 600 Wp — zusätzlich: 10,8 bei
+    # 800 Wp, 0,9 bei 850 Wp (Grenzfall: 0,85 gerundet 0,8), 5,0 bei 2 100 Wp, 3,0 bei 1 600 Wp, 4,0 bei 1 800 Wp.
+    for nr, (region, kwp, wp) in enumerate([("NW", 0.8, 800), ("NW", 0.8, 800), ("NW", 0.8, 800), ("NW", 10.8, 800),
+                                            ("NW", 0.8, 750), ("NW", 5.0, 2100), ("HE", 0.9, 850), ("HE", 0.8, None),
+                                            ("HE", 3.0, 1600), ("HE", 4.0, 1800), ("SN", 0.6, 600),
+                                            ("SN", 0.6, 600)], start=1):
+        await geraet(region, kwp, wp, nr)
+    for region, anzahl in (("NW", 1), ("HE", 2), ("SN", 2)):
+        for _ in range(anzahl):
+            await _anlage(db, region=region, kwp=10.0, monate={m: {"ertrag_kwh": 1000.0} for m in m12})
+
+    a = (await rufe("", "balkonkraftwerk")).json()
+    assert _pruefe_form(a) > 20
+    assert [k["b"] for k in a["filter"]["optionen"]["klassen"]] == ["bis-800", "ueber-800"]
+    assert a["filter"]["anlagen"] == {"wert": 12, "n": 12, "status": "ok"} and "r" not in a["filter"]
+    assert a["kennzahlen"]["anteil"] == {"wert": 70.6, "n": 12, "status": "ok", "von": 17}
+    # Monatszelle der Summe: zwei Geräte verborgen, drei gezeigt.
+    zwei = (await rufe(f"?z={_t(m12[-3])}", "balkonkraftwerk")).json()["kennzahlen"]["erzeugt_kwh"]
+    drei = (await rufe(f"?z={_t(m12[-2])}", "balkonkraftwerk")).json()["kennzahlen"]["erzeugt_kwh"]
+    assert zwei == {"status": "unter_mindestgruppe"}
+    assert drei == {"wert": 120.0, "n": 3, "status": "ok", "monate_gezaehlt": 1, "erster_monat": _t(m12[-2])}
+    # «12 Monate»: die Summe zählt elf Monate (ohne den mit zwei Geräten); je Gerät nur Geräte mit jedem Monat
+    # (Regel 11) — das sind zwei, also verborgen; im einzelnen Monat zählen alle mit Wert.
+    zwoelf = (await rufe("?z=12m", "balkonkraftwerk")).json()["kennzahlen"]
+    assert zwoelf["erzeugt_kwh"]["monate_gezaehlt"] == 11
+    assert zwoelf["erzeugung_je_geraet"]["zeitraum"] == {"status": "unter_mindestgruppe"}
+    juengster = (await rufe(f"?z={_t(m12[-1])}", "balkonkraftwerk")).json()["kennzahlen"]
+    assert juengster["erzeugung_je_geraet"]["zeitraum"]["n"] == 12
+    assert juengster["ertrag_je_kwp"]["zeitraum"]["n"] == 11   # ohne das Gerät ohne Modulleistung
+    assert (await rufe("?z=gesamt", "balkonkraftwerk")).json()["kennzahlen"]["erzeugung_je_geraet"] is None
+    # Linie «Dach»: nur die fünf Anlagen ohne Balkonkraftwerk (je 100 kWh/kWp) — die Geräte (50 kWh/kWp) zählen nicht.
+    monat = {z["monat"]: z for z in a["balkon_gegen_dach"]["monate"]}[_t(m12[-1])]
+    assert monat["dach"] == {"wert": 100.0, "mittelwert": 100.0, "n": 5, "status": "ok", "q1": 100.0, "q3": 100.0}
+    assert monat["balkon"]["n"] == 11
+    # Verbreitung: NW 6 von 7, HE 4 von 6 gezeigt; SN 2 von 4 verborgen.
+    verb = {z["region"]: z for z in a["verbreitung_nach_region"]["regionen"]}
+    assert verb["NW"] == {"region": "NW", "wert": 85.7, "n": 6, "status": "ok", "von": 7}
+    assert verb["SN"] == {"region": "SN", "status": "unter_mindestgruppe"}
+    # Nach Größe und «nur Balkonkraftwerk» am Grenzfall (0,9 kWp bei 850 Wp ist zusätzlich).
+    assert [(k["klasse"], k["n"]) for k in a["nach_groesse"]["klassen"]] == [("bis-800", 7), ("ueber-800", 4)]
+    assert a["nach_groesse"]["ohne_angabe"] == {"status": "unter_mindestgruppe"}
+    aoz = a["allein_oder_zusaetzlich"]
+    assert (aoz["nur_balkonkraftwerk"]["n"], aoz["zusaetzlich"]["n"]) == (6, 5)
+    from dz.gruppen import nur_balkonkraftwerk
+
+    assert nur_balkonkraftwerk(0.8, 750) and not nur_balkonkraftwerk(0.9, 850) and nur_balkonkraftwerk(0.9, 900)
+    # Mit b: Gruppe der Klasse; markiert; Dach unverändert.
+    gross = (await rufe("?b=ueber-800", "balkonkraftwerk")).json()
+    assert gross["filter"]["anlagen"]["n"] == 4 and gross["nach_groesse"]["markiert"] == "ueber-800"
+    assert {z["monat"]: z for z in gross["balkon_gegen_dach"]["monate"]}[_t(m12[-1])]["dach"]["n"] == 5
+    # Unbekannte Klasse und r/g: 422 bzw. nicht gelesen.
+    assert (await rufe("?b=bis-2000", "balkonkraftwerk")).status_code == 422
+    assert (await rufe("?r=NW&g=x", "balkonkraftwerk")).status_code == 200
 
 
 # ── Gestellte Beispieldateien der Oberfläche (§2 Regel 18) ─────────────────────────────────────────────
 
 _BEISPIELE = Path(__file__).resolve().parents[2] / "frontend" / "src" / "dz" / "beispiele"
 #: Schlüssel einer Wert-Form (``dz/antwort.py``); alles andere an einem Wert ist seine Beschriftung (monat, region …).
-_WERT_SCHLUESSEL = {"status", "wert", "n", "q1", "q3", "monate_gezaehlt", "erster_monat", "von"}
+_WERT_SCHLUESSEL = {"status", "wert", "mittelwert", "n", "q1", "q3", "monate_gezaehlt", "erster_monat", "von"}
 
 
 def _gestalt(obj):
@@ -444,37 +612,51 @@ def _gestalt(obj):
 async def test_gestellte_beispiele_haben_die_form_der_antwort(db, rufe):
     """Die gestellten Antworten der Oberfläche (erfundene Zahlen, Regel 18) haben genau die Form einer echten Antwort.
 
-    Echt heißt: die Route an einer SQLite-Testwelt — nicht die Kopie. Je Datei derselbe Fall (Vorgabe · Region über
-    ein Jahr · Region und Größe · «Gesamt»); verglichen werden Schlüssel und Art der Blätter, nicht die Werte. Dazu
-    hält jede gestellte Datei die Antwortform selbst ein (``_pruefe_form``: Wert ab drei, Quartile ab fünf, kein
-    Mittelwert, kein Höchst- oder Kleinstwert).
+    Echt heißt: die Route an einer SQLite-Testwelt — nicht die Kopie. Je Datei derselbe Fall (je Seite: Vorgabe · mit
+    Filter, etwa Region über «12 Monate» ohne den vorläufigen Monat · Region und Größe oder ein Fall mit verborgenen
+    Werten · auf «Lage» «Gesamt»); verglichen werden Schlüssel und Art der Blätter, nicht die Werte. Dazu
+    hält jede gestellte Datei die Antwortform selbst ein (``_pruefe_form``: Wert ab drei, Quartile ab fünf, Durchschnitt
+    in jeder Lage, kein Höchst- oder Kleinstwert).
     """
     from core.spez_ertrag import jetzt_utc
 
     jahr, monat = jetzt_utc()
     letzte = [((jahr * 12 + monat - 1 - k) // 12, (jahr * 12 + monat - 1 - k) % 12 + 1) for k in range(14, 0, -1)]
     felder = dict(eigenverbrauch_kwh=50.0, eauto_km=100.0, autarkie_prozent=50.0, eigenverbrauch_prozent=70.0,
-                  wp_stromverbrauch_kwh=10.0, wp_heizwaerme_kwh=30.0, netzbezug_kwh=200.0)
+                  wp_stromverbrauch_kwh=10.0, wp_heizwaerme_kwh=30.0, netzbezug_kwh=200.0, soll_ertrag_kwh=90.0)
+    # Den jüngsten Monat melden nur die fünf aus NW: er ist «vorläufig» (5 von 14), «12 Monate» lässt ihn aus. Die
+    # fünf aus NW haben ein Balkonkraftwerk.
     for region, kwp, anzahl in (("NW", 10.0, 5), ("BY", 20.0, 5), ("HE", 10.0, 3), ("BE", 10.0, 1)):
         for _ in range(anzahl):
-            await _anlage(db, region=region, kwp=kwp, speicher_kwh=10.0, monate={m: felder for m in letzte})
-    faelle = {"vorgabe": "", "region": f"?z={letzte[-1][0]}&r=NW", "region-und-groesse": "?r=NW&g=bis-10",
-              "gesamt": "?z=gesamt"}
-    assert sorted(p.name for p in _BEISPIELE.iterdir()) == sorted(f"gestellt-lage-{n}.json" for n in faelle)
-    for name, query in faelle.items():
-        echt = (await rufe(query)).json()
-        gestellt = json.loads((_BEISPIELE / f"gestellt-lage-{name}.json").read_text())
-        assert _gestalt(gestellt) == _gestalt(echt), name
-        assert _pruefe_form(gestellt) > 10, name
-        assert gestellt["kopf"]["stand"].startswith("2030"), name   # erkennbar erfundener Stand
-    # Gegenprobe: ein fehlendes Feld und ein Mittelwert ändern die Form.
+            monate = letzte if region == "NW" else letzte[:-1]
+            mit = dict(felder, bkw_erzeugung_kwh=20.0) if region == "NW" else felder
+            await _anlage(db, region=region, kwp=kwp, speicher_kwh=10.0, monate={m: mit for m in monate},
+                          hat_balkonkraftwerk=region == "NW", bkw_wp=800.0 if region == "NW" else None)
+    faelle = {
+        "lage": {"vorgabe": "", "region": "?z=12m&r=NW", "region-und-groesse": "?r=NW&g=bis-10", "gesamt": "?z=gesamt"},
+        "photovoltaik": {"vorgabe": "", "region": "?z=12m&r=NW", "verborgen": "?r=NW&g=bis-10"},
+        "balkonkraftwerk": {"vorgabe": "", "klasse": "?z=12m&b=alle", "verborgen": f"?z={letzte[0][0]:04d}-"
+                                                                                 f"{letzte[0][1]:02d}&b=alle"},
+    }
+    assert sorted(p.name for p in _BEISPIELE.iterdir()) == sorted(
+        f"gestellt-{route}-{n}.json" for route, je in faelle.items() for n in je)
+    for route, je in faelle.items():
+        for name, query in je.items():
+            echt = await rufe(query, route)
+            assert echt.status_code == 200, (route, name, echt.text)
+            gestellt = json.loads((_BEISPIELE / f"gestellt-{route}-{name}.json").read_text())
+            assert _gestalt(gestellt) == _gestalt(echt.json()), (route, name)
+            assert _pruefe_form(gestellt) > 10, (route, name)
+            assert gestellt["kopf"]["stand"].startswith("2030"), (route, name)   # erkennbar erfundener Stand
+    # Gegenprobe: ein fehlendes Feld und ein Höchstwert ändern die Form.
     gestellt = json.loads((_BEISPIELE / "gestellt-lage-vorgabe.json").read_text())
     echt = _gestalt((await rufe("")).json())
     ohne = json.loads(json.dumps(gestellt))
+    assert _gestalt(gestellt) == echt
     del ohne["filter"]["anlagen"]
     assert _gestalt(ohne) != echt
     mit = json.loads(json.dumps(gestellt))
-    mit["monatszahl"]["ertrag_je_kwp"]["mittelwert"] = {"wert": 1.0, "n": 50, "status": "ok"}
+    mit["monatszahl"]["ertrag_je_kwp"]["max_anlage"] = {"wert": 1.0, "n": 50, "status": "ok"}
     assert _gestalt(mit) != echt
     with pytest.raises(AssertionError):
         _pruefe_form(mit)
