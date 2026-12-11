@@ -11,7 +11,8 @@ Gerufen von ``main.py``:
   relativ ab, ``base: './'``; ohne ``<base>`` lüden die Dateien unter ``/photovoltaik/`` nicht). Eine unbekannte Adresse
   trägt den Titel «nicht gefunden»; der Statuscode bleibt 200 wie bei der Catch-all (``main.py::serve_spa``).
 
-``robots.txt``, die Bestätigungs-Datei der Google Search Console und ``favicon.svg`` sind Dateien des Builds
+``robots.txt``, die Bestätigungs-Datei der Google Search Console, das Tab-Symbol ``favicon.png``, das Logo im Kopf
+``eedc-logo.png`` und das Vorschaubild ``og-image.png`` sind Dateien des Builds
 (``frontend/public/``); die Catch-all liefert sie wie jede Datei aus ``static/``.
 """
 

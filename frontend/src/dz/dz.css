@@ -3,12 +3,15 @@
    Ohne die Marken des Mockups («heute vorhanden», «neu», «Beispiel»). */
 html,body{margin:0}
 .dz{
-  --bg:#0b0e11;--s1:#151a20;--s2:#1c232b;--line:rgba(255,255,255,.09);--line2:rgba(255,255,255,.2);
+  /* Dunkel in den Farben der eedc-App (Tailwind-Grau, Gernot 11.12.2026): Grund gray-900, Flächen gray-800, Linien
+     gray-700; --s2 = gray-700 zu 50 % über gray-800 (wie «dark:bg-gray-700/50» der App), --line2 und --base gray-600,
+     --mute gray-500, --grid gray-700 (Gitter der Diagramme der App im dunklen Modus), Mittelton --div3 gray-700. */
+  --bg:#111827;--s1:#1f2937;--s2:#2b3544;--line:#374151;--line2:#4b5563;
   --tx:#e8ebee;--tx2:#a3acb6;--acc:#f28a2e;
   --c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;
-  --grid:#252c35;--base:#47505b;--mute:#66707c;--wash:rgba(242,138,46,.12);
+  --grid:#374151;--base:#4b5563;--mute:#6b7280;--wash:rgba(242,138,46,.12);
   /* Monatsraster «Ertrag gegen Soll»: sieben Stufen um 100 % und ihre Schrift (Mockup Photovoltaik, divRampe) */
-  --div0:#338ced;--div1:#2c6cb3;--div2:#284c78;--div3:#2f3741;--div4:#7a4a1a;--div5:#b96a1d;--div6:#f28a2e;
+  --div0:#338ced;--div1:#2c6cb3;--div2:#284c78;--div3:#374151;--div4:#7a4a1a;--div5:#b96a1d;--div6:#f28a2e;
   --divt0:#0b0b0b;--divt1:#ffffff;--divt2:#ffffff;--divt3:#ffffff;--divt4:#ffffff;--divt5:#0b0b0b;--divt6:#0b0b0b;
   --segtx:#0b0b0b;
   background:var(--bg);color:var(--tx);
@@ -113,7 +116,7 @@ html,body{margin:0}
 .fld{display:flex;flex-direction:column;gap:7px}
 .fld > span{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--tx2)}
 .btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line2);border-radius:6px;background:none;color:var(--tx);font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;text-decoration:none}
-.btn.pri{background:var(--acc);border-color:var(--acc);color:#0b0e11}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#111827}
 .dz.hell .btn.pri{color:#ffffff}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
 .cl{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px;font-size:13.5px}
@@ -192,8 +195,7 @@ html,body{margin:0}
 .dz.hell{color-scheme:light}
 .vh{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .dz :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.marke-ring{fill:none;stroke:var(--acc);stroke-width:2px}
-.marke-punkt{fill:var(--acc)}
+.brand img.marke{display:block;flex:none;width:26px;height:26px}
 .thema{background:none;border:1px solid var(--line2);border-radius:6px;color:var(--tx2);font:inherit;font-size:13px;padding:0 14px;min-height:44px;cursor:pointer}
 .thema:hover{color:var(--tx)}
 .seg button:disabled{opacity:.5;cursor:default}

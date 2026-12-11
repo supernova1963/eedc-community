@@ -6,9 +6,11 @@ Gefahren über das echte ``main`` (neu geladen mit einem eigenen Ordner der Ober
 * Seite, ``<base href="/">``, Dateien, Traversal; keine Kopfzeile ``X-Robots-Tag``/``Referrer-Policy`` mehr.
 * Titel, Beschreibung, ``canonical``, ``og:url``, ``og:locale``, JSON-LD ``WebSite`` (nur Startseite) und
   ``sitemap.xml`` aus der Tabelle der Seiten; unbekannte Adresse «nicht gefunden» ohne ``canonical``.
+* Vorschaubild beim Teilen eines Links: jede Seite (auch «nicht gefunden») trägt genau ein ``og:image`` mit der
+  Adresse aus der Grundadresse und den Maßen der Datei ``og-image.png``; die Datei geht als ``image/png`` hinaus.
 * Die Routen der Seite unter ``/api/dz/…`` und im Schema.
 * Dateien aus ``frontend/public/`` an der Wurzel: Bestätigungs-Datei der Google Search Console, ``robots.txt``,
-  ``favicon.svg``; die echte Tabelle der Seiten trägt die drei Adressen der alten ``sitemap.xml``.
+  ``favicon.png`` und ``eedc-logo.png``; die echte Tabelle der Seiten trägt die drei Adressen der alten ``sitemap.xml``.
 """
 from __future__ import annotations
 
@@ -17,6 +19,7 @@ import json
 import logging
 import os
 import shutil
+import struct
 from pathlib import Path
 
 import pytest
@@ -27,6 +30,13 @@ from dz import seitenkopf
 _REPO = Path(__file__).resolve().parents[2]
 _PUBLIC = _REPO / "frontend" / "public"
 GOOGLE = "googled2298d88e7875dc4.html"
+
+
+def _png_masse(datei: Path) -> tuple[int, int]:
+    """Breite und Höhe einer PNG-Datei aus ihrem Kopf (IHDR) — nicht aus dem Code."""
+    kopf = datei.read_bytes()[:24]
+    assert kopf[:8] == b"\x89PNG\r\n\x1a\n" and kopf[12:16] == b"IHDR", datei
+    return struct.unpack(">II", kopf[16:24])
 
 #: Gestellte Tabelle (Form von ``frontend/src/dz/seiten.json``); ein Titel mit Zeichen, die HTML schützen muss.
 _TABELLE = {
@@ -86,7 +96,7 @@ def test_seite_an_der_wurzel_base_dateien_ohne_kopfzeilen(ordner, main_mit):
     assert client.get("/assets/fehlt.js").status_code == 404
     # Schritt A8: X-Robots-Tag und Referrer-Policy entfallen mit dem Umschalten — auf keiner Antwort an der Wurzel.
     for url in ("/", "/zwei", "/assets/index-abc123.js", "/assets/fehlt.js", "/irgendwas", "/sitemap.xml", "/robots.txt",
-                f"/{GOOGLE}", "/favicon.svg"):
+                f"/{GOOGLE}", "/favicon.png", "/og-image.png"):
         r = client.get(url)
         assert "x-robots-tag" not in r.headers and "referrer-policy" not in r.headers, url
     # «/index.html» geht nicht roh hinaus (Gegenprobe: roh trüge die Beschreibung «alt» und keinen <base>).
@@ -133,10 +143,11 @@ def test_titel_beschreibung_canonical_und_sitemap_aus_der_tabelle(ordner, main_m
     assert '<meta property="og:description" content="Mit &quot;Anführung&quot; &amp; &lt;Klammer&gt;.">' in t
     assert '<meta property="og:url" content="https://beispiel.invalid/zwei">' in t
     assert '<meta property="og:locale" content="de_DE">' in t
-    assert '<meta property="og:type" content="website">' in t and '<meta name="twitter:card" content="summary">' in t
+    assert '<meta property="og:type" content="website">' in t
+    assert '<meta name="twitter:card" content="summary_large_image">' in t
     assert '<meta property="og:site_name" content="Gestellte Seite">' in t
     assert t.count("<title>") == 1 and t.count('name="description"') == 1 and 'content="alt"' not in t
-    for verboten in ("og:image", "twitter:image", "noindex", "<c>", "ld+json"):
+    for verboten in ("noindex", "<c>", "ld+json"):
         assert verboten not in t, verboten
     # JSON-LD «WebSite» nur auf der Startseite: Name, Adresse, Sprache — nichts sonst (kein «Dataset»).
     start = client.get("/").text
@@ -150,6 +161,7 @@ def test_titel_beschreibung_canonical_und_sitemap_aus_der_tabelle(ordner, main_m
     for verboten in ("description", "canonical", "og:url", "ld+json"):
         assert verboten not in u, verboten
     assert '<meta property="og:locale" content="de_DE">' in u
+    assert '<meta property="og:image" content="https://beispiel.invalid/og-image.png">' in u
     # sitemap an der Wurzel: nur Seiten mit «steht in der sitemap», Grundadresse und Pfad, ohne lastmod.
     s = client.get("/sitemap.xml")
     assert s.status_code == 200 and s.headers["content-type"].startswith("application/xml")
@@ -188,9 +200,44 @@ def test_routen_der_seite_unter_api_dz_und_im_schema(ordner, main_mit):
     assert client.get("/api/health").json() == {"status": "ok", "version": "0.1.0"}
 
 
+def test_vorschaubild_auf_jeder_seite_mit_adresse_und_massen_der_datei(ordner, main_mit, monkeypatch):
+    """Jede Seite der echten Tabelle und die Antwort «nicht gefunden» tragen genau ein ``og:image`` (Adresse aus der
+    Grundadresse, wie ``canonical``) mit Breite und Höhe der Datei ``frontend/public/og-image.png`` — gelesen aus der
+    Datei —, dazu ``og:image:alt``, ``twitter:card`` ``summary_large_image`` und ``twitter:image``. Die Datei geht
+    an der Wurzel als ``image/png`` hinaus."""
+    bild = _PUBLIC / seitenkopf.BILD
+    breite, hoehe = _png_masse(bild)
+    assert (breite, hoehe) == (1200, 630)
+    tabelle = json.loads((_REPO / "frontend" / "src" / "dz" / "seiten.json").read_text(encoding="utf-8"))
+    (ordner / "seiten.json").write_text(json.dumps(tabelle), encoding="utf-8")
+    client = main_mit(ordner)
+    adresse = "https://energy.raunet.eu/og-image.png"
+    urls = [s["pfad"] for s in tabelle["seiten"]] + ["/gibt-es-nicht", "/photovoltaik/?z=12m"]
+    for url in urls:
+        t = client.get(url).text
+        assert t.count('property="og:image"') == 1 and t.count('name="twitter:image"') == 1, url
+        assert f'<meta property="og:image" content="{adresse}">' in t, url
+        assert f'<meta property="og:image:width" content="{breite}">' in t, url
+        assert f'<meta property="og:image:height" content="{hoehe}">' in t, url
+        assert f'<meta property="og:image:alt" content="{seitenkopf.BILD_TEXT}">' in t, url
+        assert '<meta name="twitter:card" content="summary_large_image">' in t, url
+        assert f'<meta name="twitter:image" content="{adresse}">' in t, url
+    r = client.get("/og-image.png")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png" and r.content == bild.read_bytes()
+    # Gegenprobe: stimmen die Maße im Code nicht mit der Datei, fällt es auf (hier eine Breite um ein Pixel daneben).
+    monkeypatch.setattr(seitenkopf, "BILD_BREITE", breite + 1)
+    daneben = client.get("/").text
+    assert f'<meta property="og:image:width" content="{breite}">' not in daneben
+    # Gegenprobe: ohne die Datei im Build bekommt die Adresse die Seite «nicht gefunden», kein Bild.
+    (ordner / seitenkopf.BILD).unlink()
+    weg = client.get("/og-image.png")
+    assert weg.status_code == 200 and weg.headers["content-type"].startswith("text/html") and "<title>" in weg.text
+
+
 def test_dateien_aus_public_an_der_wurzel(ordner, main_mit):
-    """Bestätigungs-Datei der Google Search Console, ``robots.txt`` und ``favicon.svg`` liegen in ``frontend/public/``
-    (der Build legt sie nach ``static/``) und gehen an der Wurzel unverändert hinaus."""
+    """Bestätigungs-Datei der Google Search Console, ``robots.txt``, das Tab-Symbol ``favicon.png`` und das Logo im
+    Kopf ``eedc-logo.png`` liegen in ``frontend/public/`` (der Build legt sie nach ``static/``) und gehen an der Wurzel
+    unverändert hinaus; das alte ``favicon.svg`` gibt es nicht mehr."""
     client = main_mit(ordner)
     google = _PUBLIC / GOOGLE
     assert google.read_text() == f"google-site-verification: {GOOGLE}"
@@ -199,9 +246,11 @@ def test_dateien_aus_public_an_der_wurzel(ordner, main_mit):
     robots = client.get("/robots.txt")
     assert robots.status_code == 200
     assert robots.text == "User-agent: *\nAllow: /\n\nSitemap: https://energy.raunet.eu/sitemap.xml\n"
-    icon = client.get("/favicon.svg")
-    assert icon.status_code == 200 and icon.headers["content-type"] == "image/svg+xml"
-    assert icon.content == (_PUBLIC / "favicon.svg").read_bytes() and icon.text.startswith("<svg")
+    for name, masse in (("favicon.png", (64, 64)), ("eedc-logo.png", (128, 128))):
+        icon = client.get(f"/{name}")
+        assert icon.status_code == 200 and icon.headers["content-type"] == "image/png", name
+        assert icon.content == (_PUBLIC / name).read_bytes() and _png_masse(_PUBLIC / name) == masse, name
+    assert not (_PUBLIC / "favicon.svg").exists()
     # Gegenprobe: ohne die Datei im Build bekommt die Adresse die Seite «nicht gefunden», nicht die Datei.
     (ordner / GOOGLE).unlink()
     weg = client.get(f"/{GOOGLE}")
@@ -212,7 +261,7 @@ def test_tabelle_der_seiten_im_repo():
     """Die echte Tabelle (``frontend/src/dz/seiten.json``): elf Seiten, neun in der Navigation, alle in der sitemap;
     jede Seite trägt Titel und Beschreibung; die Grundadresse ist die öffentliche Adresse ohne Pfad. Die drei Adressen
     der alten ``sitemap.xml`` (``/``, ``/impressum``, ``/datenschutz``) sind Seiten der Tabelle. Der Einstieg
-    ``frontend/index.html`` trägt kein ``noindex`` mehr und verweist auf ``/favicon.svg``."""
+    ``frontend/index.html`` trägt kein ``noindex`` mehr und verweist auf ``/favicon.png``."""
     quelle = _REPO / "frontend" / "src" / "dz" / "seiten.json"
     tabelle = json.loads(quelle.read_text(encoding="utf-8"))
     assert len(tabelle["seiten"]) == 11 and sum(s["navigation"] for s in tabelle["seiten"]) == 9
@@ -227,5 +276,6 @@ def test_tabelle_der_seiten_im_repo():
     tabelle["seiten"][-1]["sitemap"] = False
     assert seitenkopf.sitemap(tabelle).count("<loc>") == 10
     einstieg = (_REPO / "frontend" / "index.html").read_text(encoding="utf-8")
-    assert "noindex" not in einstieg and 'href="/favicon.svg"' in einstieg and 'id="dz"' in einstieg
+    assert "noindex" not in einstieg and 'href="/favicon.png"' in einstieg and 'id="dz"' in einstieg
+    assert "favicon.svg" not in einstieg
     assert not (_REPO / "frontend" / "dz.html").exists()

@@ -1,8 +1,9 @@
 // Build der Seite («Community-Site: Neu»; seit dem Umschalten, Schritt A8, die einzige Oberfläche).
 //
 //   npm run build   → ../backend/static/index.html, ../backend/static/seiten.json, …/assets/… und die Dateien aus
-//                     public/ (robots.txt, favicon.svg, Bestätigungs-Datei der Google Search Console). Der Server
-//                     (backend/dz/wurzel.py) setzt <base href="/"> und aus seiten.json Titel und Beschreibung.
+//                     public/ (robots.txt, favicon.png, eedc-logo.png, og-image.png, Bestätigungs-Datei der Google
+//                     Search Console). Der Server (backend/dz/wurzel.py) setzt <base href="/"> und aus seiten.json
+//                     Titel, Beschreibung und die Angaben für Verweis-Karten.
 //   npm run dev     → Entwicklung; /api/dz/… geht an einen lokalen Server: [DZ_SERVER=http://127.0.0.1:8080] npm run dev
 //
 // Kein Tailwind: die Seite trägt ihr eigenes CSS (src/dz/dz.css); keine PostCSS-Kette.

@@ -1,0 +1,45 @@
+<!doctype html>
+<!--
+  Quelle des Vorschaubilds beim Teilen eines Links (public/og-image.png, 1200 × 630) — Variante A1 des Entwurfs,
+  abgenommen von Gernot am 11.12.2026. Ohne Zahlen, ohne Daten. Lädt nichts von außen: Schrift IBM Plex aus
+  node_modules/@fontsource (wie die Seite), Logo aus public/eedc-logo.png.
+
+  Neu erzeugen (aus frontend/, mit Chromium ohne Fenster; der Schalter erlaubt die Schrift-Dateien neben der Datei):
+    chrome-headless-shell --headless --no-sandbox --hide-scrollbars --allow-file-access-from-files \
+      --force-device-scale-factor=1 --virtual-time-budget=5000 --window-size=1200,630 \
+      --screenshot=public/og-image.png "file://$PWD/vorschaubild/og-image.html"
+  (chrome-headless-shell z. B. aus ~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/)
+  Maße im Kopf der Seiten (backend/dz/seitenkopf.py) liest der Test aus der PNG-Datei.
+-->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Vorschaubild eedc Community</title>
+<style>
+@font-face{font-family:"IBM Plex Sans";font-weight:400;src:url(../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:600;src:url(../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:400;src:url(../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:500;src:url(../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2) format("woff2")}
+html,body{margin:0;background:#111827}
+.rahmen{width:1200px;height:630px;container-type:inline-size;overflow:hidden}
+.karte{width:100%;height:100%;box-sizing:border-box;padding:7cqw 7.5cqw 5.5cqw;display:flex;flex-direction:column;justify-content:space-between;position:relative;
+  background:#111827;color:#e8ebee;font-family:"IBM Plex Sans",sans-serif;--tx2:#a3acb6;--acc:#f28a2e;--line:#374151;--ring:rgba(242,138,46,.38)}
+.marke{display:flex;align-items:center;gap:1.8cqw}
+.marke img{width:7cqw;height:7cqw;flex:none}
+.marke span{font-family:"IBM Plex Mono",monospace;font-size:1.9cqw;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--tx2)}
+.titel{font-size:8.2cqw;font-weight:600;letter-spacing:-.02em;line-height:1.02;margin:0}
+.zeile{font-size:3.05cqw;line-height:1.32;margin:2.2cqw 0 0;max-width:31em;color:var(--tx2)}
+.fuss{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:2cqw;font-family:"IBM Plex Mono",monospace;font-size:1.9cqw;color:var(--tx2)}
+.fuss .adr{color:var(--acc)}
+.bogen{position:absolute;right:-9cqw;top:-9cqw;width:38cqw;height:38cqw}
+</style>
+</head>
+<body>
+<div class="rahmen"><div class="karte">
+<svg class="bogen" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="var(--ring)" stroke-width="1.2"/><circle cx="50" cy="50" r="31" fill="none" stroke="var(--ring)" stroke-width="1.2"/><circle cx="50" cy="50" r="16" fill="none" stroke="var(--ring)" stroke-width="1.2"/></svg>
+<div class="marke"><img src="../public/eedc-logo.png" alt=""><span>eedc Community</span></div>
+<div><p class="titel">eedc Community</p><p class="zeile">Was Photovoltaik-Anlagen mit eedc erzeugen, speichern, verheizen und verfahren.</p></div>
+<div class="fuss"><span class="adr">energy.raunet.eu</span><span>Monatszahlen · Jahresgang · Regionen</span></div>
+</div></div>
+</body>
+</html>

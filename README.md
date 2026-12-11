@@ -15,7 +15,8 @@ Anonymer Datensammel-Server für PV-Anlagen Vergleichsstatistiken.
 - **Komponenten-Benchmarks** für Speicher, Wärmepumpe, E-Auto, Wallbox, Balkonkraftwerk
 - **Performance-Metriken je Bundesland** (`/api/statistics/regional`, ab v2.2.0): Ø Speicher-Ladung/Entladung, Wärme je kWh Strom, Ø E-Auto km, Ø Wallbox-Ladung, Ø BKW-Ertrag pro Bundesland
   - ⚠ **„Wärme je kWh Strom" ist keine Arbeitszahl je Anlage** (bis 07.09.2026 „Ø JAZ" genannt): Der Wert ist energiegewichtet über alle Monatszeilen der Region, Zähler und Nenner stammen also aus verschiedenen Anlagen. Die Arbeitszahl der **typischen Anlage** ist eine andere Größe und steht unter `/api/components/waermepumpe/by-region`. **Beide bleiben bestehen** — sie beantworten verschiedene Fragen; jede nennt die Zahl der Anlagen, aus denen sie entstanden ist.
-- **Hell und dunkel** (dunkel voreingestellt, umschaltbar; die Wahl bleibt im Browser)
+- **Hell und dunkel** (dunkel voreingestellt, in den Grautönen der eedc-App, umschaltbar; die Wahl bleibt im Browser);
+  eedc-Logo im Kopf und als Tab-Symbol; beim Teilen eines Links ein Vorschaubild ohne Zahlen (`og-image.png`)
 - **Rate-Limiting** und Plausibilitätsprüfung — ein unplausibler Monat (Ertrag 0, Zukunftsmonat, über 180 kWh/kWp) wird übersprungen und in `hinweise` genannt, die übrigen Monate werden angenommen; erst ohne einen plausiblen Monat antwortet der Server mit 400 (seit 19.09.2026, eedc N-523)
 - **Unmögliche Mengen zählen in keiner Auswertung** (seit 3.12.2026, eedc N-832; SoT `backend/core/mengen_plausibel.py`) — gespeichert bleibt alles, geprüft wird bei jeder Auswertung:
   - **Regel W:** Wärme eines Monats über 10 × Wärmepumpen-Strom (auch Wärme ohne Strom) ⇒ Strom, Heizwärme und Warmwasser dieses Monats zählen nicht.
@@ -47,7 +48,9 @@ eedc-community/
 ├── frontend/
 │   ├── index.html            # Einstieg der Seite
 │   ├── src/dz/               # die Seite (React), Tabelle der Seiten in seiten.json
-│   ├── public/               # robots.txt, favicon.svg, Bestätigungs-Datei der Google Search Console
+│   ├── public/               # robots.txt, favicon.png, eedc-logo.png, og-image.png (Vorschaubild beim Teilen),
+│   │                         #   Bestätigungs-Datei der Google Search Console
+│   ├── vorschaubild/         # Quelle von public/og-image.png (Befehl im Kopf der Datei)
 │   ├── vite.config.ts        # Build nach ../backend/static
 │   └── package.json
 ├── docker-compose.yml

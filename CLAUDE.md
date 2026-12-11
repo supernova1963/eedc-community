@@ -85,7 +85,9 @@ git push
 ├── frontend/
 │   ├── index.html            # Einstieg der Seite
 │   ├── src/dz/               # die Seite (React; Tabelle der Seiten in src/dz/seiten.json)
-│   ├── public/               # robots.txt, favicon.svg, Bestätigungs-Datei der Google Search Console
+│   ├── public/               # robots.txt, favicon.png (Tab-Symbol), eedc-logo.png (Kopf), og-image.png
+│   │                         #   (Vorschaubild beim Teilen), Bestätigungs-Datei der Google Search Console
+│   ├── vorschaubild/         # og-image.html — Quelle von public/og-image.png (Befehl im Kopf der Datei)
 │   └── vite.config.ts        # outDir: ../backend/static
 └── docs/archive/             # Archivierte Planungsdokumente
 ```
@@ -337,6 +339,16 @@ Wetter, Speicher, Wärmepumpe, E-Mobilität, Anlage wie meine, Daten & Methode, 
 Eine Adresse mit `?anlage=…` (Verweise älterer Add-on-Versionen) zeigt die Seite mit dem Satz «Die eigene Anlage zeigt
 eedc in der App.» — der Wert wird nicht gelesen. Die eigene Anlage im Vergleich zeigt nur das Add-on
 (Bereich «Community»). Die Ansicht `/?anlage=HASH` der alten Oberfläche gibt es seit dem Umschalten nicht mehr.
+
+**Marke, Farben, Vorschaubild (11.12.2026, abgenommen von Gernot):** Im Kopf (`src/dz/teile/Kopf.tsx`) und als
+Tab-Symbol steht das eedc-Logo als PNG (aus `eedc-homeassistant/eedc/icon.png` verkleinert: `public/eedc-logo.png`
+128 × 128, gezeigt 26 × 26; `public/favicon.png` 64 × 64) — nicht das SVG des Logos, es lädt eine Schrift von außen;
+die Seite lädt nichts von außen (Schriften aus `@fontsource`). Der dunkle Modus (`src/dz/dz.css`, Block `.dz`) trägt
+die Grautöne der eedc-App (Tailwind): Grund `#111827`, Flächen `#1f2937`, Linien und Gitter `#374151`, zweite Fläche
+`#2b3544` (gray-700 zu 50 % über gray-800), kräftige Linien und Achse `#4b5563`, gedämpfte Reihe `#6b7280`; Akzent,
+Diagrammfarben und der helle Modus sind unverändert. Jede Seite trägt das Vorschaubild `og:image`
+(`https://energy.raunet.eu/og-image.png`, 1200 × 630, ohne Zahlen) mit `twitter:card` `summary_large_image`
+(`backend/dz/seitenkopf.py`; Maße im Test gegen die Datei geprüft).
 
 ## Bekannte Fallstricke
 

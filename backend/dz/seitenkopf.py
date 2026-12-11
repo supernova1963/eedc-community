@@ -5,13 +5,17 @@ Die Tabelle legt der Build der Oberfläche neben ``index.html`` (``frontend/src/
 (seit dem Umschalten, Schritt A8); die Adresse der Seite kommt ohne Anfrage-Teil herein oder wird hier davon befreit.
 
 * :func:`kopf_einsetzen` setzt ``<title>``, ``meta description``, ``canonical``, ``og:title``, ``og:description``,
-  ``og:url``, ``og:type``, ``og:locale`` (``de_DE``), ``og:site_name`` und ``twitter:card`` (``summary``) in die
-  ausgelieferte Seite, HTML-sicher; ``canonical`` und ``og:url`` aus Grundadresse und Pfad der Tabelle. Die Startseite
-  trägt dazu einen Block JSON-LD ``WebSite`` (Name, Adresse, Sprache). Eine unbekannte Adresse trägt den Titel «nicht
-  gefunden», keine Beschreibung, kein ``canonical``, kein ``og:url``. Kein ``og:image`` (Schritt A8: das Bild der alten
-  Seite zeigte die alte Oberfläche; ein neues ist ein eigener Vorschlag). Kein ``Dataset``-Block: jede Angabe darin
-  müsste aus einem abgenommenen Text oder aus der Route «Methode» stammen — eine Beschreibung der Daten trägt keine
-  von beiden.
+  ``og:url``, ``og:type``, ``og:locale`` (``de_DE``), ``og:site_name``, das Vorschaubild (``og:image`` mit Breite,
+  Höhe und ``og:image:alt``, ``twitter:image``) und ``twitter:card`` (``summary_large_image``) in die ausgelieferte
+  Seite, HTML-sicher; ``canonical``, ``og:url`` und die Adresse des Bilds aus der Grundadresse der Tabelle. Die
+  Startseite trägt dazu einen Block JSON-LD ``WebSite`` (Name, Adresse, Sprache). Eine unbekannte Adresse trägt den
+  Titel «nicht gefunden», keine Beschreibung, kein ``canonical``, kein ``og:url`` — was nur zu einer Seite gehört,
+  fehlt; was für die ganze Seite gilt (``og:site_name``, ``og:locale``, das Vorschaubild), steht auch dort.
+  Das Vorschaubild (11.12.2026, Variante A1 des Entwurfs, abgenommen von Gernot) ist ``frontend/public/og-image.png``
+  (1200 × 630, ohne Zahlen; Quelle ``frontend/vorschaubild/og-image.html``); der Build legt es nach ``static/``, die
+  Catch-all liefert es als Datei. Breite und Höhe hier stehen fest und werden im Test gegen die Datei geprüft.
+  Kein ``Dataset``-Block: jede Angabe darin müsste aus einem abgenommenen Text oder aus der Route «Methode» stammen —
+  eine Beschreibung der Daten trägt keine von beiden.
 * :func:`sitemap` baut ``sitemap.xml``: je Seite mit «steht in der sitemap» eine Adresse aus Grundadresse und Pfad,
   ohne ``lastmod``.
 * Fehlt die Tabelle oder ist sie nicht lesbar: :func:`lade_tabelle` gibt ``None`` und schreibt eine Zeile ins Log; die
@@ -34,6 +38,12 @@ _HEAD = re.compile(r"<head(\s[^>]*)?>", re.IGNORECASE)
 
 #: Name der Tabelle im Build-Ordner.
 DATEI = "seiten.json"
+
+#: Vorschaubild beim Teilen eines Links: Datei im Build-Ordner (aus ``frontend/public/``), Maße in Pixeln, Text.
+BILD = "og-image.png"
+BILD_BREITE = 1200
+BILD_HOEHE = 630
+BILD_TEXT = "eedc Community: Was Photovoltaik-Anlagen mit eedc erzeugen, speichern, verheizen und verfahren."
 
 
 def lade_tabelle(ordner: Path) -> dict | None:
@@ -66,6 +76,11 @@ def adresse_der_seite(tabelle: dict, s: dict) -> str:
     return tabelle["grundadresse"].rstrip("/") + s["pfad"]
 
 
+def adresse_des_bilds(tabelle: dict) -> str:
+    """Die öffentliche Adresse des Vorschaubilds: Grundadresse und Dateiname (wie ``canonical``)."""
+    return tabelle["grundadresse"].rstrip("/") + "/" + BILD
+
+
 def _website(tabelle: dict) -> str:
     """Block JSON-LD ``WebSite`` der Startseite: Name, Adresse, Sprache — nur Angaben aus der Tabelle."""
     daten = {"@context": "https://schema.org", "@type": "WebSite", "name": tabelle["seitenname"],
@@ -79,8 +94,12 @@ def kopfzeilen(tabelle: dict, adresse: str) -> str:
     s = eintrag(tabelle, adresse)
     titel = s["titel"] if s else tabelle["unbekannt"]
     zeilen = [f"<title>{escape(titel, quote=False)}</title>"]
+    bild = adresse_des_bilds(tabelle)
     meta = [("property", "og:title", titel), ("property", "og:type", "website"), ("property", "og:locale", "de_DE"),
-            ("property", "og:site_name", tabelle["seitenname"]), ("name", "twitter:card", "summary")]
+            ("property", "og:site_name", tabelle["seitenname"]), ("property", "og:image", bild),
+            ("property", "og:image:width", str(BILD_BREITE)), ("property", "og:image:height", str(BILD_HOEHE)),
+            ("property", "og:image:alt", BILD_TEXT), ("name", "twitter:card", "summary_large_image"),
+            ("name", "twitter:image", bild)]
     if s:
         url = adresse_der_seite(tabelle, s)
         meta[1:1] = [("property", "og:description", s["beschreibung"]), ("property", "og:url", url)]

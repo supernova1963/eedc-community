@@ -3,6 +3,9 @@
 // Daten & Methode; «Datenschutz» und «Impressum» stehen nur im Fuß. Dazu der Umschalter hell und dunkel.
 // Die Navigation bleibt eine Zeile; passt sie nicht, schiebt sie seitlich (dz.css), und der gewählte Eintrag steht beim
 // Öffnen im sichtbaren Teil. Schmal (Telefon) stehen Marke und Umschalter in einer Zeile, die Navigation darunter.
+// Marke: das eedc-Logo als PNG (`public/eedc-logo.png`, 128 × 128 aus `eedc-homeassistant/eedc/icon.png`), gezeigt in
+// 26 × 26, `alt=""` (der Text «eedc Community» steht daneben). Nicht das SVG des Logos: es lädt eine Schrift von außen,
+// und die Seite lädt nichts von außen.
 import { useLayoutEffect, useRef } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 
@@ -26,10 +29,7 @@ export function Kopf({ thema, wechseln }: { thema: Thema; wechseln: () => void }
     <header className="top">
       <div className="wrap topin">
         <Link className="brand" to={{ pathname: '/', search }}>
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-            <circle cx="10" cy="10" r="8" className="marke-ring" />
-            <circle cx="10" cy="10" r="3.5" className="marke-punkt" />
-          </svg>
+          <img className="marke" src="/eedc-logo.png" width="26" height="26" alt="" />
           eedc <span>Community</span>
         </Link>
         <nav className="nav" aria-label="Themen" ref={nav}>
