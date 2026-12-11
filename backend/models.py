@@ -2,8 +2,8 @@
 EEDC Community - Datenbank-Modelle
 """
 
-from datetime import datetime
-from sqlalchemy import String, Integer, Float, Boolean, DateTime, ForeignKey, Index
+from datetime import date, datetime
+from sqlalchemy import String, Integer, Float, Boolean, Date, DateTime, ForeignKey, Index
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from core.database import Base
@@ -255,6 +255,50 @@ class Monatswert(Base):
     __table_args__ = (
         Index("ix_monatswerte_anlage_zeit", "anlage_id", "jahr", "monat", unique=True),
     )
+
+
+class ZugriffeTag(Base):
+    """Zähler der Zugriffe je Tag und Variante (11.12.2026, «Community-Site: Bestand»).
+
+    Geschrieben nur von ``core/zugriffe_zaehler.py`` (Sammeln im Speicher, Schreiben alle
+    ``SCHREIB_ABSTAND_S`` Sekunden und beim Herunterfahren). Nachfolger der Zählung aus dem
+    Zugriffs-Log des Proxys (``scripts/community-zugriffe.py`` im Add-on-Repo, bis 19.11.2026).
+
+    ⛔ **Ohne Adresse, ohne Kennung, ohne Anlagen-Nummer** — nur Zahlen je Tag (UTC, Uhr des
+    Servers) und Variante (``eedc-homeassistant/<Version>``, ``eedc/<Version>``, ``python-httpx``,
+    ``browser``, ``sonstige``). Keine Route gibt die Tabelle aus; gelesen wird lesend aus der
+    Datenbank (Abfrage in ``CLAUDE.md`` des Repos). Entsteht beim Start über ``create_all``.
+    """
+    __tablename__ = "zugriffe_tag"
+
+    tag: Mapped[date] = mapped_column(Date, primary_key=True)
+    variante: Mapped[str] = mapped_column(String(48), primary_key=True)
+    # jede Anfrage auf /api/…
+    anfragen: Mapped[int] = mapped_column(Integer, default=0)
+    # POST /api/submit mit 200 bzw. mit jedem anderen Status
+    sendungen_ok: Mapped[int] = mapped_column(Integer, default=0)
+    sendungen_fehler: Mapped[int] = mapped_column(Integer, default=0)
+    # verschiedene Anlagen mit GET /api/benchmark/anlage/<Kennung> und 200
+    anlagen: Mapped[int] = mapped_column(Integer, default=0)
+    # verschiedene Anlagen mit erfolgreicher Sendung
+    anlagen_gesendet: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class ZugriffeAnlageTag(Base):
+    """Hilfstabelle für «verschiedene Anlagen» je Tag, Variante und Art (``abruf`` · ``gesendet``).
+
+    Hält nur die interne Nummer ``anlagen.id`` (keine Kennung, kein Fremdschlüssel — eine
+    gelöschte Anlage lässt die Zeile unberührt). **Zeilen vergangener Tage löscht jeder
+    Schreiblauf** (``core/zugriffe_zaehler.py``); die Zahl steht dann schon in
+    ``zugriffe_tag``. Läuft der Server, sind sie Sekunden nach Mitternacht (UTC) weg; stand
+    er, beim nächsten Start.
+    """
+    __tablename__ = "zugriffe_anlagen_tag"
+
+    tag: Mapped[date] = mapped_column(Date, primary_key=True)
+    variante: Mapped[str] = mapped_column(String(48), primary_key=True)
+    art: Mapped[str] = mapped_column(String(10), primary_key=True)
+    anlage_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
 
 
 class RateLimit(Base):

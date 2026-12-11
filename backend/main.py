@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, RedirectResponse
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
-from core import settings, init_db, ip_loeschfrist
+from core import settings, init_db, ip_loeschfrist, zugriffe_zaehler
 from api import submit_router, stats_router, benchmark_router, statistics_router, components_router, trends_router
 from dz import wetterdienst, wurzel
 
@@ -27,6 +27,7 @@ async def lifespan(app: FastAPI):
     async with (
         ip_loeschfrist.hintergrund(),  # IP-Einträge der Lösch-Begrenzung spätestens eine Stunde nach ihrem Zeitstempel löschen (Schritt A8)
         wetterdienst.hintergrund(),  # täglicher Abruf der Reihen des Deutschen Wetterdienstes (DZ_WETTERDIENST_ABRUF)
+        zugriffe_zaehler.hintergrund(),  # Zähler der Zugriffe je Tag und Variante schreiben (alle 30 s und beim Herunterfahren)
     ):
         yield
     # Shutdown
@@ -51,6 +52,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Zähler der Zugriffe je Tag und Variante (ohne Adresse, ohne Kennung; core/zugriffe_zaehler.py) — zuletzt
+# eingebunden, also außen: zählt jede /api/-Anfrage nach der Antwort, reicht die Antwort unverändert durch.
+app.add_middleware(zugriffe_zaehler.ZaehlMiddleware)
 
 # API-Router einbinden
 app.include_router(submit_router, prefix="/api")

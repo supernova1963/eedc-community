@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select, func, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core import settings, get_db, ip_loeschfrist
+from core import settings, get_db, ip_loeschfrist, zugriffe_zaehler
 from core.anlage_wiedererkennung import alias_eintragen, finde_anlage, suche_nach_monaten
 from models import Anlage, AnlageAbgang, AnlageAlias, Monatswert, RateLimit
 from schemas import AnlageSubmitInput, MonatswertInput, SubmitResponse, BenchmarkData, DeleteResponse
@@ -439,6 +439,7 @@ async def submit_anlage(
 
     # Benchmark berechnen
     benchmark = await calculate_benchmark(db, anlage)
+    zugriffe_zaehler.anlage_merken(anlage.id)   # nur die interne Nummer, für «verschiedene Anlagen» je Tag
 
     return SubmitResponse(
         success=True,

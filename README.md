@@ -36,7 +36,8 @@ eedc-community/
 │   │   └── trends.py         # Trend-Analysen (Zeitreihen, Degradation)
 │   ├── core/
 │   │   ├── config.py         # Einstellungen
-│   │   └── database.py       # DB-Verbindung
+│   │   ├── database.py       # DB-Verbindung
+│   │   └── zugriffe_zaehler.py  # Zähler der Zugriffe je Tag und Variante (ohne Adresse, ohne Kennung)
 │   ├── static/               # Gebautes Frontend (wird von vite build erzeugt; nicht im Git)
 │   ├── main.py               # FastAPI App
 │   ├── models.py             # SQLAlchemy Modelle
@@ -219,6 +220,10 @@ das Add-on im Bereich *Community*.
   `anlagen_abgaenge` (erstes Senden, Löschen, Herkunft, Version, Grund) ohne Kennung, Region,
   kWp oder Monatswerte — für die Zählung von Neuzugängen und Abgängen; Beispiel-Abfrage je
   Monat in `CLAUDE.md` («Abgänge»)
+- Zugriffe werden je Tag und Variante gezählt (`zugriffe_tag`: Anfragen, Sendungen, Zahl der
+  Anlagen; Variante aus dem User-Agent) — ohne IP-Adresse, ohne Kennung; die Hilfszeilen mit
+  der internen Anlagen-Nummer löscht der Server nach Ablauf des Tages. Keine Route gibt die
+  Zähler aus (`backend/core/zugriffe_zaehler.py`, Abfrage in `CLAUDE.md` «Zugriffe je Tag»)
 
 ## Tech Stack
 

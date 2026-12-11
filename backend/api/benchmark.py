@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import get_db
 from core.anlage_wiedererkennung import finde_anlage
+from core import zugriffe_zaehler
 from core.spez_ertrag import (
     FENSTER_MONATE,
     durchschnitt,
@@ -666,6 +667,7 @@ async def get_anlage_benchmark(
 
     if not anlage:
         raise HTTPException(status_code=404, detail="Anlage nicht gefunden")
+    zugriffe_zaehler.anlage_merken(anlage.id)   # nur die interne Nummer, für «verschiedene Anlagen» je Tag
 
     # Ohne Installationsjahr (eedc N-833: freiwillig, kein erfundenes Jahr) gibt
     # es keinen Zeitraum «seit Installation». Die Antwort nennt dann den

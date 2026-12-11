@@ -76,10 +76,11 @@ git push
 │   │   ├── seiten.json       #   Tabelle der Seiten (Titel, Beschreibung, sitemap)
 │   │   └── assets/
 │   ├── core/anlage_wiedererkennung.py  # Kennung, Alias, wortgleiche Monate (N-833)
+│   ├── core/zugriffe_zaehler.py        # Zähler der Zugriffe je Tag und Variante (Middleware, ohne Adresse/Kennung)
 │   ├── tools/doppelte_bereinigen.py    # einmalige Bereinigung der Doppel (Trockenlauf-Voreinstellung)
 │   ├── api/dz*.py, dz/       # Routen und Auswertungen der Seite unter /api/dz/… («Community-Site: Neu»)
 │   ├── main.py               # FastAPI Entry Point (6 Router der App + Router der Seite)
-│   ├── models.py             # Anlage, AnlageAlias, AnlageAbgang, Monatswert, RateLimit
+│   ├── models.py             # Anlage, AnlageAlias, AnlageAbgang, Monatswert, ZugriffeTag, ZugriffeAnlageTag, RateLimit
 │   └── schemas.py            # Pydantic Input/Output
 ├── frontend/
 │   ├── index.html            # Einstieg der Seite
@@ -189,6 +190,41 @@ SELECT to_char(m.monat, 'YYYY-MM') AS monat,
        (SELECT count(*) FROM abgang a WHERE a.monat = m.monat) AS abgaenge
 FROM (SELECT monat FROM zugang UNION SELECT monat FROM abgang) m
 ORDER BY 1;
+```
+
+### Zugriffe je Tag (11.12.2026, «Community-Site: Bestand»)
+
+Nachfolger der Zählung aus dem Zugriffs-Log des Proxys (`scripts/community-zugriffe.py` im Add-on-Repo; der Proxy
+liefert seit dem 20.11.2026 keine Zeilen mehr). Eine Middleware (`core/zugriffe_zaehler.py::ZaehlMiddleware`, in
+`main.py` außen eingebunden) reicht jede Antwort unverändert durch und zählt danach im Speicher; eine Aufgabe im
+`lifespan` schreibt alle 30 Sekunden und beim Herunterfahren (ein harter Abbruch verliert höchstens diese 30 Sekunden).
+
+- **Gezählt:** jede Anfrage auf `/api/…`, je **Tag** (Datum in UTC nach der Uhr des Servers — das alte Skript zählte
+  nach der Zeit des Proxy-Logs) und **Variante**: `eedc-homeassistant/<Version>` · `eedc/<Version>` (Version nur
+  Ziffern und Punkte, höchstens ein Zusatz wie `-rc12`, sonst `browser`) · `python-httpx` · `browser` (alles andere).
+  Je Tag höchstens 40 Varianten mit Version, jede weitere unter `sonstige` (höchstens 43 Zeilen je Tag).
+- **Spalten** (`zugriffe_tag`): `anfragen` · `sendungen_ok` (`POST /api/submit` mit 200) · `sendungen_fehler`
+  (jeder andere Status) · `anlagen` (verschiedene Anlagen mit `GET /api/benchmark/anlage/<Kennung>` und 200; eine
+  Kennung und ihr Alias sind eine Anlage) · `anlagen_gesendet` (verschiedene Anlagen mit erfolgreicher Sendung).
+- **Nicht gespeichert:** keine IP-Adresse, keine Kennung, keine Spalte «Adressen». Für «verschiedene Anlagen» hält
+  `zugriffe_anlagen_tag` die interne Nummer `anlagen.id` je Tag, Variante und Art; jeder Schreiblauf löscht die Zeilen
+  vergangener Tage (bei laufendem Server Sekunden nach Mitternacht UTC, nach einem Stillstand beim Start). Die Routen
+  melden die Nummer über `zugriffe_zaehler.anlage_merken` — wer eine Route baut, die eine Anlage abruft oder sendet,
+  und sie mitzählen will, ruft das nach dem Auflösen.
+- **Kein Abruf über die API** (keine Route, Schema unverändert). Fehler der Zählung lassen keine Anfrage scheitern;
+  sie werden je Art einmal geloggt. Tests: `backend/tests/test_zugriffe_zaehler.py`.
+
+**Kein Zugriffsprotokoll im Container** (`backend/Dockerfile`: `--no-access-log`, Gernot 11.12.2026): uvicorn schriebe
+sonst je Anfrage die Adresse des Besuchers und den vollen Pfad — bei Abruf und Löschen samt Kennung — ohne Frist.
+Adressen stehen nur im Protokoll des Proxys (dort nur abgewiesene Anfragen, 7 Tage) und in `rate_limits` (eine Stunde).
+
+Lesend abfragen (abgeschlossene Tage, wie das alte Skript sie schrieb):
+
+```sql
+SELECT tag, variante, anfragen, anlagen, sendungen_ok, sendungen_fehler, anlagen_gesendet
+FROM zugriffe_tag
+WHERE tag < (now() AT TIME ZONE 'utc')::date
+ORDER BY tag, variante;
 ```
 
 ### Monatswert

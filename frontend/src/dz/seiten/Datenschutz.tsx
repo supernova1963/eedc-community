@@ -4,6 +4,8 @@
 // einer Schwelle entstehen in `wert.tsx` aus dem Kopf der Route «Methode»; antwortet sie nicht, stehen sie ohne Zahl.
 // Schritt A8: 3.4 und die Zeile «IP-Adresse bei Lösch-Anfragen» in 6 nennen die Löschfrist aus
 // backend/core/ip_loeschfrist.py; 7 nennt den Weg zum Löschen in eedc mit den Bezeichnungen der App.
+// 11.12.2026 (Wortlaut von Gernot abgenommen): 3.4 und 6 nennen «höchstens 7 Tage» für die Server-Logs (Aufbewahrung
+// des Proxys), die Sperrliste und die Zählung der Zugriffe je Tag (backend/core/zugriffe_zaehler.py).
 import { useMethode } from '../api'
 import { Textseite } from '../teile/Textseite'
 import { datenschutzAuswertung, datenschutzKasten, type Schwellen } from '../wert'
@@ -101,7 +103,14 @@ export function Datenschutz() {
           <h3>3.4 Server-Logs und Lösch-Anfragen</h3>
           <p>
             Beim Zugriff auf diese Website werden IP-Adresse, Zeitpunkt und aufgerufene Seite vorübergehend in Server-Logs
-            gespeichert und nach spätestens 24 Stunden gelöscht. Sie dienen ausschließlich dem Schutz vor Missbrauch.
+            gespeichert und nach höchstens 7 Tagen gelöscht. Sie dienen ausschließlich dem Schutz vor Missbrauch und der
+            Abwehr von Angriffen. Adressen, von denen Angriffe ausgingen, können darüber hinaus in einer Sperrliste
+            stehen.
+          </p>
+          <p>
+            Der Server zählt außerdem je Tag, wie viele Anfragen von eedc (Add-on oder eigenständige Installation, mit
+            Version) und aus dem Browser kommen und wie viele Anlagen senden oder abgerufen werden — als Anzahl, ohne
+            IP-Adresse. Welche Anlage an einem Tag dabei war, merkt sich der Server längstens bis zum Ende des Folgetags.
           </p>
           <p>
             Beim Löschen einer Anlage speichert der Server zusätzlich die IP-Adresse der Anfrage, um Lösch-Anfragen zu
@@ -151,7 +160,8 @@ export function Datenschutz() {
                   <td>Bis Sie diese löschen. Danach bleibt nur der Vermerk, dass es eine geteilte Anlage gab: Zeitpunkt des ersten Teilens und des Löschens, eedc-Version und Art der Installation — ohne Kennung, Region, Leistung oder Messwerte.</td>
                 </tr>
                 <tr><td>IP-Adresse bei Lösch-Anfragen</td><td>Höchstens eine Stunde</td></tr>
-                <tr><td>Server-Logs</td><td>Maximal 24 Stunden</td></tr>
+                <tr><td>Server-Logs</td><td>Höchstens 7 Tage</td></tr>
+                <tr><td>Zählung der Zugriffe je Tag</td><td>Nur Anzahlen; welche Anlage dabei war, längstens bis zum Ende des Folgetags</td></tr>
               </tbody>
             </table>
           </div>
