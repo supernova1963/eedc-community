@@ -395,7 +395,7 @@ export function Lage() {
       gruppenname={gruppenname}
       lead={<>
         Was {a && zahlOderLuecke(a.kopf.anlagen) !== null ? anlagen(zahlOderLuecke(a.kopf.anlagen)!) : 'die Anlagen'} in Deutschland, Österreich und der Schweiz erzeugen, speichern,
-        verheizen und verfahren. Anonym, gemessen mit eedc, gezeigt als Summen und Verteilungen.
+        verheizen und verfahren. Ohne Namen und Adresse, gemessen mit eedc, gezeigt als Summen und Verteilungen.
       </>}
       filterzeile={<Filterzeile antwort={a} filter={filter} setze={setze} eigene={EIGENE_FILTER.lage} />}
       zustand={zustand}

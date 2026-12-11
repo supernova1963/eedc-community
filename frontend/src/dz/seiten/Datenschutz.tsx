@@ -4,6 +4,8 @@
 // einer Schwelle entstehen in `wert.tsx` aus dem Kopf der Route «Methode»; antwortet sie nicht, stehen sie ohne Zahl.
 // Schritt A8: 3.4 und die Zeile «IP-Adresse bei Lösch-Anfragen» in 6 nennen die Löschfrist aus
 // backend/core/ip_loeschfrist.py; 7 nennt den Weg zum Löschen in eedc mit den Bezeichnungen der App.
+// 11.12.2026 (Gernot): 3.1 ohne «anonymisiert» (Spalte «Vergröberung») — 3.3 sagt selbst, dass der Wert einer einzelnen
+// Anlage erscheinen kann.
 // 11.12.2026 (Wortlaut von Gernot abgenommen): 3.4 und 6 nennen «höchstens 7 Tage» für die Server-Logs (Aufbewahrung
 // des Proxys), die Sperrliste und die Zählung der Zugriffe je Tag (backend/core/zugriffe_zaehler.py).
 import { useMethode } from '../api'
@@ -48,12 +50,12 @@ export function Datenschutz() {
           <h2 className="pt">3. Welche Daten werden erhoben?</h2>
           <h3>3.1 Anlagendaten (bei freiwilliger Teilnahme)</h3>
           <p>
-            Wenn Sie Ihre PV-Anlagendaten mit der Community teilen, werden folgende <b>anonymisierten</b> Daten
+            Wenn Sie Ihre PV-Anlagendaten mit der Community teilen, werden folgende Daten
             gespeichert:
           </p>
           <div className="tbx">
             <table className="tb">
-              <thead><tr><th>Datum</th><th>Zweck</th><th>Anonymisierung</th></tr></thead>
+              <thead><tr><th>Datum</th><th>Zweck</th><th>Vergröberung</th></tr></thead>
               <tbody>
                 <tr><td>Region (Bundesland)</td><td>Regionaler Vergleich</td><td>PLZ → 2-Buchstaben-Code</td></tr>
                 <tr><td>Anlagenleistung (kWp)</td><td>Spez. Ertrag berechnen</td><td>Gerundet auf 0,1 kWp</td></tr>

@@ -55,7 +55,7 @@ export function Impressum() {
           <h2 className="pt">Über dieses Projekt</h2>
           <p>
             eedc Community ist Teil des eedc-Projekts (Energie Effizienz Data Center) – einem Open-Source-Tool zur Analyse
-            von PV-Anlagen. Die Community-Plattform ermöglicht den anonymen Vergleich von PV-Anlagendaten zur gegenseitigen
+            von PV-Anlagen. Die Community-Plattform ermöglicht den Vergleich von PV-Anlagendaten ohne Namen und Adresse zur gegenseitigen
             Unterstützung und Optimierung. Das Projekt wird privat und ohne kommerzielle Absichten betrieben.
           </p>
         </section>
