@@ -51,7 +51,7 @@ describe('Seite «Photovoltaik»', () => {
       'Anlagengröße', 'Jahresertrag nach Jahr der Inbetriebnahme',
     ])
     expect(text()).toContain('Durchschnitt 930 · 90 Anlagen')       // Kachel Jahresertrag
-    expect(text()).toContain('Durchschnitt 12,0 · 100 Anlagen')     // Kachel Anlagengröße
+    expect(text()).toContain('Durchschnitt 11,9 · 100 Anlagen')     // Kachel Anlagengröße
     expect(text()).toContain('häufigste Ausrichtung Süd · 40 Anlagen')
     expect(text()).toContain('Bester Monat 2030')
     expect(text()).not.toMatch(/Größte|Höchst|kleinste/i)
@@ -142,7 +142,7 @@ describe('Seite «Balkonkraftwerk»', () => {
     ])
     expect(text()).toContain('25 von 100 Anlagen')
     expect(text()).toContain('Erzeugt im März 2030')
-    expect(text()).toContain('Durchschnitt 42,0 · 15 Anlagen')   // Erzeugung je Gerät
+    expect(text()).toContain('Durchschnitt 41,1 · 15 Anlagen')   // Erzeugung je Gerät
     expect(text()).toContain('enthält der gemeldete Ertrag dessen Erzeugung')
     expect(text()).not.toMatch(/Höchst|Was davon im Haus|Rechnet es sich/i)
     // Erzeugung je Monat: drei Säulen 2030
@@ -186,13 +186,14 @@ describe('Seite «Balkonkraftwerk»', () => {
 })
 
 describe('Navigation', () => {
-  it('acht Einträge: Lage · Photovoltaik · Balkonkraftwerk · Prognose & Wetter · Speicher · Wärmepumpe · E-Mobilität · Anlage wie meine; ein Wechsel behält die Adresse, jede Seite sendet ihre Filter', async () => {
+  it('neun Einträge: Lage · Photovoltaik · Balkonkraftwerk · Prognose & Wetter · Speicher · Wärmepumpe · E-Mobilität · Anlage wie meine · Daten & Methode; ein Wechsel behält die Adresse, jede Seite sendet ihre Filter', async () => {
     oeffnen('/?z=12m&r=NW', (url) => (url.includes('photovoltaik') ? pvRegion : url.includes('balkon') ? bkwKlasse
       : url.includes('speicher') ? spKlasse : url.includes('wetter') ? wetterVorgabe : lageVorgabe))
     expect(await screen.findByText('Installierte Leistung')).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Themen' })
     expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(
-      ['Lage', 'Photovoltaik', 'Balkonkraftwerk', 'Prognose & Wetter', 'Speicher', 'Wärmepumpe', 'E-Mobilität', 'Anlage wie meine'])
+      ['Lage', 'Photovoltaik', 'Balkonkraftwerk', 'Prognose & Wetter', 'Speicher', 'Wärmepumpe', 'E-Mobilität', 'Anlage wie meine',
+        'Daten & Methode'])
     await act(async () => fireEvent.click(within(nav).getByRole('link', { name: 'Photovoltaik' })))
     expect(await screen.findByText('Jahresertrag, Median')).toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: 'Photovoltaik' })).toHaveClass('on')

@@ -43,7 +43,10 @@ const text = (el: Element = document.body) => (el.textContent ?? '').replace(/[\
 const flaeche = (titel: string) => screen.getByRole('heading', { name: titel }).closest('section') as HTMLElement
 const titelDerFlaechen = () => Array.from(document.querySelectorAll('h2.pt')).map((h) => h.textContent)
 const kachelTitel = () => Array.from(document.querySelectorAll('.wetter-kacheln .kl')).map((k) => k.textContent)
-const QUELLE = 'Quelle: Deutscher Wetterdienst, Gebietsmittel · CC BY 4.0 · Stand 02.04.2030'
+// Quellenzeile in drei Fassungen (teile/Reihe.tsx, Schritt A7): Prozent abgeleitet · Prozent und Abweichung · nichts abgeleitet.
+const QUELLE = 'Datenbasis: Deutscher Wetterdienst, Gebietsmittel; Prozent des Mittels daraus berechnet · CC BY 4.0 · Stand 02.04.2030'
+const QUELLE_ABWEICHUNG = 'Datenbasis: Deutscher Wetterdienst, Gebietsmittel; Prozent des Mittels und Abweichung daraus berechnet · CC BY 4.0 · Stand 02.04.2030'
+const quellenzeilen = (el: Element = document.body) => Array.from(el.querySelectorAll('p.quelle')).map((q) => text(q).trim())
 const FEHLT = 'Die Reihe des Deutschen Wetterdienstes liegt noch nicht vor.'
 
 describe('Seite «Prognose und Wetter»', () => {
@@ -61,10 +64,14 @@ describe('Seite «Prognose und Wetter»', () => {
       'Jahr 2030 in Zahlen', 'Monate 2030 neben dem Wetterdienst', 'Die Quellen daneben'])
     expect(text(document.querySelector('.strip')!)).toContain('Wetterdienst Stand 02.04.2030')
     // Quellenzeile an jeder Fläche mit Werten der Reihe, an einer Stelle gebildet
-    for (const t of ['Sonne und Ertrag 2030', 'Sonnenschein im März 2030', 'Jahr 2030 in Zahlen', 'Monate 2030 neben dem Wetterdienst']) {
-      expect(text(flaeche(t))).toContain(QUELLE)
+    // — die Fassung folgt dem, was die Fläche aus der Reihe berechnet: Prozent, oder Prozent und Abweichung.
+    for (const t of ['Sonne und Ertrag 2030', 'Sonnenschein im März 2030', 'Jahr 2030 in Zahlen']) {
+      expect(quellenzeilen(flaeche(t))).toEqual([QUELLE])
     }
-    expect(text(flaeche('Monate 2030 neben dem Wetterdienst'))).toContain('Prozent und Abweichung aus der Reihe gebildet.')
+    expect(quellenzeilen(flaeche('Monate 2030 neben dem Wetterdienst'))).toEqual([QUELLE_ABWEICHUNG])
+    expect(quellenzeilen()).toEqual([QUELLE, QUELLE, QUELLE, QUELLE, QUELLE_ABWEICHUNG])   // dazu die Kacheln (Prozent)
+    expect(text()).not.toMatch(/aus der Reihe gebildet|Quelle: Deutscher/)
+    expect(flaeche('Sonne und Ertrag 2030').querySelector('p.quelle a')?.textContent).toBe('Deutscher Wetterdienst, Gebietsmittel')
     expect(text(flaeche('Jahr 2030: Ertrag und Soll'))).not.toContain('Quelle:')   // nur Werte aus Anlagen
     // zwei Linien, beide in Prozent ihres langjährigen Werts; Fußnote zum Zeitraum des Solls
     const sonne = flaeche('Sonne und Ertrag 2030')
@@ -80,9 +87,10 @@ describe('Seite «Prognose und Wetter»', () => {
     const bw = laender.querySelector('[data-region="BW"]')!
     expect(text(bw.querySelector('.egs')!)).toBe('101 % 14')
     expect(text(bw.querySelector('.v')!)).toBe('100')
-    expect(text(bw.querySelector('.n')!)).toBe('118')
+    expect(text(bw.querySelector('.n')!)).toBe('117,8')
     expect(text(laender.querySelector('[data-region="BB"] .egs')!)).toBe('keine Anlage')
     expect(text(laender)).toContain('Berlin führt der Wetterdienst mit Brandenburg, Hamburg und Bremen mit Niedersachsen')
+    expect(text(laender)).toContain('Die Zeile «Deutschland» zählt bei «Ertrag gegen Soll» die Anlagen der deutschen Regionen; die Monatstabelle zählt alle Anlagen der Auswahl.')
     // Jahr: gestrichelt zur Hochrechnung und zum Soll des ganzen Jahres
     const jahr = flaeche('Jahr 2030: Ertrag und Soll')
     expect(text(jahr)).toContain('Hochrechnung bis Dezember, abgeleitet')
@@ -173,7 +181,12 @@ describe('Sonnenschein auf «Lage» und «Photovoltaik»', () => {
     expect(at).toHaveClass('ohne')
     expect(text(at)).toBe('AT·')
     expect(at.getAttribute('title')).toBe('Österreich: keine Reihe des Wetterdienstes')
-    expect(f.querySelector('[data-region="HB"]')?.getAttribute('title')).toMatch(/^Bremen: [\d\u202f,]+ Stunden Sonnenschein in 12 Monaten, .* % des Mittels 1991–2020$/)
+    // Schritt A7: die Zahl der Kachel ist das Prozent des Mittels (wie die Farbe), der Titel nennt Land, Stunden und Prozent.
+    const hb = f.querySelector('[data-region="HB"]')!
+    expect(hb.getAttribute('title')).toMatch(/^Bremen: [\d\u202f]+,\d Stunden, \d+ % des Mittels 1991–2020$/)
+    const prozentImTitel = hb.getAttribute('title')!.match(/, (\d+) % des Mittels/)![1]
+    expect(text(hb)).toBe(`HB${prozentImTitel}`)
+    expect(text(f)).toContain('Prozent des Mittels 1991–2020 je Land, Deutscher Wetterdienst; im Titel jeder Kachel auch die Stunden')
     expect(f.querySelectorAll('.tc[data-region]')).toHaveLength(18)
     expect(text(f)).toContain('Deutschland')
     expect(text(f)).toContain('12 Monate mit Wert der Reihe')
@@ -205,8 +218,7 @@ describe('Sonnenschein auf «Lage» und «Photovoltaik»', () => {
     expect(await screen.findByRole('heading', { name: 'Sonnenjahr 2030' })).toBeInTheDocument()
     let f = flaeche('Sonnenjahr 2030')
     expect(text(f)).toContain('Sonnenschein 2030 gegen Mittel 1991–2020Deutschland, Januar bis Februar113 %')
-    expect(text(f)).toContain(QUELLE)
-    expect(text(f)).toContain('Prozent aus der Reihe gebildet.')
+    expect(quellenzeilen(f)).toEqual([QUELLE])
   })
 
   it('«Photovoltaik» mit Region und ohne Reihe', async () => {

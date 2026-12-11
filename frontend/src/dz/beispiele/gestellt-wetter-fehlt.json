@@ -112,12 +112,12 @@
    {
     "monat": "2030-01",
     "ertrag_gegen_soll": {
-     "wert": 101.0,
-     "mittelwert": 99.0,
+     "wert": 101,
+     "mittelwert": 99,
      "n": 85,
      "status": "ok",
-     "q1": 90.9,
-     "q3": 109.1
+     "q1": 91,
+     "q3": 109
     },
     "sonnenschein": null,
     "temperatur": null
@@ -125,12 +125,12 @@
    {
     "monat": "2030-02",
     "ertrag_gegen_soll": {
-     "wert": 99.5,
-     "mittelwert": 97.5,
+     "wert": 100,
+     "mittelwert": 98,
      "n": 82,
      "status": "ok",
-     "q1": 89.5,
-     "q3": 107.5
+     "q1": 90,
+     "q3": 108
     },
     "sonnenschein": null,
     "temperatur": null
@@ -138,12 +138,12 @@
    {
     "monat": "2030-03",
     "ertrag_gegen_soll": {
-     "wert": 112.0,
-     "mittelwert": 109.8,
+     "wert": 112,
+     "mittelwert": 110,
      "n": 60,
      "status": "ok",
-     "q1": 100.8,
-     "q3": 121.0
+     "q1": 101,
+     "q3": 121
     },
     "sonnenschein": null,
     "temperatur": null
@@ -172,12 +172,12 @@
     "sonnenschein": null,
     "temperatur": null,
     "ertrag_gegen_soll": {
-     "wert": 101.0,
-     "mittelwert": 99.0,
+     "wert": 101,
+     "mittelwert": 99,
      "n": 14,
      "status": "ok",
-     "q1": 90.9,
-     "q3": 109.1
+     "q1": 91,
+     "q3": 109
     }
    },
    {
@@ -188,12 +188,12 @@
     "sonnenschein": null,
     "temperatur": null,
     "ertrag_gegen_soll": {
-     "wert": 99.5,
-     "mittelwert": 97.5,
+     "wert": 100,
+     "mittelwert": 98,
      "n": 22,
      "status": "ok",
-     "q1": 89.5,
-     "q3": 107.5
+     "q1": 90,
+     "q3": 108
     }
    },
    {
@@ -204,12 +204,12 @@
     "sonnenschein": null,
     "temperatur": null,
     "ertrag_gegen_soll": {
-     "wert": 106.5,
-     "mittelwert": 104.4,
+     "wert": 107,
+     "mittelwert": 104,
      "n": 2,
      "status": "ok",
-     "q1": 95.9,
-     "q3": 115.0
+     "q1": 96,
+     "q3": 115
     }
    },
    {
@@ -220,12 +220,12 @@
     "sonnenschein": null,
     "temperatur": null,
     "ertrag_gegen_soll": {
-     "wert": 101.0,
-     "mittelwert": 99.0,
+     "wert": 101,
+     "mittelwert": 99,
      "n": 9,
      "status": "ok",
-     "q1": 90.9,
-     "q3": 109.1
+     "q1": 91,
+     "q3": 109
     }
    },
    {
@@ -236,8 +236,8 @@
     "sonnenschein": null,
     "temperatur": null,
     "ertrag_gegen_soll": {
-     "wert": 99.5,
-     "mittelwert": 97.5,
+     "wert": 100,
+     "mittelwert": 98,
      "n": 1,
      "status": "ok"
     }
@@ -250,12 +250,12 @@
     "sonnenschein": null,
     "temperatur": null,
     "ertrag_gegen_soll": {
-     "wert": 112.0,
-     "mittelwert": 109.8,
+     "wert": 112,
+     "mittelwert": 110,
      "n": 12,
      "status": "ok",
-     "q1": 100.8,
-     "q3": 121.0
+     "q1": 101,
+     "q3": 121
     }
    },
    {
@@ -266,12 +266,12 @@
     "sonnenschein": null,
     "temperatur": null,
     "ertrag_gegen_soll": {
-     "wert": 103.0,
-     "mittelwert": 100.9,
+     "wert": 103,
+     "mittelwert": 101,
      "n": 20,
      "status": "ok",
-     "q1": 92.7,
-     "q3": 111.2
+     "q1": 93,
+     "q3": 111
     }
    },
    {
@@ -348,12 +348,12 @@
     "sonnenschein": null,
     "temperatur": null,
     "ertrag_gegen_soll": {
-     "wert": 103.0,
-     "mittelwert": 100.9,
+     "wert": 103,
+     "mittelwert": 101,
      "n": 80,
      "status": "ok",
-     "q1": 92.7,
-     "q3": 111.2
+     "q1": 93,
+     "q3": 111
     }
    }
   ]
@@ -408,12 +408,12 @@
    }
   ],
   "ertrag_gegen_soll": {
-   "wert": 107.5,
-   "mittelwert": 105.4,
+   "wert": 108,
+   "mittelwert": 105,
    "n": 100,
    "status": "ok",
-   "q1": 96.8,
-   "q3": 116.1
+   "q1": 97,
+   "q3": 116
   },
   "soll_jahr_je_kwp": {
    "wert": 960,
@@ -440,20 +440,20 @@
   {
    "monat": "2030-01",
    "ertrag_je_kwp": {
-    "wert": 22,
-    "mittelwert": 21.56,
+    "wert": 21.9,
+    "mittelwert": 21.5,
     "n": 85,
     "status": "ok",
-    "q1": 19.8,
-    "q3": 23.76
+    "q1": 19.7,
+    "q3": 23.7
    },
    "ertrag_gegen_soll": {
-    "wert": 101.0,
-    "mittelwert": 99.0,
+    "wert": 101,
+    "mittelwert": 99,
     "n": 85,
     "status": "ok",
-    "q1": 90.9,
-    "q3": 109.1
+    "q1": 91,
+    "q3": 109
    },
    "sonnenschein": null,
    "temperatur": null
@@ -461,20 +461,20 @@
   {
    "monat": "2030-02",
    "ertrag_je_kwp": {
-    "wert": 41,
-    "mittelwert": 40.18,
+    "wert": 40.9,
+    "mittelwert": 40.1,
     "n": 82,
     "status": "ok",
-    "q1": 36.9,
-    "q3": 44.28
+    "q1": 36.8,
+    "q3": 44.2
    },
    "ertrag_gegen_soll": {
-    "wert": 99.5,
-    "mittelwert": 97.5,
+    "wert": 100,
+    "mittelwert": 98,
     "n": 82,
     "status": "ok",
-    "q1": 89.5,
-    "q3": 107.5
+    "q1": 90,
+    "q3": 108
    },
    "sonnenschein": null,
    "temperatur": null
@@ -482,20 +482,20 @@
   {
    "monat": "2030-03",
    "ertrag_je_kwp": {
-    "wert": 88,
-    "mittelwert": 86.24,
+    "wert": 87.9,
+    "mittelwert": 86.1,
     "n": 60,
     "status": "ok",
-    "q1": 79.2,
-    "q3": 95.04
+    "q1": 79.1,
+    "q3": 94.9
    },
    "ertrag_gegen_soll": {
-    "wert": 112.0,
-    "mittelwert": 109.8,
+    "wert": 112,
+    "mittelwert": 110,
     "n": 60,
     "status": "ok",
-    "q1": 100.8,
-    "q3": 121.0
+    "q1": 101,
+    "q3": 121
    },
    "sonnenschein": null,
    "temperatur": null

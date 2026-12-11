@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
+from decimal import ROUND_HALF_UP, Decimal
 
 
 @dataclass(frozen=True)
@@ -120,13 +121,48 @@ def saeulen_pruefen(erwartet: list[tuple[str, int]], ist: list[dict], pfad: str,
     return sum(vergleich(n, s, f"{pfad}.{k}", fehler) for (k, n), s in zip(erwartet, ist))
 
 
+#: Stellen, die die Seite zeigt (Schritt A7, Punkt 2) — hier eigens festgehalten, nicht aus ``dz/seite.py`` gelesen:
+#: ändert der Server sie, wird die Nachmessung rot.
+STELLEN_QUOTE = 0              # Ertrag gegen Soll, Prozent
+STELLEN_ERTRAG_MONAT = 1       # Ertrag je kWp in einem Monat (große Zahl, Jahresgang, bester/schwächster Monat, Tabelle)
+STELLEN_ERTRAG_ZEITRAUM = 0    # Ertrag je kWp über mehrere Monate
+STELLEN_KM = 0                 # Kilometer («Lage», «E-Mobilität»)
+STELLEN_KAPAZITAET = 0         # «Kapazität zusammen»
+
+
+def kaufmaennisch(x: float, stellen: int) -> float:
+    """Die eigene Rundung der Nachmessung (Schritt A7, Punkt 3) — bewusst nicht ``dz.antwort._runden``: der Rohwert über
+    seine Textform auf zwölf gültige Ziffern (Rechen-Rauschen weg), dann einmal auf ``stellen`` Stellen, Hälfte weg von
+    der Null."""
+    return float(Decimal(format(x, ".12g")).quantize(Decimal(1).scaleb(-stellen), rounding=ROUND_HALF_UP)) + 0.0
+
+
+def gleich_gerundet(ist, roh: float | None, stellen: int) -> bool:
+    """Trägt die Antwort genau den einmal kaufmännisch gerundeten Rohwert?"""
+    return roh is not None and isinstance(ist, (int, float)) and ist == kaufmaennisch(roh, stellen)
+
+
 def wert_pruefen(ist: dict, median: float | None, mittel: float | None, stellen: int, pfad: str,
-                 fehler: list[str]) -> int:
-    """Median und Durchschnitt einer Lage gegen SQL; Toleranz die Rundung der Antwort. Ohne Wert nichts zu prüfen."""
+                 fehler: list[str], genau: bool = False) -> int:
+    """Median und Durchschnitt einer Lage gegen SQL; Toleranz die Rundung der Antwort. Ohne Wert nichts zu prüfen.
+    Mit ``genau`` (die Größen aus Punkt 2 von Schritt A7): gleich dem einmal kaufmännisch gerundeten Rohwert."""
     if "wert" not in ist:
         return 0
     toleranz = 0.5 * 10 ** -stellen + 1e-6
-    if median is None or mittel is None or "mittelwert" not in ist or abs(ist["wert"] - median) > toleranz or \
-            abs(ist["mittelwert"] - mittel) > toleranz:
+    if median is None or mittel is None or "mittelwert" not in ist:
+        abweichung = True
+    elif genau:
+        abweichung = not (gleich_gerundet(ist["wert"], median, stellen) and gleich_gerundet(ist["mittelwert"], mittel,
+                                                                                             stellen))
+    else:
+        abweichung = abs(ist["wert"] - median) > toleranz or abs(ist["mittelwert"] - mittel) > toleranz
+    if abweichung:
         fehler.append(f"{pfad}: Median oder Durchschnitt weicht von SQL ab")   # ohne Werte in der Ausgabe
     return 1
+
+
+def zwischenrundung(roh: float, stellen: int) -> float | None:
+    """Gestellter Fehler (Schritt A7, Punkt 3): der Rohwert erst auf eine Stelle mehr, dann auf ``stellen`` gerundet —
+    ``None``, wenn die Zwischenrundung bei diesem Rohwert nichts ändert."""
+    zwei = kaufmaennisch(kaufmaennisch(roh, stellen + 1), stellen)
+    return zwei if zwei != kaufmaennisch(roh, stellen) else None

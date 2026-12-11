@@ -258,51 +258,51 @@
    }
   },
   "ertrag_je_kwp": {
-   "wert": 10.0,
-   "mittelwert": 10.0,
+   "wert": 9.3,
+   "mittelwert": 9.3,
    "n": 5,
    "status": "ok",
-   "q1": 10.0,
-   "q3": 10.0
+   "q1": 9.3,
+   "q3": 9.3
   },
   "autarkie_prozent": {
-   "wert": 50.0,
-   "mittelwert": 50.0,
+   "wert": 49.7,
+   "mittelwert": 49.7,
    "n": 5,
    "status": "ok",
-   "q1": 50.0,
-   "q3": 50.0
+   "q1": 49.7,
+   "q3": 49.7
   },
   "eigenverbrauch_prozent": {
-   "wert": 70.0,
-   "mittelwert": 70.0,
+   "wert": 69.7,
+   "mittelwert": 69.7,
    "n": 5,
    "status": "ok",
-   "q1": 70.0,
-   "q3": 70.0
+   "q1": 69.7,
+   "q3": 69.7
   },
   "speicher": {
    "anteil": {
-    "wert": 100.0,
+    "wert": 99.5,
     "n": 9,
     "status": "ok",
     "von": 9
    },
    "kapazitaet_kwh": {
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.3,
+    "mittelwert": 9.3,
     "n": 9,
     "status": "ok",
-    "q1": 10.0,
-    "q3": 10.0
+    "q1": 9.3,
+    "q3": 9.3
    },
    "wirkungsgrad": {
-    "wert": 82.0,
-    "mittelwert": 82.0,
+    "wert": 81.2,
+    "mittelwert": 81.2,
     "n": 5,
     "status": "ok",
-    "q1": 81.0,
-    "q3": 83.0
+    "q1": 80.2,
+    "q3": 82.2
    }
   },
   "waermepumpe": {
@@ -313,12 +313,12 @@
     "von": 9
    },
    "arbeitszahl": {
-    "wert": 3.4,
-    "mittelwert": 3.4,
+    "wert": 3.35,
+    "mittelwert": 3.35,
     "n": 5,
     "status": "ok",
-    "q1": 3.2,
-    "q3": 3.6
+    "q1": 3.15,
+    "q3": 3.55
    },
    "strom_kwh": {
     "wert": 10,
@@ -359,12 +359,12 @@
     "q3": 41.7
    },
    "verbrauch_je_100km": {
-    "wert": 24.0,
-    "mittelwert": 24.0,
+    "wert": 23.4,
+    "mittelwert": 23.4,
     "n": 5,
     "status": "ok",
-    "q1": 22.0,
-    "q3": 26.0
+    "q1": 21.4,
+    "q3": 25.4
    }
   }
  },
@@ -373,203 +373,203 @@
   "ertrag_je_kwp": [
    {
     "monat": "2030-01",
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.8,
+    "mittelwert": 9.8,
     "n": 9,
     "status": "ok",
-    "q1": 10.0,
-    "q3": 10.0
+    "q1": 9.8,
+    "q3": 9.8
    },
    {
     "monat": "2030-02",
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.8,
+    "mittelwert": 9.8,
     "n": 9,
     "status": "ok",
-    "q1": 10.0,
-    "q3": 10.0
+    "q1": 9.8,
+    "q3": 9.8
    },
    {
     "monat": "2030-03",
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.8,
+    "mittelwert": 9.8,
     "n": 9,
     "status": "ok",
-    "q1": 10.0,
-    "q3": 10.0
+    "q1": 9.8,
+    "q3": 9.8
    },
    {
     "monat": "2030-04",
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.8,
+    "mittelwert": 9.8,
     "n": 9,
     "status": "ok",
-    "q1": 10.0,
-    "q3": 10.0
+    "q1": 9.8,
+    "q3": 9.8
    },
    {
     "monat": "2030-05",
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.8,
+    "mittelwert": 9.8,
     "n": 9,
     "status": "ok",
-    "q1": 10.0,
-    "q3": 10.0
+    "q1": 9.8,
+    "q3": 9.8
    },
    {
     "monat": "2030-06",
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.8,
+    "mittelwert": 9.8,
     "n": 9,
     "status": "ok",
-    "q1": 10.0,
-    "q3": 10.0
+    "q1": 9.8,
+    "q3": 9.8
    },
    {
     "monat": "2030-07",
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.8,
+    "mittelwert": 9.8,
     "n": 9,
     "status": "ok",
-    "q1": 10.0,
-    "q3": 10.0
+    "q1": 9.8,
+    "q3": 9.8
    },
    {
     "monat": "2030-08",
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.8,
+    "mittelwert": 9.8,
     "n": 9,
     "status": "ok",
-    "q1": 10.0,
-    "q3": 10.0
+    "q1": 9.8,
+    "q3": 9.8
    },
    {
     "monat": "2030-09",
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.8,
+    "mittelwert": 9.8,
     "n": 9,
     "status": "ok",
-    "q1": 10.0,
-    "q3": 10.0
+    "q1": 9.8,
+    "q3": 9.8
    },
    {
     "monat": "2030-10",
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.8,
+    "mittelwert": 9.8,
     "n": 9,
     "status": "ok",
-    "q1": 10.0,
-    "q3": 10.0
+    "q1": 9.8,
+    "q3": 9.8
    },
    {
     "monat": "2030-11",
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.8,
+    "mittelwert": 9.8,
     "n": 5,
     "status": "ok",
-    "q1": 10.0,
-    "q3": 10.0
+    "q1": 9.8,
+    "q3": 9.8
    }
   ],
   "autarkie_prozent": [
    {
     "monat": "2030-01",
-    "wert": 50.0,
-    "mittelwert": 50.0,
+    "wert": 49.7,
+    "mittelwert": 49.7,
     "n": 9,
     "status": "ok",
-    "q1": 50.0,
-    "q3": 50.0
+    "q1": 49.7,
+    "q3": 49.7
    },
    {
     "monat": "2030-02",
-    "wert": 50.0,
-    "mittelwert": 50.0,
+    "wert": 49.7,
+    "mittelwert": 49.7,
     "n": 9,
     "status": "ok",
-    "q1": 50.0,
-    "q3": 50.0
+    "q1": 49.7,
+    "q3": 49.7
    },
    {
     "monat": "2030-03",
-    "wert": 50.0,
-    "mittelwert": 50.0,
+    "wert": 49.7,
+    "mittelwert": 49.7,
     "n": 9,
     "status": "ok",
-    "q1": 50.0,
-    "q3": 50.0
+    "q1": 49.7,
+    "q3": 49.7
    },
    {
     "monat": "2030-04",
-    "wert": 50.0,
-    "mittelwert": 50.0,
+    "wert": 49.7,
+    "mittelwert": 49.7,
     "n": 9,
     "status": "ok",
-    "q1": 50.0,
-    "q3": 50.0
+    "q1": 49.7,
+    "q3": 49.7
    },
    {
     "monat": "2030-05",
-    "wert": 50.0,
-    "mittelwert": 50.0,
+    "wert": 49.7,
+    "mittelwert": 49.7,
     "n": 9,
     "status": "ok",
-    "q1": 50.0,
-    "q3": 50.0
+    "q1": 49.7,
+    "q3": 49.7
    },
    {
     "monat": "2030-06",
-    "wert": 50.0,
-    "mittelwert": 50.0,
+    "wert": 49.7,
+    "mittelwert": 49.7,
     "n": 9,
     "status": "ok",
-    "q1": 50.0,
-    "q3": 50.0
+    "q1": 49.7,
+    "q3": 49.7
    },
    {
     "monat": "2030-07",
-    "wert": 50.0,
-    "mittelwert": 50.0,
+    "wert": 49.7,
+    "mittelwert": 49.7,
     "n": 9,
     "status": "ok",
-    "q1": 50.0,
-    "q3": 50.0
+    "q1": 49.7,
+    "q3": 49.7
    },
    {
     "monat": "2030-08",
-    "wert": 50.0,
-    "mittelwert": 50.0,
+    "wert": 49.7,
+    "mittelwert": 49.7,
     "n": 9,
     "status": "ok",
-    "q1": 50.0,
-    "q3": 50.0
+    "q1": 49.7,
+    "q3": 49.7
    },
    {
     "monat": "2030-09",
-    "wert": 50.0,
-    "mittelwert": 50.0,
+    "wert": 49.7,
+    "mittelwert": 49.7,
     "n": 9,
     "status": "ok",
-    "q1": 50.0,
-    "q3": 50.0
+    "q1": 49.7,
+    "q3": 49.7
    },
    {
     "monat": "2030-10",
-    "wert": 50.0,
-    "mittelwert": 50.0,
+    "wert": 49.7,
+    "mittelwert": 49.7,
     "n": 9,
     "status": "ok",
-    "q1": 50.0,
-    "q3": 50.0
+    "q1": 49.7,
+    "q3": 49.7
    },
    {
     "monat": "2030-11",
-    "wert": 50.0,
-    "mittelwert": 50.0,
+    "wert": 49.7,
+    "mittelwert": 49.7,
     "n": 5,
     "status": "ok",
-    "q1": 50.0,
-    "q3": 50.0
+    "q1": 49.7,
+    "q3": 49.7
    }
   ]
  }

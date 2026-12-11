@@ -366,3 +366,21 @@ html,body{margin:0}
 .sonne-lage-inhalt{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:flex-start}
 .sonne-lage-inhalt .kachelkarte{flex:0 1 320px;margin:0}
 .sonne-lage-text{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:10px}
+
+/* ── Textseiten «Daten und Methode», «Datenschutz», «Impressum» (Schritt A7) ──────────────────────────────── */
+.textseite h2.sec{font-weight:400}
+.stapel{display:flex;flex-direction:column;gap:16px;margin-bottom:16px}
+.stapel > .g{margin-bottom:0}
+.textseite section[id]{scroll-margin-top:16px}
+.textseite h3.kl{margin:4px 0 0;font-weight:500}
+.textseite .tb td:first-child{min-width:9em}
+.textseite .tb.grenzen td:first-child{min-width:0}
+.textseite .laden{white-space:nowrap}
+.schritte{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:8px;font-size:13.5px}
+.recht{gap:22px;max-width:920px;font-size:14px}
+.recht section{display:flex;flex-direction:column;gap:10px}
+.recht h2.pt{font-size:17px}
+.recht h3{font-size:14.5px;font-weight:600;margin:8px 0 0}
+.recht p{margin:0;text-wrap:pretty}
+.recht .kasten{margin:0;display:flex;flex-direction:column;gap:10px}
+.recht .kasten h3{margin:0;color:var(--tx)}

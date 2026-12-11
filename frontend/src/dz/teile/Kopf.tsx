@@ -1,23 +1,15 @@
-// Marke «eedc Community» und Navigation wie im Mockup. Die Navigation zeigt nur Seiten, die es gibt (Schritt A6: Lage,
-// Photovoltaik, Balkonkraftwerk, Prognose & Wetter, Speicher, Wärmepumpe, E-Mobilität, Anlage wie meine); jede weitere
-// kommt mit ihrem Schritt. Dazu der Umschalter hell und dunkel.
+// Marke «eedc Community» und Navigation wie im Mockup. Die Navigation kommt aus der Tabelle der Seiten (`seiten.json`,
+// Schritt A7): Lage, Photovoltaik, Balkonkraftwerk, Prognose & Wetter, Speicher, Wärmepumpe, E-Mobilität, Anlage wie meine,
+// Daten & Methode; «Datenschutz» und «Impressum» stehen nur im Fuß. Dazu der Umschalter hell und dunkel.
 // Die Navigation bleibt eine Zeile; passt sie nicht, schiebt sie seitlich (dz.css), und der gewählte Eintrag steht beim
 // Öffnen im sichtbaren Teil. Schmal (Telefon) stehen Marke und Umschalter in einer Zeile, die Navigation darunter.
 import { useLayoutEffect, useRef } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 
+import { NAVIGATION } from '../seitenTabelle'
 import type { Thema } from '../thema'
 
-export const SEITEN = [
-  { pfad: '/', name: 'Lage' },
-  { pfad: '/photovoltaik', name: 'Photovoltaik' },
-  { pfad: '/balkonkraftwerk', name: 'Balkonkraftwerk' },
-  { pfad: '/prognose-und-wetter', name: 'Prognose & Wetter' },
-  { pfad: '/speicher', name: 'Speicher' },
-  { pfad: '/waermepumpe', name: 'Wärmepumpe' },
-  { pfad: '/e-mobilitaet', name: 'E-Mobilität' },
-  { pfad: '/anlage-wie-meine', name: 'Anlage wie meine' },
-]
+export const SEITEN = NAVIGATION.map((s) => ({ pfad: s.pfad, name: s.name }))
 
 export function Kopf({ thema, wechseln }: { thema: Thema; wechseln: () => void }) {
   const { search, pathname } = useLocation()

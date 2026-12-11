@@ -50,6 +50,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from core.database import Base
+from dz import antwort
 from dz.kennzahlen import abweichung, mittel_der_jahre, prozent_von
 
 _LOG = logging.getLogger("uvicorn.error")
@@ -406,7 +407,14 @@ async def hintergrund(sitzungen=None, lader: Lader | None = None, warten_s: floa
 
 
 def _r1(x: float) -> float:
-    return round(float(x), 1)
+    """Stunden, Grad und Mittel mit einer Stelle, wie die Seite sie zeigt — über die eine Rundung (``antwort._runden``,
+    kaufmännisch; Schritt A7)."""
+    return antwort._runden(x, 1)
+
+
+def _r0(x: float) -> int:
+    """Prozent des Mittels ganzzahlig (``antwort._runden``)."""
+    return antwort._runden(x, 0)
 
 
 @dataclass
@@ -453,7 +461,7 @@ class Reihen:
         w, mittel = self.wert(SONNENSCHEIN, spalte, m), self.mittel(SONNENSCHEIN, spalte, m[1])
         if w is None or not mittel:
             return None
-        return {"stunden": _r1(w), "mittel": _r1(mittel), "prozent": int(round(prozent_von(w, mittel)))}
+        return {"stunden": _r1(w), "mittel": _r1(mittel), "prozent": _r0(prozent_von(w, mittel))}
 
     def temperatur_im_monat(self, spalte: str | None, m: tuple[int, int]) -> dict | None:
         """Temperatur, Mittel und Abweichung (Wert − Mittel) für einen Monat; ``None`` ohne Reihe oder Wert."""
@@ -475,7 +483,7 @@ class Reihen:
             return None
         stunden = sum(self.wert(SONNENSCHEIN, spalte, m) for m in gezaehlt)
         mittel = sum(self.mittel(SONNENSCHEIN, spalte, m[1]) for m in gezaehlt)
-        return {"stunden": _r1(stunden), "mittel": _r1(mittel), "prozent": int(round(prozent_von(stunden, mittel))),
+        return {"stunden": _r1(stunden), "mittel": _r1(mittel), "prozent": _r0(prozent_von(stunden, mittel)),
                 "monate_gezaehlt": len(gezaehlt), "von": "%04d-%02d" % gezaehlt[0], "bis": "%04d-%02d" % gezaehlt[-1]}
 
 

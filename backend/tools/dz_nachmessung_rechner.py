@@ -349,7 +349,14 @@ async def stichprobe(antwort: dict, ids: set, d: Daten, engine, fehler: list[str
     median, mittel, n = await ertrag_sql(engine, ids, zr)
     vergleich(n, ist, "ertrag_je_kwp", fehler)
     if n >= MINDESTGRUPPE:
-        c.stichprobe_ertrag += wert_pruefen(ist, median, mittel, 2, "ertrag_je_kwp", fehler)
+        c.stichprobe_ertrag += wert_pruefen(ist, median, mittel, stellen_ertrag(zr), "ertrag_je_kwp", fehler, genau=True)
+
+
+def stellen_ertrag(zr: dict) -> int:
+    """Schritt A7: Ertrag je kWp mit einer Stelle in einem Monat, ohne Stelle über mehrere Monate."""
+    from tools.dz_nachmessung_seiten import STELLEN_ERTRAG_MONAT, STELLEN_ERTRAG_ZEITRAUM
+
+    return STELLEN_ERTRAG_MONAT if zr["art"] == "monat" else STELLEN_ERTRAG_ZEITRAUM
 
 
 def optionen_pruefen(antwort: dict, e: Eigen, fehler: list[str], c: Zaehler) -> None:
@@ -562,6 +569,23 @@ async def _gegenproben(proben: list, d: Daten, e: Eigen, engine, client, basis: 
     s2 = copy.deepcopy(ant7)
     s2["leistung"]["ertrag_je_kwp"]["mittelwert"] += 0.1
     await probe("Stichprobe Ertrag je kWp", lambda f: stichprobe(s2, ids7, d, engine, f, Zaehler()))
+    # Schritt A7: eine Zwischenrundung (erst eine Stelle mehr, dann die gezeigten) an einer Auswahl, bei der sie etwas ändert.
+    from tools.dz_nachmessung_seiten import zwischenrundung
+
+    gestellt = None
+    for a_, w_, z_, _ in [p[:4] for p in proben if p[0]["leistung"]["ertrag_je_kwp"]
+                         and "wert" in p[0]["leistung"]["ertrag_je_kwp"]][:400]:
+        ids_ = gruppe_pruefen(a_, w_, d, e, z_, [], Zaehler())
+        median_, _, _ = await ertrag_sql(engine, ids_, a_["filter"]["zeitraum"])
+        zw = None if median_ is None else zwischenrundung(median_, stellen_ertrag(a_["filter"]["zeitraum"]))
+        if zw is not None:
+            gestellt = (copy.deepcopy(a_), ids_)
+            gestellt[0]["leistung"]["ertrag_je_kwp"]["wert"] = zw
+            break
+    if gestellt is not None:
+        await probe("Zwischenrundung Ertrag je kWp", lambda f: stichprobe(gestellt[0], gestellt[1], d, engine, f, Zaehler()))
+    else:
+        ergebnis.append(("Zwischenrundung Ertrag je kWp: keine Auswahl, an der sie etwas ändert", False))
     # Schritt A6: Anteil-Zeile eines gewählten Merkmals, «wählbar» gegen die eigene Zählung und am Aufruf.
     ant8, aw8, _, lg8 = erste(lambda a, w, z, l: w.get("sp") not in (None, "ohne") and a["leistung"]["speicher"]
                               and "sp" not in {x["merkmal"] for x in a["gruppe"]["weggelassen"]})

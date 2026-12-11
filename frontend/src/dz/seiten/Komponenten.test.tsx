@@ -57,9 +57,9 @@ describe('Seite «Speicher»', () => {
       'Wirkungsgrad im November 2030', 'Wirkungsgrad je Monat', 'Vollzyklen je Monat',
     ])
     expect(text()).toContain('14 von 14 Anlagen')
-    expect(text()).toContain('Durchschnitt 0,82 · 14 Anlagen')        // Kachel Speicher je kWp
+    expect(text()).toContain('Durchschnitt 0,81 · 14 Anlagen')        // Kachel Speicher je kWp
     expect(text()).toContain('Vollzyklen, Durchschnitt')               // kleine Zeile unter dem Median
-    expect(text()).toContain('10,0–10,0kWh')                           // mittlere Hälfte aus q1 und q3 der Antwort
+    expect(text()).toContain('9,7–9,7kWh')                           // mittlere Hälfte aus q1 und q3 der Antwort
     expect(text()).not.toMatch(VERBOTEN)
     expect(screen.getByRole('combobox', { name: 'Kapazität' })).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Region' })).toBeNull()
@@ -101,7 +101,7 @@ describe('Seite «Wärmepumpe»', () => {
       'Strom je Monat',
     ])
     expect(text()).toContain('Passiv gekühlte Anlagen tragen keine Arbeitszahl')
-    expect(text()).toContain('Durchschnitt 3,40 · 5 Anlagen')        // Kachel Arbeitszahl
+    expect(text()).toContain('Durchschnitt 3,31 · 5 Anlagen')        // Kachel Arbeitszahl
     expect(text()).toContain('Arbeitszahl, Durchschnitt')
     expect(text()).not.toMatch(VERBOTEN)
     const bauart = flaeche('Arbeitszahl nach Bauart')
@@ -178,7 +178,7 @@ describe('Kurzkarten auf «Lage»', () => {
     const t = (karten.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ')
     expect(t).toContain('Anlagen mit Speicher: 6 von 20 Anlagen')
     expect(t).toContain('Anlagen mit Wärmepumpe: keine Anlage')
-    expect(t).toContain('Durchschnitt 11,0 kWh')
+    expect(t).toContain('Durchschnitt 10,5 kWh')
     expect(t).toContain('Arbeitszahl, Mediankeine Anlage')
     const links = within(karten).getAllByRole('link')
     expect(links.map((l) => l.getAttribute('href'))).toEqual(['/speicher?z=12m&r=NW', '/waermepumpe?z=12m&r=NW', '/e-mobilitaet?z=12m&r=NW'])
@@ -189,15 +189,15 @@ describe('Kurzkarten auf «Lage»', () => {
     expect(await screen.findByText('Installierte Leistung')).toBeInTheDocument()
     const t = ((document.querySelector('.kurzkarten') as HTMLElement).textContent ?? '').replace(/[\u00a0\u202f]/g, ' ')
     expect(t).toContain('Werte je Anlage im März 2030')
-    expect(t).toContain('Arbeitszahl, Median3,50 · 12 Anlagen')
-    expect(t).toContain('Verbrauch je 100 km, Median20,0 kWh · 6 Anlagen')
+    expect(t).toContain('Arbeitszahl, Median3,46 · 12 Anlagen')
+    expect(t).toContain('Verbrauch je 100 km, Median19,8 kWh · 6 Anlagen')
   })
 
   it('«Gesamt»: die Lagen im Zeitraum tragen keinen Wert', async () => {
     oeffnen('/?z=gesamt', () => lageGesamt)
     expect(await screen.findByText('Installierte Leistung')).toBeInTheDocument()
     const t = ((document.querySelector('.kurzkarten') as HTMLElement).textContent ?? '').replace(/[\u00a0\u202f]/g, ' ')
-    expect(t).toContain('Kapazität, Median10,0 kWh')
+    expect(t).toContain('Kapazität, Median9,5 kWh')
     expect(t.match(/kein Wert je Anlage/g)).toHaveLength(6)
     expect(t).toContain('Wirkungsgradkein Wert je Anlage')
   })

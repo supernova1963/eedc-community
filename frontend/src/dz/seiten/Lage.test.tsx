@@ -63,19 +63,19 @@ describe('Seite «Lage»', () => {
     oeffnen('/', { status: 200, inhalt: vorgabe })
     expect(await screen.findByText('Installierte Leistung')).toBeInTheDocument()
     expect(text()).toContain('Ertrag je kWp im März 2030')
-    expect(text()).toContain('80,0')
+    expect(text()).toContain('79,9')
     expect(text()).toContain('Autarkie, Median')
     expect(text()).toContain('Eigenverbrauch, Median')
     // Der Durchschnitt als kleine Zeile unter dem Median, mit Vorjahr — aus `mittelwert`, nicht gerechnet.
-    expect(kennzeilen()).toContain('Ertrag je kWp, Durchschnitt75,0März 2029: 70,0')
-    expect(kennzeilen()).toContain('Autarkie, Durchschnitt39,0 %März 2029: 34,0 %')
-    expect(kennzeilen()).toContain('Eigenverbrauch, Durchschnitt55,0 %März 2029: 50,0 %')
+    expect(kennzeilen()).toContain('Ertrag je kWp, Durchschnitt74,9März 2029: 69,1')
+    expect(kennzeilen()).toContain('Autarkie, Durchschnitt38,7 %März 2029: 33,6 %')
+    expect(kennzeilen()).toContain('Eigenverbrauch, Durchschnitt54,6 %März 2029: 49,5 %')
     expect(document.querySelectorAll('.stat.klein')).toHaveLength(3)
     expect(screen.getByRole('link', { name: /eedc Community/ })).toBeInTheDocument()
     expect(text()).not.toContain('Datenzentrum')
     expect(text()).toContain('Regionen 8')   // aus `kopf.regionen`
     expect(text()).toContain('Erzeugt im März 2030')
-    expect(kachel('Speicher').querySelector('.kv')?.textContent).toBe('800,0kWh')   // Summe mit Median daneben
+    expect(kachel('Speicher').querySelector('.kv')?.textContent).toBe('799,8kWh')   // Summe mit Median daneben
     expect(text()).not.toContain('Speicher, Median')
     expect(text()).not.toMatch(/Höchst/i)
     expect(text()).not.toContain('Die eigene Anlage zeigt eedc in der App.')
@@ -90,9 +90,9 @@ describe('Seite «Lage»', () => {
   it('Reihenfolge: in Autarkie und Eigenverbrauch steht der Wert des Zeitraums vor der Vorjahreszeile', async () => {
     oeffnen('/', { status: 200, inhalt: vorgabe })
     await screen.findByText('Installierte Leistung')
-    expect(zeile('Autarkie, Median')).toBe('Autarkie, Median40,0 % · 60 AnlagenMärz 2029: 35,0 % · 50 Anlagen')
-    expect(zeile('Autarkie, Durchschnitt')).toBe('Autarkie, Durchschnitt39,0 %März 2029: 34,0 %')
-    expect(zeile('Eigenverbrauch, Median')).toBe('Eigenverbrauch, Median60,0 % · 60 AnlagenMärz 2029: 55,0 % · 50 Anlagen')
+    expect(zeile('Autarkie, Median')).toBe('Autarkie, Median39,7 % · 60 AnlagenMärz 2029: 34,6 % · 50 Anlagen')
+    expect(zeile('Autarkie, Durchschnitt')).toBe('Autarkie, Durchschnitt38,7 %März 2029: 33,6 %')
+    expect(zeile('Eigenverbrauch, Median')).toBe('Eigenverbrauch, Median59,6 % · 60 AnlagenMärz 2029: 54,5 % · 50 Anlagen')
     // Gegenprobe: in der Zeile selbst steht der Wert vor dem Vorjahr, nicht nur irgendwo im Text.
     const autarkie = zeile('Autarkie, Median')
     expect(autarkie.indexOf('40,0')).toBeLessThan(autarkie.indexOf('März 2029'))
@@ -105,8 +105,8 @@ describe('Seite «Lage»', () => {
     expect(text()).toContain('Ertrag je kWp in 12 Monaten, März 2029 bis Februar 2030')
     expect(kennzeilen().join()).toContain('Ertrag je kWp, Durchschnitt930Die zwölf Monate davor: 880')
     const speicher = kachel('Speicher')
-    expect(speicher.querySelector('.kv')?.textContent).toBe('54,0kWh')
-    expect((speicher.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ')).toContain('6 Anlagen, Median 10,0 kWh')
+    expect(speicher.querySelector('.kv')?.textContent).toBe('53,8kWh')
+    expect((speicher.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ')).toContain('6 Anlagen, Median 9,7 kWh')
     expect(text()).toContain('Wärme aus Wärmepumpen seit Mai 2029')
     expect(text()).toContain('10 von 12 Monaten')
     // Schritt A5b: jede Region hat ihre eigene Zeile; Texte zu «übrige» erscheinen nur, wenn die Antwort eine solche trägt.
@@ -129,27 +129,27 @@ describe('Seite «Lage»', () => {
     await screen.findByText('Installierte Leistung')
     const speicher = kachel('Speicher')
     expect(speicher.querySelector('.kv')?.textContent).toBe('150,0kWhübrige')
-    expect((speicher.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ')).toContain('14 Anlagen, Median 10,0 kWh · 6 Anlagen')
+    expect((speicher.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ')).toContain('14 Anlagen, Median 9,7 kWh · 6 Anlagen')
   })
 
   it('Gegenprobe Speicher: trägt die Antwort die Summe, ist sie die große Zahl und der Median steht im Fuß', async () => {
     oeffnen('/?z=gesamt', { status: 200, inhalt: gesamt })
     await screen.findByText('Installierte Leistung')
     const speicher = kachel('Speicher')
-    expect(speicher.querySelector('.kv')?.textContent).toBe('800,0kWh')
-    expect((speicher.textContent ?? '').replace(/[  ]/g, ' ')).toContain('Median 10,0 kWh')
+    expect(speicher.querySelector('.kv')?.textContent).toBe('799,8kWh')
+    expect((speicher.textContent ?? '').replace(/[  ]/g, ' ')).toContain('Median 9,7 kWh')
   })
 
   it('Region und Größe zugleich: Summen-Kacheln, ein Band aus zwei Anlagen, ein Wert aus einer, eingeschränkte Listen', async () => {
     oeffnen('/?anlage=kennung-aus-altem-verweis&r=NW&g=7-10', { status: 200, inhalt: freieAuswahl })
     expect(await screen.findByText('Installierte Leistung')).toBeInTheDocument()
     // Schritt A5b: Summen auch bei Region und Größe zugleich.
-    expect(kachel('Installierte Leistung').textContent?.replace(/[\u00a0\u202f]/g, ' ')).toContain('17,0kWp2 Anlagen')
+    expect(kachel('Installierte Leistung').textContent?.replace(/[\u00a0\u202f]/g, ' ')).toContain('16,6kWp2 Anlagen')
     expect(text()).toContain('Erzeugt im März 2030')
     expect(text()).not.toMatch(/Höchst/i)
     // Band ab zwei Anlagen, ein Wert aus einer Anlage trägt seine Anlagenzahl, ohne Anlage «keine Anlage».
     expect(document.querySelectorAll('[data-teil="band"]').length).toBeGreaterThan(0)
-    expect(zeile('Autarkie, Median')).toBe('Autarkie, Median45,0 % · 1 AnlageMärz 2029: 40,0 % · 1 Anlage')
+    expect(zeile('Autarkie, Median')).toBe('Autarkie, Median44,7 % · 1 AnlageMärz 2029: 39,6 % · 1 Anlage')
     expect(zeile('März 2029, Median')).toBe('März 2029, Mediankeine Anlage')
     expect(text()).toContain('2 von 2 Anlagen')   // Meldestand: 2 gemeldet, Gruppe 2 (`filter.anlagen`)
     expect(screen.getByText('Die eigene Anlage zeigt eedc in der App.')).toBeInTheDocument()

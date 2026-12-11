@@ -272,6 +272,13 @@ _VERBOTEN = ("max", "min_", "hoechst", "kleinst")
 _BESCHRIFTUNG = {"monat", "region", "regionen", "klasse", "name", "ausrichtung", "jahr", "bis"}
 #: Summen aus Monatswerten — Regel 14 (Summen gezeigter Monatszellen).
 SUMMEN_AUS_MONATEN = ("erzeugt_kwh", "selbst_verbraucht_kwh", "eauto_km", "wp_strom_kwh", "wp_waerme_kwh")
+#: Schritt A7: Summen, die die Seite ohne Stelle zeigt, trägt die Antwort ohne Stelle; alle übrigen mit einer.
+_SUMMEN_OHNE_STELLE = ("eauto_km",)
+
+
+def _halbe_einheit(feld: str) -> float:
+    """Die halbe letzte Stelle einer Summe — der Rundungsfehler, den eine gerundete Zelle tragen kann."""
+    return 0.5 if feld in _SUMMEN_OHNE_STELLE else 0.05
 
 
 def _form_pruefen(obj, pfad: str, fehler: list[str]) -> int:
@@ -766,7 +773,7 @@ def _rest_pruefen(antworten: dict, fehler: list[str]) -> int:
                            if a["summen"][feld].get("status") != STATUS_UEBRIGE]
                 gezeigt = [w for w in gezeigt if "wert" in w]
                 differenz = g_wert["wert"] - sum(w["wert"] for w in gezeigt)
-                toleranz = 0.05 * (len(gezeigt) + 2) + 1e-9
+                toleranz = _halbe_einheit(feld) * (len(gezeigt) + 2) + 1e-9
                 rest_zeilen = [a["summen"][feld] for a in gruppe.values()
                                if a["summen"][feld].get("status") == STATUS_UEBRIGE]
                 if rest is not None and rest["summen"][feld].get("status") == STATUS_UEBRIGE:
@@ -836,7 +843,13 @@ def _werte_pruefen(d: dict, r, g, z: _Zaehlung, e: _Erwartung, fehler: list[str]
             soll += sum(v[feld] for (rr, kk), v in z.monat_summe.get(m, {}).items()
                         if (regionen is None or rr in regionen) and (klassen is None or kk in klassen))
         n += 1
-        if abs(w["wert"] - soll) > 0.05 + 1e-6:
+        if feld in _SUMMEN_OHNE_STELLE:   # Schritt A7: genau der einmal kaufmännisch gerundete Rohwert
+            from tools.dz_nachmessung_seiten import STELLEN_KM, gleich_gerundet
+
+            abweichung = not gleich_gerundet(w["wert"], soll, STELLEN_KM)
+        else:
+            abweichung = abs(w["wert"] - soll) > 0.05 + 1e-6
+        if abweichung:
             fehler.append(f"summen.{feld}: weicht von der eigenen SQL-Summe ab")   # ohne Werte in der Ausgabe
     for feld, zaehl in (("kwp", "anlagen"), ("speicher_kwh", "speicher")):
         w = d["summen"][feld]
@@ -882,23 +895,32 @@ def auswahl_pruefen(d: dict, r, g, e: _Erwartung, fehler: list[str]) -> int:
     return gepr
 
 
+def _avg_sql(r, g, z: _Zaehlung, e: _Erwartung, monat, feld: str) -> float | None:
+    """``avg`` in SQL je Zelle, für die gewählte Gruppe zusammengeführt (Summe ÷ Zahl)."""
+    regionen, klassen = e.filter_zellen(r, g)
+    teile = [v[feld] for (rr, kk), v in z.monat_mittel.get(monat, {}).items()
+             if (regionen is None or rr in regionen) and (klassen is None or klassen[0] <= kk <= klassen[1])]
+    anzahl = sum(c for _, c in teile)
+    return sum(s_ for s_, _ in teile) / anzahl if anzahl else None
+
+
 def _mittel_pruefen(d: dict, r, g, z: _Zaehlung, e: _Erwartung, fehler: list[str]) -> int:
     """Durchschnitt gegen ``avg`` in SQL — Stichprobe: Autarkie und Eigenverbrauch eines Monats (Monatszahl) und der
-    Ertrag je kWp jedes Monats im Jahresgang, für die gewählte Gruppe. Toleranz: die Rundung der Antwort."""
-    regionen, klassen = e.filter_zellen(r, g)
+    Ertrag je kWp jedes Monats im Jahresgang, für die gewählte Gruppe. Toleranz: die Rundung der Antwort; der Ertrag je
+    kWp im Jahresgang (Schritt A7) genau: der einmal kaufmännisch gerundete Wert aus SQL."""
 
     def avg(monat, feld):
-        teile = [v[feld] for (rr, kk), v in z.monat_mittel.get(monat, {}).items()
-                 if (regionen is None or rr in regionen) and (klassen is None or klassen[0] <= kk <= klassen[1])]
-        anzahl = sum(c for _, c in teile)
-        return sum(s_ for s_, _ in teile) / anzahl if anzahl else None
+        return _avg_sql(r, g, z, e, monat, feld)
 
-    def pruefe(w, soll, stellen, pfad) -> int:
+    from tools.dz_nachmessung_seiten import STELLEN_ERTRAG_MONAT, gleich_gerundet
+
+    def pruefe(w, soll, stellen, pfad, genau=False) -> int:
         if "mittelwert" not in w:
             if "wert" in w:
                 fehler.append(f"{pfad}: Lage ohne Durchschnitt")
             return 0
-        if soll is None or abs(w["mittelwert"] - soll) > 0.5 * 10 ** -stellen + 1e-6:
+        if soll is None or (not gleich_gerundet(w["mittelwert"], soll, stellen) if genau
+                            else abs(w["mittelwert"] - soll) > 0.5 * 10 ** -stellen + 1e-6):
             fehler.append(f"{pfad}: Durchschnitt weicht von avg in SQL ab")   # ohne Werte in der Ausgabe
         return 1
 
@@ -910,7 +932,8 @@ def _mittel_pruefen(d: dict, r, g, z: _Zaehlung, e: _Erwartung, fehler: list[str
             n += pruefe(d["monatszahl"][feld]["zeitraum"], avg(m, feld), 1, f"monatszahl.{feld}")
     if d["jahresgang"]:
         for eintrag in d["jahresgang"]["monate"]:
-            n += pruefe(eintrag, avg(_monat_aus(eintrag["monat"]), "ertrag_je_kwp"), 2, f"jahresgang.{eintrag['monat']}")
+            n += pruefe(eintrag, avg(_monat_aus(eintrag["monat"]), "ertrag_je_kwp"), STELLEN_ERTRAG_MONAT,
+                        f"jahresgang.{eintrag['monat']}", genau=True)
     return n
 
 
@@ -1012,6 +1035,7 @@ async def _gegenproben(antworten: dict, z: _Zaehlung, e: _Erwartung) -> list[tup
     dm = copy.deepcopy(antworten[km])
     dm["monatszahl"]["autarkie_prozent"]["zeitraum"]["mittelwert"] += 1.0
     probe("Durchschnitt gegen SQL", lambda f: _mittel_pruefen(dm, km[1], km[2], z, e, f))
+    ergebnis.append(_zwischenrundungen(antworten, z, e))
 
     kz = erste(lambda k, d: d["filter"]["zeitraum"]["art"] == "12m")
     dz_ = copy.deepcopy(antworten[kz])
@@ -1025,6 +1049,26 @@ async def _gegenproben(antworten: dict, z: _Zaehlung, e: _Erwartung) -> list[tup
     dt["summen"]["erzeugt_kwh"]["wert"] += 1.0
     probe("Zeitachse (Regel 14)", lambda f: _zeitachse_pruefen({**zeit, kt: dt}, f))
     return ergebnis
+
+
+def _zwischenrundungen(antworten: dict, z: _Zaehlung, e: _Erwartung) -> tuple[str, bool]:
+    """Schritt A7, gestellter Fehler: der Durchschnitt des Ertrags je kWp im Jahresgang erst auf zwei Stellen, dann auf
+    eine gerundet — an der ersten Antwort, bei der das etwas ändert."""
+    import copy
+
+    from tools.dz_nachmessung_seiten import STELLEN_ERTRAG_MONAT, zwischenrundung
+
+    for (_, r, g), d in antworten.items():
+        for i, eintrag in enumerate((d["jahresgang"] or {}).get("monate", [])):
+            roh = _avg_sql(r, g, z, e, _monat_aus(eintrag["monat"]), "ertrag_je_kwp")
+            zw = None if roh is None or "mittelwert" not in eintrag else zwischenrundung(roh, STELLEN_ERTRAG_MONAT)
+            if zw is not None:
+                x = copy.deepcopy(d)
+                x["jahresgang"]["monate"][i]["mittelwert"] = zw
+                f: list[str] = []
+                _mittel_pruefen(x, r, g, z, e, f)
+                return "Zwischenrundung Jahresgang", bool(f)
+    return "Zwischenrundung Jahresgang: keine Antwort, an der sie etwas ändert", False
 
 
 def rg_zeitraeume(e: _Erwartung) -> list:
@@ -1156,8 +1200,8 @@ async def _dz() -> int:
     erwartung = _Erwartung(zaehlung)
     fehler: list[str] = []
     from tools import (
-        dz_nachmessung_bkw, dz_nachmessung_jaz, dz_nachmessung_komponenten, dz_nachmessung_pv, dz_nachmessung_rechner,
-        dz_nachmessung_wetter,
+        dz_nachmessung_bkw, dz_nachmessung_export, dz_nachmessung_jaz, dz_nachmessung_komponenten, dz_nachmessung_pv,
+        dz_nachmessung_rechner, dz_nachmessung_wetter,
     )
 
     zeiten: list[str] = []
@@ -1183,7 +1227,9 @@ async def _dz() -> int:
         fehler += await dz_nachmessung_rechner.pruefen(client, engine, zaehlung, erwartung, VORSCHAU_PFAD_MESSUNG)
         ab = zeit("rechner", ab)
         fehler += await dz_nachmessung_wetter.pruefen(client, engine, zaehlung, erwartung, VORSCHAU_PFAD_MESSUNG)
-        zeit("wetter", ab)
+        ab = zeit("wetter", ab)
+        fehler += await dz_nachmessung_export.pruefen(client, engine, zaehlung, erwartung, VORSCHAU_PFAD_MESSUNG)
+        zeit("offene daten", ab)
     await engine.dispose()
     print(f"dz: {len(fehler)} Fehler; {time.monotonic() - beginn:.1f} s (Sekunden je Teil: {' · '.join(zeiten)})")
     for f in fehler[:40]:
@@ -1225,7 +1271,7 @@ def _zeitachse_pruefen(antworten: dict, fehler: list[str]) -> int:
             else:
                 teile = [(m, c) for m, c in zellen if "wert" in c and c["status"] != STATUS_UEBRIGE]
             summe = sum(c["wert"] for _, c in teile)
-            if abs(wert["wert"] - summe) > 0.05 * (len(teile) + 1) + 1e-9:
+            if abs(wert["wert"] - summe) > _halbe_einheit(feld) * (len(teile) + 1) + 1e-9:
                 fehler.append(f"{z} r={r} g={g} {feld}: Summe {wert['wert']} gegen Monatszellen {summe:.1f}")
             if wert.get("monate_gezaehlt") != len(teile) or (teile and wert.get("erster_monat") != teile[0][0]):
                 fehler.append(f"{z} r={r} g={g} {feld}: {wert.get('monate_gezaehlt')} Monate ab "

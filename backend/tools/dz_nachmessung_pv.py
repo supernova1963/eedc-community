@@ -17,7 +17,8 @@ from __future__ import annotations
 import copy
 
 from tools.dz_nachmessung_seiten import (
-    Daten, laden, monat_aus, ohne_zusammenlegung, saeulen, saeulen_pruefen, text, vergleich, wert_pruefen,
+    STELLEN_QUOTE, Daten, laden, monat_aus, ohne_zusammenlegung, saeulen, saeulen_pruefen, text, vergleich, wert_pruefen,
+    zwischenrundung,
 )
 
 
@@ -190,7 +191,8 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str) -> list[str]:
         sql = await _quote_sql(engine, regionen, zaehlung._jetzt_index())
         for zelle in antworten[(None, r, None)]["ertrag_gegen_soll"]["monate"]:
             median, mittel = sql.get(monat_aus(zelle["monat"]), (None, None))
-            zahl["sql"] += wert_pruefen(zelle, median, mittel, 1, f"photovoltaik r={r} soll.{zelle['monat']}", fehler)
+            zahl["sql"] += wert_pruefen(zelle, median, mittel, STELLEN_QUOTE, f"photovoltaik r={r} soll.{zelle['monat']}",
+                                        fehler, genau=True)
     gegen = await _gegenproben(antworten, pv, erwartung, engine, zaehlung)
     for name, an in gegen:
         if not an:
@@ -285,7 +287,22 @@ async def _gegenproben(antworten: dict, pv: _Pv, e, engine, zaehlung) -> list[tu
     zelle = next(z_ for z_ in w["ertrag_gegen_soll"]["monate"] if "wert" in z_)
     zelle["mittelwert"] += 1.0
     sql = await _quote_sql(engine, None, zaehlung._jetzt_index())
-    probe("Quote gegen SQL", lambda f: wert_pruefen(zelle, *sql[monat_aus(zelle["monat"])], 1, "probe", f))
+    probe("Quote gegen SQL", lambda f: wert_pruefen(zelle, *sql[monat_aus(zelle["monat"])], STELLEN_QUOTE, "probe", f,
+                                                    genau=True))
+    # Schritt A7: eine Zwischenrundung (erst eine Stelle, dann ganze Prozent) an einer Zelle, bei der sie etwas ändert.
+    zr = copy.deepcopy(d)
+    gestellt = None
+    for z_ in zr["ertrag_gegen_soll"]["monate"]:
+        roh = sql.get(monat_aus(z_["monat"]), (None, None))[0]
+        if "wert" in z_ and roh is not None and zwischenrundung(roh, STELLEN_QUOTE) is not None:
+            z_["wert"] = zwischenrundung(roh, STELLEN_QUOTE)
+            gestellt = z_
+            break
+    if gestellt is not None:
+        probe("Zwischenrundung Quote", lambda f: wert_pruefen(gestellt, *sql[monat_aus(gestellt["monat"])], STELLEN_QUOTE,
+                                                              "probe", f, genau=True))
+    else:
+        ergebnis.append(("Zwischenrundung Quote: keine Zelle, an der sie etwas ändert", False))
     zk = next(kk for kk in antworten if kk[0] == "12m")
     zz = copy.deepcopy(antworten[zk])
     zz["filter"]["zeitraum"]["ohne_vorlaeufigen_monat"] = None if e.ende[1] else "2000-01"

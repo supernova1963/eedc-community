@@ -231,6 +231,7 @@ describe('Seite «Anlage wie meine»', () => {
     gesamt.filter.z = 'gesamt'
     gesamt.filter.zeitraum = { ...gesamt.filter.zeitraum, wert: 'gesamt', art: 'gesamt', von: null, bis: null, monate: 0 }
     gesamt.gruppe.mit_daten = null
+    gesamt.leistung.ertrag_je_kwp = null   // über die ganze Zeit trägt die Antwort keinen Ertrag je kWp
     oeffnen('/anlage-wie-meine?g=bis-10&r=HE&wp=nein&z=gesamt', () => gesamt)
     expect(await screen.findByText('Vergleichsgruppe')).toBeInTheDocument()
     expect(within(merkmal('r')).getByRole('button', { name: /^Bayern/ }))

@@ -12,7 +12,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useRoute } from '../api'
 import { Linie, type LinienPunkt, type LinienReihe } from '../diagramme/Linie'
 import { Skala } from '../diagramme/Skala'
-import { anlagen, anlagenWort, mitEinheit, monatsKuerzel, monatsname, prozent, zahl } from '../format'
+import { achse, anlagen, anlagenWort, mitEinheit, monatsKuerzel, monatsname, prozent, zahl } from '../format'
 import { regionsname } from '../regionen'
 import { Filterzeile } from '../teile/Filterzeile'
 import { Flaeche } from '../teile/Flaeche'
@@ -244,7 +244,7 @@ function ErgebnisZeile({ z, suche }: { z: Zeile; suche: string }) {
       <div>
         {z.w === null ? <p className="fn">{z.ohne}</p> : (
           <Skala w={z.w} gemerkt={z.gemerkt} unten={z.skala[0]} oben={z.skala[1]}
-            format={lang} achse={(x) => mitEinheit(x, z.einheit, 0)} beschreibung={z.name} />
+            format={lang} achse={(x) => achse(x, z.einheit)} beschreibung={z.name} />
         )}
       </div>
       <div className="erg-wert">

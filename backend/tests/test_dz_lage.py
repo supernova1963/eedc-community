@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 
 import httpx
@@ -29,7 +30,7 @@ import pytest_asyncio
 from fastapi import FastAPI
 
 from core.database import get_db
-from dz import bestand, gruppen
+from dz import antwort as dz_antwort, bestand, gruppen
 from dz.vorschau import richte_vorschau_ein
 from models import Anlage, Monatswert
 
@@ -101,9 +102,10 @@ def _pruefe_form(obj, pfad="") -> int:
 
 
 _MONATE = [(2024, 1), (2024, 2), (2024, 3)]
-#: Werte der einen kleinen Anlage — so gewählt, dass sie gerundet unverwechselbar sind.
+#: Werte der einen kleinen Anlage — so gewählt, dass sie gerundet unverwechselbar sind (Schritt A7: Ertrag je kWp im
+#: Monat mit einer Stelle, 98,76 → 98,8; Kilometer ohne Stelle).
 _KLEIN = dict(ertrag_kwh=1234.5, eauto_km=4242.4, autarkie_prozent=33.3, eigenverbrauch_prozent=66.6)
-_KLEIN_TEXTE = ("98.76", "4242.4", "33.3", "66.6", "1234.5", "12.5", "9.9")
+_KLEIN_TEXTE = ("98.8", "4242", "33.3", "66.6", "1234.5", "12.5", "9.9")
 
 
 async def _welt_lage(db):
@@ -148,11 +150,11 @@ async def test_unter_mindestgruppe_steht_nicht_in_der_antwort(db, rufe):
                       monate={m: _KLEIN for m in _MONATE})
     by = await rufe("?z=2024-02&r=BY")
     assert by.status_code == 200
-    assert _steht_drin(by.text, "98.76") and _steht_drin(by.text, "33.3")
+    assert _steht_drin(by.text, "98.8") and _steht_drin(by.text, "33.3")
     mz = by.json()["monatszahl"]
-    assert mz["ertrag_je_kwp"]["zeitraum"] == {"wert": 98.76, "mittelwert": 98.76, "n": 3, "status": "ok"}
+    assert mz["ertrag_je_kwp"]["zeitraum"] == {"wert": 98.8, "mittelwert": 98.8, "n": 3, "status": "ok"}
     assert mz["autarkie_prozent"]["zeitraum"] == {"wert": 33.3, "mittelwert": 33.3, "n": 3, "status": "ok"}
-    assert by.json()["summen"]["eauto_km"] == {"wert": 12727.2, "n": 3, "status": "ok",
+    assert by.json()["summen"]["eauto_km"] == {"wert": 12727, "n": 3, "status": "ok",
                                                "monate_gezaehlt": 1, "erster_monat": "2024-02"}
 
 
@@ -183,9 +185,9 @@ async def test_summen_je_region_und_groesse_uebrige_und_422(db, rufe):
     assert {"g": "ueber-10", "name": "über 10 kWp", "status": "zusammengelegt"} in gross["filter"]["optionen"]["groessen"]
     assert gross["summen"]["anlagen"] == {"wert": 4, "n": 4, "status": "zusammengelegt"}
     assert gross["summen"]["kwp"] == {"wert": 72.5, "n": 4, "status": "zusammengelegt"}
-    assert gross["summen"]["eauto_km"]["wert"] == 7242.4 and gross["summen"]["eauto_km"]["n"] == 4
+    assert gross["summen"]["eauto_km"]["wert"] == 7242 and gross["summen"]["eauto_km"]["n"] == 4
     assert "q1" not in gross["monatszahl"]["ertrag_je_kwp"]["zeitraum"]   # vier Anlagen: nur Median, Durchschnitt
-    assert gross["monatszahl"]["ertrag_je_kwp"]["zeitraum"]["mittelwert"] == 28.44   # (3 × 5,0 + 98,76) ÷ 4
+    assert gross["monatszahl"]["ertrag_je_kwp"]["zeitraum"]["mittelwert"] == 28.4   # (3 × 5,0 + 98,76) ÷ 4 = 28,44
     # Gegenprobe Größen-Achse: Gesamt minus gezeigte Klassen ist null — jede Klasse hat ihre eigene Zeile.
     alle = (await rufe("?z=2024-02")).json()["summen"]
     assert alle["kwp"]["wert"] - klein["summen"]["kwp"]["wert"] - gross["summen"]["kwp"]["wert"] == 0
@@ -232,10 +234,10 @@ async def test_schwelle_eins_auswahl_eingeschraenkt_und_summen_bei_region_und_gr
     assert (await rufe("?z=2024-02&r=uebrige")).status_code == 422
     # Ein Wert aus einer Anlage — mit seiner Anlagenzahl, ohne Band; die Werte der einen Anlage stehen in der Antwort.
     by = await rufe("?z=2024-02&r=BY")
-    assert _steht_drin(by.text, "98.76") and _pruefe_form(by.json()) > 20
+    assert _steht_drin(by.text, "98.8") and _pruefe_form(by.json()) > 20
     mz = by.json()["monatszahl"]
-    assert mz["ertrag_je_kwp"]["zeitraum"] == {"wert": 98.76, "mittelwert": 98.76, "n": 1, "status": "ok"}
-    assert by.json()["summen"]["eauto_km"] == {"wert": 4242.4, "n": 1, "status": "ok", "monate_gezaehlt": 1,
+    assert mz["ertrag_je_kwp"]["zeitraum"] == {"wert": 98.8, "mittelwert": 98.8, "n": 1, "status": "ok"}
+    assert by.json()["summen"]["eauto_km"] == {"wert": 4242, "n": 1, "status": "ok", "monate_gezaehlt": 1,
                                                "erster_monat": "2024-02"}
     assert by.json()["ausstattung"]["eauto"] == {"wert": 100.0, "n": 1, "status": "ok", "von": 1}
     # Eingeschränkte Listen: mit r nur die Klassen der Region, mit g nur die Regionen der Klasse.
@@ -276,8 +278,8 @@ async def test_schwelle_eins_auswahl_eingeschraenkt_und_summen_bei_region_und_gr
     await _anlage(db, region="BY", kwp=12.5, speicher_kwh=9.9, monate={m: dict(_KLEIN, ertrag_kwh=1000.0)
                                                                        for m in _MONATE})
     zwei = (await rufe("?z=2024-02&r=BY")).json()["monatszahl"]["ertrag_je_kwp"]["zeitraum"]
-    # 80,0 und 98,76 kWh/kWp: Viertel bei 84,69 und 94,07 (lineare Interpolation)
-    assert (zwei["n"], zwei["q1"], zwei["wert"], zwei["q3"]) == (2, 84.69, 89.38, 94.07)
+    # 80,0 und 98,76 kWh/kWp: Viertel bei 84,69 und 94,07 (lineare Interpolation), eine Stelle: 84,7 und 94,1
+    assert (zwei["n"], zwei["q1"], zwei["wert"], zwei["q3"]) == (2, 84.7, 89.4, 94.1)
 
 
 @pytest.mark.asyncio
@@ -582,11 +584,11 @@ async def test_photovoltaik_flaechen(db, rufe):
     soll = pv["ertrag_gegen_soll"]
     zellen = {z["monat"]: z for z in soll["monate"]}
     assert zellen[_t(m12[-1])]["n"] == 7 and zellen[_t(m12[-2])]["n"] == 8
-    assert zellen[_t(m12[-1])]["wert"] == 100.0 and zellen[_t(m12[-1])]["mittelwert"] == 106.4   # (400+125+220) ÷ 7
+    assert zellen[_t(m12[-1])]["wert"] == 100 and zellen[_t(m12[-1])]["mittelwert"] == 106   # (400+125+220) ÷ 7 = 106,4
     # Jahres-Quote: nur Anlagen mit Ertrag und Soll in jedem Monat des Jahres bis zum Ende — die Anlage mit Soll 0
     # im jüngsten Monat fehlt im Jahr des jüngsten Monats.
     jahr = next(j for j in soll["jahre"] if j["jahr"] == m12[-1][0])
-    assert (jahr["bis"], jahr["n"], jahr["wert"]) == (_t(m12[-1]), 7, 100.0)
+    assert (jahr["bis"], jahr["n"], jahr["wert"]) == (_t(m12[-1]), 7, 100)
     assert soll["bester_monat"]["monat"][:4] == str(m12[-1][0])
     # Inbetriebnahme: Zeilen-Liste — je Jahr mit Anlage eine Zeile mit dem Jahr als Namen, kein leeres Jahr
     # (2011 … 2020, 2023, 2024 fehlen), nichts zusammengelegt; 2010 und 2022 mit je einer Anlage ohne Zahl.
@@ -776,15 +778,19 @@ def beispiel_faelle(letzte: list[tuple[int, int]]) -> dict[str, dict[str, str]]:
         # dem Speichern der Reihen gerufen, :data:`OHNE_REIHEN`).
         "wetter": {"vorgabe": "", "jahr": f"?z={letzte[0][0]}", "gemeinsam": "?r=BE", "ohne-reihe": "?r=AT",
                    "fehlt": ""},
+        # Schritt A7: Route «Methode» — Vorgabe · Quelle fehlt · Schwellen umgestellt (:data:`SCHWELLEN_GESETZT`).
+        "methode": {"vorgabe": "", "fehlt": "", "schwellen": ""},
     }
 
 
 #: Fälle, die ohne gespeicherte Reihen des Wetterdienstes gerufen werden (Quelle fehlt).
-OHNE_REIHEN = {("wetter", "fehlt")}
+OHNE_REIHEN = {("wetter", "fehlt"), ("methode", "fehlt")}
+#: Fälle, die mit gesetzten Schwellen gerufen werden (Mindestgruppe drei, Quartile ab fünf) — Schritt A7.
+SCHWELLEN_GESETZT = {("methode", "schwellen"): (3, 5)}
 
 
 @pytest.mark.asyncio
-async def test_gestellte_beispiele_haben_die_form_der_antwort(db, rufe):
+async def test_gestellte_beispiele_haben_die_form_der_antwort(db, rufe, monkeypatch):
     """Die gestellten Antworten der Oberfläche (erfundene Zahlen, Regel 18) haben genau die Form einer echten Antwort.
 
     Echt heißt: die Route an einer SQLite-Testwelt — nicht die Kopie. Je Datei derselbe Fall (je Seite: Vorgabe · mit
@@ -804,24 +810,37 @@ async def test_gestellte_beispiele_haben_die_form_der_antwort(db, rufe):
     gefunden = {"eine Anlage": 0, "Band aus zwei": 0, "ohne Anlage": 0}
     for route, je in faelle.items():
         for name, query in je.items():
-            echt = ohne_reihen.get((route, name)) or await rufe(query, route)
-            assert echt.status_code == 200, (route, name, echt.text)
-            gestellt = json.loads((_BEISPIELE / f"gestellt-{route}-{name}.json").read_text())
-            assert _gestalt(gestellt) == _gestalt(echt.json()), (route, name)
-            ohne_anlage = gestellt["filter"].get("anlagen") == {"status": "unter_mindestgruppe"}
-            assert _pruefe_form(gestellt) > (0 if ohne_anlage else 10), (route, name)
+            schwellen = SCHWELLEN_GESETZT.get((route, name), (1, 2))
+            with monkeypatch.context() as m:
+                m.setattr(gruppen, "MINDESTGRUPPE", schwellen[0])
+                m.setattr(gruppen, "QUARTILE_AB", schwellen[1])
+                echt = ohne_reihen.get((route, name)) or await rufe(query, route)
+                assert echt.status_code == 200, (route, name, echt.text)
+                gestellt = json.loads((_BEISPIELE / f"gestellt-{route}-{name}.json").read_text())
+                assert _gestalt(gestellt) == _gestalt(echt.json()), (route, name)
+                ohne_anlage = gestellt.get("filter", {}).get("anlagen") == {"status": "unter_mindestgruppe"}
+                # «Methode» trägt nur den Kopf als Wert-Formen (Schritt A7).
+                assert _pruefe_form(gestellt) > (0 if ohne_anlage or route == "methode" else 10), (route, name)
             assert gestellt["kopf"]["stand"].startswith("2030"), (route, name)   # erkennbar erfundener Stand
             if "quelle" in gestellt:   # Schritt A6: auch der Stand des Wetterdienstes erkennbar erfunden (oder «fehlt»)
                 q = gestellt["quelle"]
                 assert (q["status"], q["stand"], q["abgerufen"]) == ("fehlt", None, None) or (
                     q["stand"].startswith("2030") and q["abgerufen"].startswith("2030")), (route, name)
-            assert (gestellt["kopf"]["mindestgruppe"], gestellt["kopf"]["quartile_ab"]) == (1, 2), (route, name)
+            assert (gestellt["kopf"]["mindestgruppe"], gestellt["kopf"]["quartile_ab"]) == schwellen, (route, name)
             text = json.dumps(gestellt)
             gefunden["eine Anlage"] += '"n": 1, "status": "ok"' in text
             gefunden["Band aus zwei"] += bool(re.search(r'"n": 2, "status": "[a-z]+", "q1"', text))
             gefunden["ohne Anlage"] += ohne_anlage
     # Schritt A5b: mindestens je eine Datei zeigt einen Wert aus einer Anlage, ein Band aus zwei und eine Fläche ohne Anlage.
     assert all(gefunden.values()), gefunden
+    # Schritt A7 (Punkt 1): jede Zahl einer gestellten Datei trägt höchstens die Stellen, auf die der Server an derselben
+    # Stelle rundet. Die Stellen je Pfad liefert ein Lauf derselben Fälle mit einer Marke statt der Rundung.
+    stellen = await _stellen_je_pfad(faelle, rufe)
+    zu_viele = [(route, name, *f) for route, je in faelle.items() for name in je for f in _stellen_zu_viel(
+        route, name, json.loads((_BEISPIELE / f"gestellt-{route}-{name}.json").read_text()), stellen)]
+    assert not zu_viele, zu_viele[:10]
+    ohne_marke = sorted({schluessel for schluessel, st in stellen.items() if None in st})
+    assert not ohne_marke, ohne_marke[:10]   # jede Kommazahl der Antwort kommt aus der einen Rundung
     # Gegenprobe: ein fehlendes Feld und ein Höchstwert ändern die Form.
     gestellt = json.loads((_BEISPIELE / "gestellt-lage-vorgabe.json").read_text())
     echt = _gestalt((await rufe("")).json())
@@ -834,3 +853,54 @@ async def test_gestellte_beispiele_haben_die_form_der_antwort(db, rufe):
     assert _gestalt(mit) != echt
     with pytest.raises(AssertionError):
         _pruefe_form(mit)
+    # Gegenprobe Stellen: eine Stelle mehr am Ertrag je kWp der Monatszahl wird gefunden.
+    mehr = json.loads(json.dumps(gestellt))
+    zeitraum = mehr["monatszahl"]["ertrag_je_kwp"]["zeitraum"]
+    zeitraum["wert"] += 0.5 * 10 ** -(max(stellen[("lage", "vorgabe", "monatszahl.ertrag_je_kwp.zeitraum.wert")]) + 1)
+    assert [f[0] for f in _stellen_zu_viel("lage", "vorgabe", mehr, stellen)] == [
+        "monatszahl.ertrag_je_kwp.zeitraum.wert"]
+
+
+#: Marke statt Rundung: die Zahl verrät die Stellen, mit denen ``antwort._runden`` gerufen wurde.
+_MARKE = {0: 98765, 1: 98765.1, 2: 98765.11, 3: 98765.111}
+#: Fälle ohne gespeicherte Reihen laufen nicht mit Marke; ihre Stellen sind die des Falls daneben.
+_MARKEN_FALL = {("wetter", "fehlt"): "vorgabe", ("methode", "fehlt"): "vorgabe"}
+
+
+def _zahlen(obj, pfad: str = ""):
+    """Jede Zahl einer Antwort mit ihrem Pfad (Listenplätze als ``[]``)."""
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            yield from _zahlen(v, f"{pfad}.{k}" if pfad else k)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from _zahlen(v, f"{pfad}[]")
+    elif isinstance(obj, (int, float)) and not isinstance(obj, bool):
+        yield pfad, obj
+
+
+def _ziffern(x) -> int:
+    """Nachkommastellen einer Zahl, wie JSON sie schreibt."""
+    return 0 if isinstance(x, int) else max(0, -Decimal(repr(x)).normalize().as_tuple().exponent)
+
+
+def _stellen_zu_viel(route: str, name: str, gestellt: dict, stellen: dict) -> list[tuple[str, float]]:
+    """Die Zahlen einer gestellten Datei mit mehr Stellen, als der Server an ihrem Pfad im selben Fall rundet."""
+    fall = _MARKEN_FALL.get((route, name), name)
+    return [(pfad, x) for pfad, x in _zahlen(gestellt) if _ziffern(x) > max(stellen.get((route, fall, pfad), {0}))]
+
+
+async def _stellen_je_pfad(faelle, rufe) -> dict[tuple[str, str, str], set]:
+    """Je Fall und Pfad die Stellen der einen Rundung; ``None`` für eine Kommazahl, die nicht aus ihr kommt."""
+    marke_zu_stellen = {v: k for k, v in _MARKE.items()}
+    aus: dict[tuple[str, str, str], set] = {}
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(dz_antwort, "_runden", lambda x, stellen: _MARKE[stellen])
+        for route, je in faelle.items():
+            for name, query in je.items():
+                if (route, name) in OHNE_REIHEN:
+                    continue
+                for pfad, x in _zahlen((await rufe(query, route)).json()):
+                    st = marke_zu_stellen.get(x, 0 if isinstance(x, int) else None)
+                    aus.setdefault((route, name, pfad), set()).add(st)
+    return aus

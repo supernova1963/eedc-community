@@ -29,7 +29,7 @@ from dz import antwort, gruppen, wetterdienst
 from dz.bestand import Bestand, Monat, lade_bestand
 from dz.filter import ART_MONAT, Filter, Optionen, Zeitraum, pruefen
 from dz.kennzahlen import hochrechnung_je_kwp, je_kwp
-from dz.seite import ertrag_je_kwp_im_monat, kopf, monat_str, monate_bis, quote_je_anlage, zeit_optionen
+from dz.seite import STELLEN_ERTRAG_GEGEN_SOLL, STELLEN_ERTRAG_JE_KWP_MONAT, ertrag_je_kwp_im_monat, kopf, monat_str, monate_bis, quote_je_anlage, zeit_optionen
 from dz.wetterdienst import Reihen
 
 
@@ -89,13 +89,15 @@ def _reihe(region: str | None) -> dict:
 
 def _egs(bestand: Bestand, ids, monate: list[Monat]) -> dict:
     """«Ertrag gegen Soll» der Anlagen ``ids`` über die Monate (Lage über die Antwortform)."""
-    return antwort.verteilung([q for aid in ids if (q := quote_je_anlage(bestand, aid, monate)) is not None], stellen=1)
+    return antwort.verteilung([q for aid in ids if (q := quote_je_anlage(bestand, aid, monate)) is not None],
+                              stellen=STELLEN_ERTRAG_GEGEN_SOLL)
 
 
 def _je_monat(bestand: Bestand, reihen: Reihen, spalte: str | None, gruppe_ids: list[int], monate: list[Monat]) -> list[dict]:
     """Je Monat Ertrag je kWp, «Ertrag gegen Soll» der Gruppe, Sonnenschein und Temperatur der Reihe."""
     return [{"monat": monat_str(m),
-             "ertrag_je_kwp": antwort.verteilung(ertrag_je_kwp_im_monat(bestand, gruppe_ids, m)),
+             "ertrag_je_kwp": antwort.verteilung(ertrag_je_kwp_im_monat(bestand, gruppe_ids, m),
+                                                 stellen=STELLEN_ERTRAG_JE_KWP_MONAT),
              "ertrag_gegen_soll": _egs(bestand, gruppe_ids, [m]),
              "sonnenschein": reihen.sonnenschein_im_monat(spalte, m),
              "temperatur": reihen.temperatur_im_monat(spalte, m)} for m in monate]

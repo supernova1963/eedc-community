@@ -132,12 +132,12 @@
  "monatszahl": {
   "ertrag_je_kwp": {
    "zeitraum": {
-    "wert": 85.0,
-    "mittelwert": 85.0,
+    "wert": 84.9,
+    "mittelwert": 84.9,
     "n": 2,
     "status": "ok",
-    "q1": 82.5,
-    "q3": 87.5
+    "q1": 82.4,
+    "q3": 87.4
    },
    "vorjahr": {
     "status": "unter_mindestgruppe"
@@ -145,30 +145,30 @@
   },
   "autarkie_prozent": {
    "zeitraum": {
-    "wert": 45.0,
-    "mittelwert": 45.0,
+    "wert": 44.7,
+    "mittelwert": 44.7,
     "n": 1,
     "status": "ok"
    },
    "vorjahr": {
-    "wert": 40.0,
-    "mittelwert": 40.0,
+    "wert": 39.6,
+    "mittelwert": 39.6,
     "n": 1,
     "status": "ok"
    }
   },
   "eigenverbrauch_prozent": {
    "zeitraum": {
-    "wert": 65.0,
-    "mittelwert": 65.0,
+    "wert": 64.6,
+    "mittelwert": 64.6,
     "n": 2,
     "status": "ok",
-    "q1": 62.5,
-    "q3": 67.5
+    "q1": 62.1,
+    "q3": 67.1
    },
    "vorjahr": {
-    "wert": 60.0,
-    "mittelwert": 60.0,
+    "wert": 59.5,
+    "mittelwert": 59.5,
     "n": 1,
     "status": "ok"
    }
@@ -181,30 +181,30 @@
    "status": "ok"
   },
   "kwp": {
-   "wert": 17.0,
+   "wert": 16.6,
    "n": 2,
    "status": "ok"
   },
   "speicher_kwh": {
-   "wert": 10.0,
+   "wert": 9.8,
    "n": 1,
    "status": "ok"
   },
   "speicher_kwh_median": {
-   "wert": 10.0,
-   "mittelwert": 10.0,
+   "wert": 9.7,
+   "mittelwert": 9.7,
    "n": 1,
    "status": "ok"
   },
   "erzeugt_kwh": {
-   "wert": 1445.0,
+   "wert": 1444.9,
    "n": 2,
    "status": "ok",
    "monate_gezaehlt": 1,
    "erster_monat": "2030-03"
   },
   "selbst_verbraucht_kwh": {
-   "wert": 620.0,
+   "wert": 619.2,
    "n": 2,
    "status": "ok",
    "monate_gezaehlt": 1,
@@ -217,7 +217,7 @@
    "status": "unter_mindestgruppe"
   },
   "eauto_km": {
-   "wert": 1100.0,
+   "wert": 1100,
    "n": 1,
    "status": "ok",
    "monate_gezaehlt": 1,
@@ -233,21 +233,21 @@
    },
    {
     "monat": "2030-02",
-    "wert": 20.0,
-    "mittelwert": 19.0,
+    "wert": 19.2,
+    "mittelwert": 18.2,
     "n": 2,
     "status": "ok",
-    "q1": 19.0,
-    "q3": 21.0
+    "q1": 18.2,
+    "q3": 20.2
    },
    {
     "monat": "2030-03",
-    "wert": 40.0,
-    "mittelwert": 39.0,
+    "wert": 39.2,
+    "mittelwert": 38.2,
     "n": 2,
     "status": "ok",
-    "q1": 38.0,
-    "q3": 42.0
+    "q1": 37.2,
+    "q3": 41.2
    }
   ],
   "vorjahr": 2029,
@@ -262,84 +262,84 @@
    },
    {
     "monat": "2029-03",
-    "wert": 40.0,
-    "mittelwert": 39.0,
+    "wert": 39.5,
+    "mittelwert": 38.5,
     "n": 2,
     "status": "ok",
-    "q1": 38.0,
-    "q3": 42.0
+    "q1": 37.5,
+    "q3": 41.5
    },
    {
     "monat": "2029-04",
-    "wert": 60.0,
-    "mittelwert": 55.0,
+    "wert": 59.5,
+    "mittelwert": 54.5,
     "n": 2,
     "status": "ok",
-    "q1": 57.0,
-    "q3": 63.0
+    "q1": 56.5,
+    "q3": 62.5
    },
    {
     "monat": "2029-05",
-    "wert": 80.0,
-    "mittelwert": 75.0,
+    "wert": 79.5,
+    "mittelwert": 74.5,
     "n": 2,
     "status": "ok",
-    "q1": 76.0,
-    "q3": 84.0
+    "q1": 75.5,
+    "q3": 83.5
    },
    {
     "monat": "2029-06",
-    "wert": 90.0,
-    "mittelwert": 85.0,
+    "wert": 89.4,
+    "mittelwert": 84.4,
     "n": 2,
     "status": "ok",
-    "q1": 85.5,
-    "q3": 94.5
+    "q1": 84.9,
+    "q3": 93.9
    },
    {
     "monat": "2029-07",
-    "wert": 90.0,
-    "mittelwert": 85.0,
+    "wert": 89.4,
+    "mittelwert": 84.4,
     "n": 2,
     "status": "ok",
-    "q1": 85.5,
-    "q3": 94.5
+    "q1": 84.9,
+    "q3": 93.9
    },
    {
     "monat": "2029-08",
-    "wert": 80.0,
-    "mittelwert": 75.0,
+    "wert": 79.5,
+    "mittelwert": 74.5,
     "n": 2,
     "status": "ok",
-    "q1": 76.0,
-    "q3": 84.0
+    "q1": 75.5,
+    "q3": 83.5
    },
    {
     "monat": "2029-09",
-    "wert": 60.0,
-    "mittelwert": 55.0,
+    "wert": 59.5,
+    "mittelwert": 54.5,
     "n": 2,
     "status": "ok",
-    "q1": 57.0,
-    "q3": 63.0
+    "q1": 56.5,
+    "q3": 62.5
    },
    {
     "monat": "2029-10",
-    "wert": 40.0,
-    "mittelwert": 39.0,
+    "wert": 39.5,
+    "mittelwert": 38.5,
     "n": 2,
     "status": "ok",
-    "q1": 38.0,
-    "q3": 42.0
+    "q1": 37.5,
+    "q3": 41.5
    },
    {
     "monat": "2029-11",
-    "wert": 20.0,
-    "mittelwert": 19.0,
+    "wert": 19.5,
+    "mittelwert": 18.5,
     "n": 2,
     "status": "ok",
-    "q1": 19.0,
-    "q3": 21.0
+    "q1": 18.5,
+    "q3": 20.5
    },
    {
     "monat": "2029-12",
@@ -597,7 +597,7 @@
  ],
  "ausstattung": {
   "speicher": {
-   "wert": 100.0,
+   "wert": 99.6,
    "n": 2,
    "status": "ok",
    "von": 2
@@ -609,7 +609,7 @@
    "status": "unter_mindestgruppe"
   },
   "wallbox": {
-   "wert": 100.0,
+   "wert": 99.3,
    "n": 2,
    "status": "ok",
    "von": 2
@@ -621,18 +621,18 @@
  "kurzkarten": {
   "speicher": {
    "anteil": {
-    "wert": 50.0,
+    "wert": 49.2,
     "n": 2,
     "status": "ok",
     "von": 8
    },
    "kapazitaet_kwh": {
-    "wert": 8.0,
-    "mittelwert": 8.0,
+    "wert": 7.5,
+    "mittelwert": 7.5,
     "n": 2,
     "status": "ok",
-    "q1": 7.6,
-    "q3": 8.4
+    "q1": 7.1,
+    "q3": 7.9
    },
    "wirkungsgrad": {
     "status": "unter_mindestgruppe"
@@ -678,7 +678,7 @@
     "gemeinsam": false,
     "sonnenschein": {
      "stunden": 136.5,
-     "mittel": 124,
+     "mittel": 123.7,
      "prozent": 110,
      "monate_gezaehlt": 1,
      "von": "2030-03",
@@ -690,8 +690,8 @@
     "reihe": "Brandenburg/Berlin",
     "gemeinsam": true,
     "sonnenschein": {
-     "stunden": 146.0,
-     "mittel": 127,
+     "stunden": 145.1,
+     "mittel": 126.7,
      "prozent": 115,
      "monate_gezaehlt": 1,
      "von": "2030-03",
@@ -703,8 +703,8 @@
     "reihe": "Baden-Wuerttemberg",
     "gemeinsam": false,
     "sonnenschein": {
-     "stunden": 118.0,
-     "mittel": 118,
+     "stunden": 117.1,
+     "mittel": 117.7,
      "prozent": 100,
      "monate_gezaehlt": 1,
      "von": "2030-03",
@@ -716,8 +716,8 @@
     "reihe": "Bayern",
     "gemeinsam": false,
     "sonnenschein": {
-     "stunden": 127.0,
-     "mittel": 121,
+     "stunden": 126.1,
+     "mittel": 120.7,
      "prozent": 105,
      "monate_gezaehlt": 1,
      "von": "2030-03",
@@ -730,7 +730,7 @@
     "gemeinsam": true,
     "sonnenschein": {
      "stunden": 133.5,
-     "mittel": 127,
+     "mittel": 126.7,
      "prozent": 105,
      "monate_gezaehlt": 1,
      "von": "2030-03",
@@ -742,8 +742,8 @@
     "reihe": "Hessen",
     "gemeinsam": false,
     "sonnenschein": {
-     "stunden": 106.0,
-     "mittel": 118,
+     "stunden": 105.1,
+     "mittel": 117.7,
      "prozent": 90,
      "monate_gezaehlt": 1,
      "von": "2030-03",
@@ -756,7 +756,7 @@
     "gemeinsam": true,
     "sonnenschein": {
      "stunden": 133.5,
-     "mittel": 127,
+     "mittel": 126.7,
      "prozent": 105,
      "monate_gezaehlt": 1,
      "von": "2030-03",
@@ -768,8 +768,8 @@
     "reihe": "Mecklenburg-Vorpommern",
     "gemeinsam": false,
     "sonnenschein": {
-     "stunden": 115.0,
-     "mittel": 121,
+     "stunden": 114.1,
+     "mittel": 120.7,
      "prozent": 95,
      "monate_gezaehlt": 1,
      "von": "2030-03",
@@ -781,8 +781,8 @@
     "reihe": "Niedersachsen",
     "gemeinsam": false,
     "sonnenschein": {
-     "stunden": 124.0,
-     "mittel": 124,
+     "stunden": 123.1,
+     "mittel": 123.7,
      "prozent": 100,
      "monate_gezaehlt": 1,
      "von": "2030-03",
@@ -794,8 +794,8 @@
     "reihe": "Nordrhein-Westfalen",
     "gemeinsam": false,
     "sonnenschein": {
-     "stunden": 143.0,
-     "mittel": 130,
+     "stunden": 142.1,
+     "mittel": 129.7,
      "prozent": 110,
      "monate_gezaehlt": 1,
      "von": "2030-03",
@@ -808,7 +808,7 @@
     "gemeinsam": false,
     "sonnenschein": {
      "stunden": 135.5,
-     "mittel": 118,
+     "mittel": 117.7,
      "prozent": 115,
      "monate_gezaehlt": 1,
      "von": "2030-03",
@@ -820,8 +820,8 @@
     "reihe": "Schleswig-Holstein",
     "gemeinsam": false,
     "sonnenschein": {
-     "stunden": 130.0,
-     "mittel": 130,
+     "stunden": 129.1,
+     "mittel": 129.7,
      "prozent": 100,
      "monate_gezaehlt": 1,
      "von": "2030-03",
@@ -833,8 +833,8 @@
     "reihe": "Saarland",
     "gemeinsam": false,
     "sonnenschein": {
-     "stunden": 103.0,
-     "mittel": 121,
+     "stunden": 102.1,
+     "mittel": 120.7,
      "prozent": 85,
      "monate_gezaehlt": 1,
      "von": "2030-03",
@@ -847,7 +847,7 @@
     "gemeinsam": false,
     "sonnenschein": {
      "stunden": 111.5,
-     "mittel": 124,
+     "mittel": 123.7,
      "prozent": 90,
      "monate_gezaehlt": 1,
      "von": "2030-03",
@@ -860,7 +860,7 @@
     "gemeinsam": false,
     "sonnenschein": {
      "stunden": 120.5,
-     "mittel": 127,
+     "mittel": 126.7,
      "prozent": 95,
      "monate_gezaehlt": 1,
      "von": "2030-03",
@@ -872,8 +872,8 @@
     "reihe": "Thueringen",
     "gemeinsam": false,
     "sonnenschein": {
-     "stunden": 124.0,
-     "mittel": 118,
+     "stunden": 123.1,
+     "mittel": 117.7,
      "prozent": 105,
      "monate_gezaehlt": 1,
      "von": "2030-03",
@@ -883,7 +883,7 @@
   ],
   "deutschland": {
    "stunden": 110.5,
-   "mittel": 130,
+   "mittel": 129.6,
    "prozent": 85,
    "monate_gezaehlt": 1,
    "von": "2030-03",

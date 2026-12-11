@@ -3,7 +3,7 @@
 // als 3 Anlagen» (`wert.tsx`);
 // eine markierte Säule (gewählte Klasse) trägt die zweite Farbe. Der Baustein setzt nur Höhen und Achsen; Zahlen und
 // Zustände kommen über wert.tsx, Farben aus dz.css.
-import { zahl } from '../format'
+import { achse } from '../format'
 import type { Wert } from '../typen'
 import { useMindestgruppe, wenigerAls, wertSatz, zahlOderLuecke } from '../wert'
 import { achsenEnde, achsenEndeAnzahl, laenge, prozentText } from './Balken'
@@ -35,7 +35,7 @@ export function Saeulen({ saeulen, format, beschreibung, hoehe = 170, anzahl = f
   return (
     <div className="saeulen">
       <div className="plot">
-        <div className="yax" aria-hidden="true"><span>{zahl(ende)}</span><span>{zahl(ende / 2)}</span><span>0</span></div>
+        <div className="yax" aria-hidden="true"><span>{achse(ende)}</span><span>{achse(ende / 2)}</span><span>0</span></div>
         <div className="cols" style={{ height: hoehe }} role="img" aria-label={satz}>
           {saeulen.map((s) => {
             const x = zahlOderLuecke(s.w)

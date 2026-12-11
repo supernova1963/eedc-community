@@ -1,0 +1,95 @@
+{
+  "grundadresse": "https://energy.raunet.eu",
+  "seitenname": "eedc Community",
+  "unbekannt": "Seite nicht gefunden – eedc Community",
+  "seiten": [
+    {
+      "pfad": "/",
+      "name": "Lage",
+      "titel": "Lage der Community – eedc Community",
+      "beschreibung": "Was die Anlagen der eedc Community erzeugen, speichern, verheizen und verfahren: Monatszahlen, Jahresgang und Regionen, anonym und frei zugänglich.",
+      "navigation": true,
+      "sitemap": true
+    },
+    {
+      "pfad": "/photovoltaik",
+      "name": "Photovoltaik",
+      "titel": "Photovoltaik – eedc Community",
+      "beschreibung": "Jahresertrag je kWp, Ertrag gegen das Soll aus PVGIS, Ausrichtung und Anlagengröße: gemessene Werte aus Anlagen der eedc Community.",
+      "navigation": true,
+      "sitemap": true
+    },
+    {
+      "pfad": "/balkonkraftwerk",
+      "name": "Balkonkraftwerk",
+      "titel": "Balkonkraftwerk – eedc Community",
+      "beschreibung": "Was Balkonkraftwerke erzeugen: Erzeugung je Monat und je kWp Modulleistung, im Vergleich zur Dachanlage.",
+      "navigation": true,
+      "sitemap": true
+    },
+    {
+      "pfad": "/prognose-und-wetter",
+      "name": "Prognose & Wetter",
+      "titel": "Prognose und Wetter im Rückblick – eedc Community",
+      "beschreibung": "Ertrag der Anlagen neben Sonnenschein und Temperatur des Deutschen Wetterdienstes: Monat für Monat und je Bundesland.",
+      "navigation": true,
+      "sitemap": true
+    },
+    {
+      "pfad": "/speicher",
+      "name": "Speicher",
+      "titel": "Speicher – eedc Community",
+      "beschreibung": "Kapazität, Wirkungsgrad und Vollzyklen von Heimspeichern und ihre Wirkung auf die Autarkie, gemessen in Anlagen der eedc Community.",
+      "navigation": true,
+      "sitemap": true
+    },
+    {
+      "pfad": "/waermepumpe",
+      "name": "Wärmepumpe",
+      "titel": "Wärmepumpe – eedc Community",
+      "beschreibung": "Arbeitszahl nach Bauart, Region und Monat, Strom und Wärme je Anlage: gemessene Werte von Wärmepumpen an PV-Anlagen.",
+      "navigation": true,
+      "sitemap": true
+    },
+    {
+      "pfad": "/e-mobilitaet",
+      "name": "E-Mobilität",
+      "titel": "E-Mobilität – eedc Community",
+      "beschreibung": "Fahrleistung, Verbrauch je 100 km, Ladung an der Wallbox und ihr Anteil aus eigener Erzeugung: gemessene Werte aus Anlagen der eedc Community.",
+      "navigation": true,
+      "sitemap": true
+    },
+    {
+      "pfad": "/anlage-wie-meine",
+      "name": "Anlage wie meine",
+      "titel": "Anlage wie meine – eedc Community",
+      "beschreibung": "Region, Größe und Ausstattung wählen und sehen, was Anlagen dieser Art erzeugen und erreichen.",
+      "navigation": true,
+      "sitemap": true
+    },
+    {
+      "pfad": "/daten-und-methode",
+      "name": "Daten & Methode",
+      "titel": "Daten und Methode – eedc Community",
+      "beschreibung": "Was eedc sendet, wie die Zahlen entstehen und wo ihre Grenzen liegen — und die offenen Daten unter CC BY 4.0.",
+      "navigation": true,
+      "sitemap": true
+    },
+    {
+      "pfad": "/datenschutz",
+      "name": "Datenschutz",
+      "titel": "Datenschutz – eedc Community",
+      "beschreibung": "Datenschutzerklärung der eedc Community.",
+      "navigation": false,
+      "sitemap": true
+    },
+    {
+      "pfad": "/impressum",
+      "name": "Impressum",
+      "titel": "Impressum – eedc Community",
+      "beschreibung": "Impressum der eedc Community.",
+      "navigation": false,
+      "sitemap": true
+    }
+  ]
+}

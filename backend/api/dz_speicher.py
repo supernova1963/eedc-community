@@ -40,7 +40,7 @@ def _kennzahlen(bestand: Bestand, zr: Zeitraum, gruppe_ids: list[int]) -> dict:
     return {
         "anteil": kp.anteil(mit, len(bestand.anlagen)),
         "kapazitaet_kwh": {"lage": kp.kapazitaet_lage(bestand, gruppe_ids),
-                           "summe": antwort.wert(sum(kapazitaet), len(kapazitaet), stellen=1)},
+                           "summe": antwort.wert(sum(kapazitaet), len(kapazitaet), stellen=0)},   # «Kapazität zusammen»
         "speicher_je_kwp": antwort.verteilung(
             [gruppen.speicher_je_kwp(bestand.anlagen[i].speicher_kwh, bestand.anlagen[i].kwp) for i in gruppe_ids
              if bestand.anlagen[i].kwp and bestand.anlagen[i].kwp > 0], stellen=2),

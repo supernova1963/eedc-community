@@ -133,7 +133,7 @@ function LandZeileAnsicht({ z, ende, fehlt }: { z: LandZeile; ende: number; fehl
         <i className="mitte" style={{ left: prozentText(laenge(100, ende)) }} />
       </div>
       <span className="v">{s ? zahl(s.prozent) : '–'}</span>
-      <span className="n">{s ? zahl(s.stunden) : '–'}</span>
+      <span className="n">{s ? zahl(s.stunden, 1) : '–'}</span>
       <span className="egs"><WertZahl w={z.ertrag_gegen_soll} format={proz} />{zahlOderLuecke(z.ertrag_gegen_soll) !== null
         ? <small> <WertN w={z.ertrag_gegen_soll} /></small> : null}</span>
     </div>
@@ -160,6 +160,10 @@ function Laender({ a }: { a: WetterAntwort }) {
       <p className="fn">
         Der Strich im Balken markiert 100 % des Mittels. Die Spalte «Ertrag/Soll» zeigt den Median mit der Zahl der Anlagen;
         sie hängt nicht am Wetterdienst. {GEMEINSAME_REIHEN}
+      </p>
+      <p className="fn">
+        Die Zeile «Deutschland» zählt bei «Ertrag gegen Soll» die Anlagen der deutschen Regionen; die Monatstabelle zählt
+        alle Anlagen der Auswahl.
       </p>
       <Quellenzeile quelle={a.quelle} abgeleitet="Prozent" />
     </Flaeche>

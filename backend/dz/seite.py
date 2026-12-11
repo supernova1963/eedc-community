@@ -29,6 +29,12 @@ AUSRICHTUNGEN: tuple[str, ...] = typing.get_args(AnlageSubmitInput.model_fields[
 #: Unter so vielen Monaten Fenster ist der Jahresertrag einer Anlage hochgerechnet (``SpezJahresertrag.basis_monate``).
 VOLLES_JAHR = 12
 
+#: Stellen, die die Seite zeigt (Schritt A7: der Server rundet einmal auf sie, ``antwort._runden``): Ertrag je kWp in einem
+#: Monat eine Stelle, über mehrere Monate keine; «Ertrag gegen Soll» in ganzen Prozent.
+STELLEN_ERTRAG_JE_KWP_MONAT = 1
+STELLEN_ERTRAG_JE_KWP_ZEITRAUM = 0
+STELLEN_ERTRAG_GEGEN_SOLL = 0
+
 
 def monat_str(m: Monat) -> str:
     return f"{m[0]:04d}-{m[1]:02d}"
@@ -126,8 +132,10 @@ def monatszahl(bestand: Bestand, zr: Zeitraum, gruppe_ids: list[int]) -> dict:
     """
     aus: dict = {"ertrag_je_kwp": None, "autarkie_prozent": None, "eigenverbrauch_prozent": None}
     if zr.art != ART_GESAMT and zr.monate:
+        stellen = STELLEN_ERTRAG_JE_KWP_MONAT if zr.art == ART_MONAT else STELLEN_ERTRAG_JE_KWP_ZEITRAUM
         aus["ertrag_je_kwp"] = {
-            schluessel: antwort.verteilung(list(ertrag_je_kwp_im_zeitraum(bestand, gruppe_ids, monate).values()))
+            schluessel: antwort.verteilung(list(ertrag_je_kwp_im_zeitraum(bestand, gruppe_ids, monate).values()),
+                                           stellen=stellen)
             for schluessel, monate in (("zeitraum", zr.monate), ("vorjahr", zr.vorjahr or ()))
         }
     if zr.art == ART_MONAT:
@@ -145,7 +153,8 @@ def ertrag_je_kwp_je_monat(bestand: Bestand, ids: list[int], jahr: int, bis: Mon
     for m in range(1, 13):
         if (jahr, m) > bis:
             break
-        aus.append({"monat": monat_str((jahr, m)), **antwort.verteilung(ertrag_je_kwp_im_monat(bestand, ids, (jahr, m)))})
+        aus.append({"monat": monat_str((jahr, m)),
+                    **antwort.verteilung(ertrag_je_kwp_im_monat(bestand, ids, (jahr, m)), stellen=STELLEN_ERTRAG_JE_KWP_MONAT)})
     return aus
 
 

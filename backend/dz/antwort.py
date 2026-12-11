@@ -13,6 +13,7 @@ Höchst- und kein Kleinstwert, nirgends (§2 Regel 6). Die Schwellen und Regeln 
 
 from __future__ import annotations
 
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Sequence
 
 from dz.gruppen import STATUS_OK, STATUS_UNTER, erreicht_mindestgruppe, traegt_quartile
@@ -21,8 +22,25 @@ from dz.kennzahlen import lage
 UNTER = {"status": STATUS_UNTER}
 
 
+#: Rechen-Rauschen: vor der Entscheidung wird auf so viele gültige Ziffern gerundet (ein Rohwert 841,4999999999 aus
+#: einer Summe von Gleitkommazahlen ist 841,5). Ein double trägt rund 15 gültige Ziffern; zwölf lassen Abstand.
+_GUELTIGE_ZIFFERN = 12
+
+
 def _runden(x: float, stellen: int) -> float | int:
-    return int(round(x)) if stellen == 0 else round(float(x), stellen)
+    """Die eine Rundung jedes Werts der neuen Seite (Schritt A7, Gernot 11.12.2026: «Ganze Prozent» — der Server
+    rundet einmal auf die Stellen, die die Seite zeigt).
+
+    Regel: **kaufmännisch**, eine genaue Hälfte geht weg von der Null (512,5 → 513, −512,5 → −513), wie die Seite
+    (``Intl.NumberFormat``). Vorher wird Rechen-Rauschen entfernt: der Rohwert wird auf ``_GUELTIGE_ZIFFERN`` gültige
+    Ziffern gebracht (841,4999999999 → 841,5 → 842). Bei ``stellen == 0`` ist das Ergebnis ein ``int``.
+    """
+    d = Decimal(repr(float(x)))
+    if d.is_zero():
+        return 0 if stellen == 0 else 0.0
+    d = d.quantize(Decimal(1).scaleb(d.adjusted() - _GUELTIGE_ZIFFERN + 1), rounding=ROUND_HALF_UP)
+    gerundet = d.quantize(Decimal(1).scaleb(-stellen), rounding=ROUND_HALF_UP)
+    return int(gerundet) if stellen == 0 else float(gerundet) + 0.0   # + 0.0: keine «−0,0»
 
 
 def wert(w: float, n: int, status: str = STATUS_OK, *, stellen: int = 2, **zusatz) -> dict:

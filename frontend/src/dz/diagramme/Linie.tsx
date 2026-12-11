@@ -10,7 +10,7 @@
 // anschließt (`nurLinie`), erscheint nicht in der Anzeige.
 import { Area, CartesianGrid, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
-import { zahl } from '../format'
+import { achse } from '../format'
 import type { Wert } from '../typen'
 import { WertText, lageWerte, zahlOderLuecke } from '../wert'
 
@@ -127,7 +127,7 @@ export function Linie(props: Props) {
         >
           <CartesianGrid vertical={false} />
           <XAxis dataKey="x" ticks={ticks} tickFormatter={tickFormat} interval={ticks ? 0 : 'preserveStartEnd'} tickLine={false} />
-          <YAxis width={44} tickFormatter={(v: number) => zahl(v)} axisLine={false} tickLine={false} allowDecimals={false} />
+          <YAxis width={44} tickFormatter={(v: number) => achse(v)} axisLine={false} tickLine={false} allowDecimals={false} />
           {band ? (
             <Area dataKey={BAND} type="linear" className={`band-${bandFarbe}`} stroke="none" isAnimationActive={false}
               connectNulls={false} activeDot={false} name="mittlere Hälfte" />

@@ -24,7 +24,7 @@ from dz import antwort, gruppen, wetterdienst
 from dz.bestand import Bestand, lade_bestand
 from dz.filter import Filter, Optionen, pruefen
 from dz.seite import (
-    AUSRICHTUNGEN, ertrag_je_kwp_im_monat, filter_ausgabe, jahresertrag_je_anlage, kopf, lage_mit_hochrechnung,
+    AUSRICHTUNGEN, STELLEN_ERTRAG_GEGEN_SOLL, STELLEN_ERTRAG_JE_KWP_MONAT, ertrag_je_kwp_im_monat, filter_ausgabe, jahresertrag_je_anlage, kopf, lage_mit_hochrechnung,
     monat_str, monate_bis, naechster, quote_je_anlage,
 )
 
@@ -43,7 +43,8 @@ def _kennzahlen(bestand: Bestand, filt: Filter, opt: Optionen, gruppe_ids: list[
     anlagen = [bestand.anlagen[i] for i in gruppe_ids]
     je_ausrichtung = {a: sum(1 for x in anlagen if x.ausrichtung == a) for a in AUSRICHTUNGEN}
     haeufigste = max(AUSRICHTUNGEN, key=lambda a: (je_ausrichtung[a], -AUSRICHTUNGEN.index(a)))
-    zellen = [{"monat": monat_str(m), **antwort.verteilung(ertrag_je_kwp_im_monat(bestand, gruppe_ids, m))}
+    zellen = [{"monat": monat_str(m), **antwort.verteilung(ertrag_je_kwp_im_monat(bestand, gruppe_ids, m),
+                                                           stellen=STELLEN_ERTRAG_JE_KWP_MONAT)}
               for m in monate_bis(filt.zeitraum.jahr, opt.ende)]
     bester, schwaechster = _bester_und_schwaechster(zellen)
     return {
@@ -82,13 +83,13 @@ def _ertrag_gegen_soll(bestand: Bestand, filt: Filter, opt: Optionen, gruppe_ids
     zellen = []
     for m in monate:
         quoten = [q for aid in gruppe_ids if (q := quote_je_anlage(bestand, aid, [m])) is not None]
-        zellen.append({"monat": monat_str(m), **antwort.verteilung(quoten, stellen=1)})
+        zellen.append({"monat": monat_str(m), **antwort.verteilung(quoten, stellen=STELLEN_ERTRAG_GEGEN_SOLL)})
     jahre = []
     if opt.monate and opt.ende is not None:
         for jahr in range(opt.monate[0][0], opt.ende[0] + 1):
             im_jahr = monate_bis(jahr, opt.ende)
             quoten = [q for aid in gruppe_ids if (q := quote_je_anlage(bestand, aid, im_jahr)) is not None]
-            jahre.append({"jahr": jahr, "bis": monat_str(im_jahr[-1]), **antwort.verteilung(quoten, stellen=1)})
+            jahre.append({"jahr": jahr, "bis": monat_str(im_jahr[-1]), **antwort.verteilung(quoten, stellen=STELLEN_ERTRAG_GEGEN_SOLL)})
     im_zeitraum = {monat_str(m) for m in monate_bis(filt.zeitraum.jahr, opt.ende)}
     bester, schwaechster = _bester_und_schwaechster([z for z in zellen if z["monat"] in im_zeitraum])
     return {"monate": zellen, "jahre": jahre, "jahr": filt.zeitraum.jahr,

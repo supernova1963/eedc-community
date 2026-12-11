@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 // Deutsche Zahlen an einer Stelle: Dezimalkomma, Tausender mit schmalem Leerzeichen, Einheit mit Leerzeichen
 // davor («32,4 %»), Monatsnamen. Hier wird nur formatiert und in Einheiten umgerechnet, nichts gerechnet.
 
@@ -14,14 +15,37 @@ const MONATE_KURZ = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'S
 
 const formate = new Map<number, Intl.NumberFormat>()
 
-/** Zahl mit `stellen` Nachkommastellen, Dezimalkomma, Tausender mit schmalem Leerzeichen. */
-export function zahl(x: number, stellen = 0): string {
+/** Formatiert ohne Prüfung der Stellen — nur für die zwei Ausnahmen (`achse`, `energie`). */
+function formatiert(x: number, stellen: number): string {
   let f = formate.get(stellen)
   if (!f) {
     f = new Intl.NumberFormat('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen })
     formate.set(stellen, f)
   }
   return f.format(x).replace(/\./g, TAUSENDER)
+}
+
+/** Im Testlauf (`vitest`) prüft `zahl`, dass der Wert schon auf seine Stellen genau ist: der Server rundet einmal auf
+ * die Stellen, die die Seite zeigt; die Seite formatiert nur (Schritt A7). Im Build ist die Prüfung nicht enthalten. */
+const STELLEN_PRUEFEN = import.meta.env.MODE === 'test'
+
+/** Zahl mit `stellen` Nachkommastellen, Dezimalkomma, Tausender mit schmalem Leerzeichen. Die Seite rundet nicht:
+ * trägt `x` mehr Stellen, ist das im Testlauf ein Fehler. Die zwei Ausnahmen stehen nur hier: Achsenbeschriftungen
+ * (`achse`) und Energie mit Umrechnung in MWh oder GWh (`energie`). */
+export function zahl(x: number, stellen = 0): string {
+  if (STELLEN_PRUEFEN && Number.isFinite(x) && Number(x.toFixed(stellen)) !== x) {
+    throw new Error(`zahl(${x}, ${stellen}): der Wert trägt mehr Stellen, als die Seite zeigt — die Seite würde runden`)
+  }
+  return formatiert(x, stellen)
+}
+
+function ungeprueft(x: number, einheit: string, stellen: number): string {
+  return einheit ? `${formatiert(x, stellen)}${VOR_EINHEIT}${einheit}` : formatiert(x, stellen)
+}
+
+/** Ausnahme 1: Beschriftung einer Achse (Teilstriche, kein Wert aus der Antwort), mit Einheit auf Wunsch. */
+export function achse(x: number, einheit = '', stellen = 0): string {
+  return ungeprueft(x, einheit, stellen)
 }
 
 /** Zahl mit Einheit, getrennt durch ein geschütztes Leerzeichen. */
@@ -34,11 +58,11 @@ export function prozent(x: number, stellen = 1): string {
   return mitEinheit(x, '%', stellen)
 }
 
-/** Energie aus kWh, in kWh, MWh oder GWh (nur Einheitenumrechnung). */
+/** Ausnahme 2: Energie aus kWh, in kWh, MWh oder GWh (nur Einheitenumrechnung; die Summe behält ihre Stelle am Server). */
 export function energie(kwh: number): string {
-  if (Math.abs(kwh) >= 1_000_000) return mitEinheit(kwh / 1_000_000, 'GWh', 2)
-  if (Math.abs(kwh) >= 10_000) return mitEinheit(kwh / 1_000, 'MWh', 1)
-  return mitEinheit(kwh, 'kWh', 0)
+  if (Math.abs(kwh) >= 1_000_000) return ungeprueft(kwh / 1_000_000, 'GWh', 2)
+  if (Math.abs(kwh) >= 10_000) return ungeprueft(kwh / 1_000, 'MWh', 1)
+  return ungeprueft(kwh, 'kWh', 0)
 }
 
 function teile(monat: string): [number, number] {

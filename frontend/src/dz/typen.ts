@@ -474,3 +474,21 @@ export interface WetterAntwort {
   jahr: WetterJahr | null
   monate: (WetterMonat & { ertrag_je_kwp: Wert })[]
 }
+
+// ── Route «Methode» (Schritt A7, backend/api/dz_methode.py) ──────────────────────────────────────────────────────
+
+/** Eine Rohklasse der Größe: Schlüssel, Name und Grenzen in kWp (`ueber` ausschließlich, `bis` einschließlich). */
+export interface Groessenklasse {
+  klasse: string
+  name: string
+  ueber: number | null
+  bis: number | null
+}
+
+/** Antwort für «Daten und Methode», «Datenschutz» und «Impressum»: Kopf, Quelle ohne Werte, Klassen, offene Dateien. */
+export interface MethodeAntwort {
+  kopf: Kopf
+  quelle: Quelle
+  groessenklassen: { einheit: string; grenzen: number[]; klassen: Groessenklasse[] }
+  offene_daten: { name: string; formate: string[] }[]
+}

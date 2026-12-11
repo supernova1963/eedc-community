@@ -1,12 +1,13 @@
 // Zweiter Build: die neue Seite («Community-Site: Neu», Schritt A2). Der alte Build bleibt `vite.config.ts`.
 //
-//   npm run build:dz   → ../backend/static-dz/index.html und ../backend/static-dz/assets/…
-//                        (so liest es backend/dz/vorschau.py; der Server setzt <base href="/<Pfad>/">)
+//   npm run build:dz   → ../backend/static-dz/index.html, ../backend/static-dz/seiten.json und …/assets/…
+//                        (so liest es backend/dz/vorschau.py; der Server setzt <base href="/<Pfad>/"> und aus
+//                        seiten.json Titel und Beschreibung, Schritt A7)
 //   npm run dev:dz     → Entwicklung; /api/dz/… geht an einen lokalen Server unter dem Vorschau-Pfad:
 //                        DZ_VORSCHAU_PFAD=<Pfad> [DZ_SERVER=http://127.0.0.1:8080] npm run dev:dz
 //
 // Kein Tailwind im neuen Teil: die PostCSS-Kette des alten Builds (postcss.config.js) gilt hier nicht.
-import { existsSync, renameSync } from 'node:fs'
+import { copyFileSync, existsSync, renameSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -24,6 +25,17 @@ function einstiegAlsIndex(): Plugin {
     closeBundle() {
       const von = resolve(ziel, 'dz.html')
       if (existsSync(von)) renameSync(von, resolve(ziel, 'index.html'))
+    },
+  }
+}
+
+/** Schritt A7: die Tabelle der Seiten neben `index.html` — der Server liest sie dort (im Image gibt es `src/` nicht). */
+function tabelleDerSeiten(): Plugin {
+  return {
+    name: 'dz-tabelle-der-seiten',
+    apply: 'build',
+    closeBundle() {
+      copyFileSync(resolve(hier, 'src/dz/seiten.json'), resolve(ziel, 'seiten.json'))
     },
   }
 }
@@ -52,7 +64,7 @@ export default defineConfig({
   root: hier,
   base: './',
   publicDir: false,
-  plugins: [react(), einstiegAlsIndex(), seitenadressenAufEinstieg()],
+  plugins: [react(), einstiegAlsIndex(), tabelleDerSeiten(), seitenadressenAufEinstieg()],
   css: { postcss: { plugins: [] } },
   build: {
     outDir: ziel,

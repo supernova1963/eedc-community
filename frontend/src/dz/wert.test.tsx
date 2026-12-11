@@ -47,7 +47,7 @@ function Flaechen({ w }: { w: Wert }) {
 
 describe('wert.tsx — die vier Zustände der Antwortform', () => {
   it('ok: Zahl mit Anlagenzahl', () => {
-    const { probe } = mit(3, <WertText w={{ status: 'ok', wert: 80.04, n: 60 }} format={kurz} />)
+    const { probe } = mit(3, <WertText w={{ status: 'ok', wert: 80.0, n: 60 }} format={kurz} />)
     expect(probe.textContent).toBe('80,0 · 60 Anlagen')
   })
 
@@ -64,7 +64,7 @@ describe('wert.tsx — die vier Zustände der Antwortform', () => {
     expect(vier.probe.textContent).toContain('weniger als 4 Anlagen')
     expect(new Set(ziffern(vier.probe.textContent))).toEqual(new Set(['4']))
     vier.unmount()
-    const ok = mit(3, <Flaechen w={{ status: 'ok', wert: 80.04, n: 60 }} />)
+    const ok = mit(3, <Flaechen w={{ status: 'ok', wert: 80, n: 60 }} />)
     expect(ok.probe.textContent).toContain('80,0')
     expect(ok.probe.textContent).toContain('60')
     expect(ok.probe.textContent).not.toContain('weniger als')
@@ -74,7 +74,7 @@ describe('wert.tsx — die vier Zustände der Antwortform', () => {
     const z = mit(3, <WertText w={{ status: 'zusammengelegt', wert: 4, n: 4 }} format={(x) => zahl(x)} />, 'über 30 kWp')
     expect(z.probe.textContent).toBe('4über 30 kWp · 4 Anlagen')
     z.unmount()
-    const u = mit(3, <WertText w={{ status: 'uebrige', wert: 12000.4, n: 10 }} format={(x) => zahl(x)} />)
+    const u = mit(3, <WertText w={{ status: 'uebrige', wert: 12000, n: 10 }} format={(x) => zahl(x)} />)
     expect(u.probe.textContent).toBe('12 000übrige · 10 Anlagen')
     // Gegenprobe: ok trägt keinen Zusatz
     u.unmount()
@@ -87,7 +87,7 @@ describe('wert.tsx — die vier Zustände der Antwortform', () => {
     expect(ohne.probe.querySelector('[data-teil="median"]')).not.toBeNull()
     expect(ohne.probe.querySelector('[data-teil="band"]')).toBeNull()
     ohne.unmount()
-    const mitQ = mit(3, <Spanne w={{ status: 'ok', wert: 80.0, n: 60, q1: 70.04, q3: 90.0 }} format={lang} beschreibung="Ertrag" quartileAb={5} />)
+    const mitQ = mit(3, <Spanne w={{ status: 'ok', wert: 80.0, n: 60, q1: 70.0, q3: 90.0 }} format={lang} beschreibung="Ertrag" quartileAb={5} />)
     expect(mitQ.probe.querySelector('[data-teil="band"]')).not.toBeNull()
     expect(mitQ.probe.textContent).toContain('70,0')
   })

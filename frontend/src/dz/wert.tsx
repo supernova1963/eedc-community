@@ -141,6 +141,71 @@ export function restfallZahl(mindestgruppe: number | null): string {
   return mindestgruppe <= 1 ? '0' : `weniger als ${mindestgruppe}`
 }
 
+// ── Schwellen-Sätze der Seiten «Daten und Methode» und «Datenschutz» (Schritt A7) ───────────────────────────────────
+// Jeder Satz entsteht aus `kopf.mindestgruppe` und `kopf.quartile_ab`. Bei «ab einer Anlage, Band ab zwei» ist es der
+// Wortlaut der Texte; bei einer anderen Schwelle nennt kein Satz mehr den Wert einer einzelnen Anlage; ohne Antwort
+// (`null`) steht eine Fassung ohne Zahl.
+
+/** Die zwei Schwellen aus dem Kopf einer Antwort — oder `null` ohne Antwort. */
+export interface Schwellen {
+  mindestgruppe: number
+  quartile_ab: number
+}
+
+function abZahl(n: number): string {
+  return n <= 1 ? 'ab einer Anlage' : n === 2 ? 'ab zwei Anlagen' : `ab ${n} Anlagen`
+}
+
+function eineAnlage(s: Schwellen | null): boolean {
+  return s !== null && s.mindestgruppe <= 1
+}
+
+/** «Daten und Methode», Grundsatz 2: wann eine Zahl und wann die «mittlere Hälfte» erscheint. */
+export function grundsatzSchwelle(s: Schwellen | null): string {
+  if (s === null) return 'Eine Zahl erscheint erst, wenn genug Anlagen sie tragen; die «mittlere Hälfte» braucht mehr Anlagen als die Zahl.'
+  const zahl = eineAnlage(s) ? 'Eine Zahl erscheint, sobald eine Anlage sie trägt' : `Eine Zahl erscheint ${abZahl(s.mindestgruppe)}`
+  const einzeln = eineAnlage(s)
+    ? ' Manche Werte sind deshalb der Wert einer einzelnen Anlage — ohne Namen und ohne Adresse, mit Bundesland und Größenklasse.'
+    : ''
+  return `${zahl}; die «mittlere Hälfte» ${abZahl(s.quartile_ab)}.${einzeln}`
+}
+
+/** «Daten und Methode», Grenzen: der erste Satz zu einzelnen Anlagen. */
+export function grenzeEinzelneAnlage(s: Schwellen | null): string {
+  if (s === null) return 'Eine Zahl kann auf sehr wenigen Anlagen beruhen.'
+  return eineAnlage(s) ? 'Hat eine Gruppe nur eine Anlage, ist die gezeigte Zahl ihr Wert.'
+    : `Eine Gruppe zeigt eine Zahl erst ${abZahl(s.mindestgruppe)}.`
+}
+
+/** «Daten und Methode», Grenzen: der Satz zu Zahlen, die man gegeneinander rechnet («auch sonst» nur bei einer Anlage). */
+export function grenzeGegeneinander(s: Schwellen | null): string {
+  return `Wer Zahlen verschiedener Gruppen oder verschiedener Tage gegeneinander rechnet, kann ${eineAnlage(s) || s === null ? 'auch sonst' : 'trotzdem'} auf den Wert einer einzelnen Anlage kommen.`
+}
+
+/** «Daten und Methode», Offene Daten: wie klein eine Zeile sein kann. */
+export function offeneDatenSchwelle(s: Schwellen | null): string {
+  if (s === null) return 'Zeilen aus wenigen Anlagen kommen vor.'
+  return eineAnlage(s) ? 'Zeilen aus einer einzigen Anlage kommen vor.' : `Jede Zeile beruht auf mindestens ${s.mindestgruppe} Anlagen.`
+}
+
+/** «Datenschutz», Kasten: was öffentlich ist. */
+export function datenschutzKasten(s: Schwellen | null): string {
+  if (eineAnlage(s)) {
+    return 'Die Auswertungen sind öffentlich. Dabei können Werte einer einzelnen Anlage erscheinen — ohne Namen und Adresse, mit Bundesland und Größenklasse.'
+  }
+  if (s === null) return 'Die Auswertungen sind öffentlich; jede Zahl nennt, auf wie vielen Anlagen sie beruht.'
+  return `Die Auswertungen sind öffentlich. Jede gezeigte Zahl beruht auf mindestens ${s.mindestgruppe} Anlagen.`
+}
+
+/** «Datenschutz», 3.3: ab wann eine Zahl erscheint und was das für eine Gruppe aus einer Anlage heißt. */
+export function datenschutzAuswertung(s: Schwellen | null): string {
+  if (eineAnlage(s)) {
+    return 'Eine Zahl erscheint, sobald eine Anlage sie trägt. Besteht eine Gruppe — etwa ein Bundesland in einem Monat — aus einer einzigen Anlage, ist die gezeigte Zahl der Wert dieser Anlage.'
+  }
+  if (s === null) return 'Jede Zahl nennt, auf wie vielen Anlagen sie beruht.'
+  return `Eine Zahl erscheint erst, wenn mindestens ${s.mindestgruppe} Anlagen sie tragen.`
+}
+
 /** Öffentliche Reihe (Schritt A6): Satz an jeder Fläche der Reihe, solange die Quelle nichts gespeichert hat. */
 export const REIHE_FEHLT = 'Die Reihe des Deutschen Wetterdienstes liegt noch nicht vor.'
 

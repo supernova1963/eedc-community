@@ -240,8 +240,14 @@ def summe(ist: dict, d: Daten, feld: str, ids, monate, pfad: str, fehler: list[s
         if "wert" in ist:
             fehler.append(f"{pfad}: Summe gezeigt, eigene Zählung ohne Monatszelle")
         return
+    if feld in SUMMEN_OHNE_STELLE:   # Schritt A7: genau die einmal kaufmännisch gerundete eigene Summe
+        from tools.dz_nachmessung_seiten import STELLEN_KM, gleich_gerundet
+
+        abweichung = not gleich_gerundet(ist["wert"], s, STELLEN_KM)
+    else:
+        abweichung = abs(ist["wert"] - s) > 0.05 + 1e-6
     if ist.get("n") != len(anlagen_) or ist.get("monate_gezaehlt") != len(gezaehlt) \
-            or ist.get("erster_monat") != _text(gezaehlt[0]) or abs(ist["wert"] - s) > 0.05 + 1e-6:
+            or ist.get("erster_monat") != _text(gezaehlt[0]) or abweichung:
         fehler.append(f"{pfad}: Summe gegen die eigene Summe der Monatszellen")
 
 
@@ -291,6 +297,7 @@ def _anteil(d: Daten, ids, merkmal: str):
 
 def speicher(antwort: dict, d: Daten, k_param, fehler: list[str], c: Zaehler) -> None:
     from dz import gruppen
+    from tools.dz_nachmessung_seiten import STELLEN_KAPAZITAET, gleich_gerundet
 
     reihe = gruppen.SPEICHER_KAPAZITAET
     mit = [a for a in d.anlagen.values() if a.speicher]
@@ -307,8 +314,8 @@ def speicher(antwort: dict, d: Daten, k_param, fehler: list[str], c: Zaehler) ->
     anzahl(kz["anteil"], len(mit), "anteil", fehler, c, von=len(d.anlagen))
     lage(kz["kapazitaet_kwh"]["lage"], [d.anlagen[i].speicher_kwh for i in ids], 1, "kapazitaet.lage", fehler, c)
     anzahl(kz["kapazitaet_kwh"]["summe"], len(ids), "kapazitaet.summe", fehler, c)
-    if "wert" in kz["kapazitaet_kwh"]["summe"] and abs(
-            kz["kapazitaet_kwh"]["summe"]["wert"] - sum(d.anlagen[i].speicher_kwh for i in ids)) > 0.05 + 1e-6:
+    if "wert" in kz["kapazitaet_kwh"]["summe"] and not gleich_gerundet(   # Schritt A7: ohne Stelle, genau
+            kz["kapazitaet_kwh"]["summe"]["wert"], sum(d.anlagen[i].speicher_kwh for i in ids), STELLEN_KAPAZITAET):
         fehler.append("kapazitaet.summe: Wert gegen eigene Summe")
     lage(kz["speicher_je_kwp"], [d.anlagen[i].speicher_kwh / d.anlagen[i].kwp for i in ids if d.anlagen[i].kwp and d.anlagen[i].kwp > 0],
          2, "speicher_je_kwp", fehler, c)
@@ -507,6 +514,8 @@ def kurzkarten(antwort: dict, d: Daten, r, regionen_reihe, fehler: list[str], c:
 
 SUMMEN = {"speicher": ("geladen_kwh", "entladen_kwh"), "waermepumpe": ("strom_kwh.summe", "waerme_kwh.summe"),
           "emobilitaet": ("km", "ladung_wallbox_kwh", "ladung_eauto_kwh")}
+#: Schritt A7: Summen ohne Stelle (Feld der eigenen Zählung bzw. Pfad der Antwort); alle übrigen mit einer.
+SUMMEN_OHNE_STELLE = ("km",)
 
 
 def _feld(antwort: dict, pfad: str) -> dict:
@@ -536,7 +545,8 @@ def summen_ueber_monate(route: str, antworten: dict, fehler: list[str]) -> int:
                 if zellen:
                     fehler.append(f"{route} z={z} {f}: {pfad} verborgen, Monatszellen gezeigt")
                 continue
-            if abs(w["wert"] - sum(x["wert"] for x in zellen)) > 0.05 * (len(zellen) + 1) + 1e-9 \
+            halbe = 0.5 if pfad in SUMMEN_OHNE_STELLE else 0.05
+            if abs(w["wert"] - sum(x["wert"] for x in zellen)) > halbe * (len(zellen) + 1) + 1e-9 \
                     or w.get("monate_gezaehlt") != len(zellen):
                 fehler.append(f"{route} z={z} {f}: {pfad} über mehrere Monate gegen Ein-Monats-Summen")
     return geprueft

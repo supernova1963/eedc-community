@@ -100,6 +100,27 @@ def test_quartile_ab_fuenf_und_unter_mindestgruppe():
     assert antwort.wert(10.0, 3) == {"wert": 10.0, "n": 3, "status": "ok"}
 
 
+# ── Die eine Rundung (Schritt A7, Punkt 1) ──────────────────────────────────────────────────────────────────────────
+
+
+def test_runden_kaufmaennisch_einmal_auf_die_stellen_der_seite():
+    """Hälfte weg von der Null, auch negativ; Gleitkomma-Rauschen knapp unter der Hälfte zählt als Hälfte, ein Wert
+    deutlich darunter nicht; null Stellen ergeben eine ganze Zahl, nie «−0,0». Erfundene Werte."""
+    r = antwort._runden
+    assert (r(512.5, 0), r(-512.5, 0), r(0.5, 0), r(1.5, 0), r(2.5, 0)) == (513, -513, 1, 2, 3)
+    assert (r(2.675, 2), r(1.005, 2), r(-2.675, 2), r(0.25, 1), r(0.35, 1)) == (2.68, 1.01, -2.68, 0.3, 0.4)
+    # Rauschen: 841,4999999999 ist eine gerechnete 841,5 (zwölf gültige Ziffern), 841,49 bleibt darunter.
+    assert (r(841.4999999999, 0), r(841.49, 0), r(1234567.8499999999, 1)) == (842, 841, 1234567.9)
+    assert r(0.1 + 0.2, 1) == 0.3 and r(72.4567, 0) == 72 and r(21.5482, 1) == 21.5
+    assert isinstance(r(72.4567, 0), int) and isinstance(r(21.5482, 1), float)
+    assert str(r(-0.04, 1)) == "0.0" and r(0.0, 0) == 0 and isinstance(r(0.0, 0), int)
+    # Die Antwortform rundet über dieselbe Funktion.
+    assert antwort.wert(512.5, 1, stellen=0)["wert"] == 513
+    assert antwort.verteilung([2.675], stellen=2)["wert"] == 2.68
+    # Gegenprobe: das eingebaute round() rundet hier anders (zur geraden Ziffer bzw. am binären Wert).
+    assert (round(512.5), round(2.675, 2), round(0.25, 1), round(841.4999999999)) == (512, 2.67, 0.2, 841)
+
+
 # ── Zeile «übrige» mit Nachrücken (§2 Regel 5) ─────────────────────────────────────────────────────
 
 

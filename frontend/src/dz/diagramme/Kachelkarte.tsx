@@ -1,8 +1,9 @@
-// Kachelkarte der Länder (Schritt A6, nach Main.dc.html): je Land eine Kachel an fester Stelle mit Kürzel und Stunden
-// Sonnenschein; der Titel der Kachel nennt Stunden und Prozent des Mittels. Die Farbe folgt dem Prozent des Mittels in
-// sieben festen Stufen um 100 (Farben als Variablen in dz.css, hier nur die Stufe als Klasse). Ein Kürzel, das die
-// Antwort nicht nennt, hat keine Reihe des Wetterdienstes und zeigt «·». Die gewählte Region ist markiert.
-// Gerechnet wird nichts: Stunden und Prozent kommen aus der Antwort, die Stunden ganzzahlig formatiert.
+// Kachelkarte der Länder (Schritt A6, nach Main.dc.html): je Land eine Kachel an fester Stelle mit Kürzel und Prozent des
+// Mittels 1991–2020 (seit Schritt A7: Zahl und Farbe sagen dasselbe); der Titel der Kachel nennt Land, Stunden und
+// Prozent. Die Farbe folgt dem Prozent des Mittels in sieben festen Stufen um 100 (Farben als Variablen in dz.css, hier
+// nur die Stufe als Klasse). Ein Kürzel, das die Antwort nicht nennt, hat keine Reihe des Wetterdienstes und zeigt «·».
+// Die gewählte Region ist markiert. Gerechnet und gerundet wird nichts: Stunden (eine Stelle) und Prozent (ganz) kommen
+// so aus der Antwort.
 import { zahl } from '../format'
 import { regionsname } from '../regionen'
 
@@ -63,8 +64,8 @@ export function Kachelkarte({ werte, markiert, zeitraum, beschreibung }: Props) 
           }
           return (
             <div key={code} className={`tc s${stufe(w.prozent)}${an}`} data-region={code}
-              title={`${name}: ${zahl(w.stunden, 1)} Stunden Sonnenschein ${zeitraum}, ${zahl(w.prozent)} % des Mittels 1991–2020`}>
-              <span>{code}</span><b>{zahl(w.stunden)}</b>
+              title={`${name}: ${zahl(w.stunden, 1)} Stunden, ${zahl(w.prozent)} % des Mittels 1991–2020`}>
+              <span>{code}</span><b>{zahl(w.prozent)}</b>
             </div>
           )
         })}

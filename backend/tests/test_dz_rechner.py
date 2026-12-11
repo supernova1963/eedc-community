@@ -165,7 +165,7 @@ async def test_vorgabe_422_bauteile_und_autarkie(db, rufe):
     jg = a["jahresgang"]
     assert jg["jahr"] == m[-1][0] and jg["ertrag_je_kwp"][-1]["monat"] == _t(m[-1])
     assert [x["monat"] for x in jg["autarkie_prozent"]] == [x["monat"] for x in jg["ertrag_je_kwp"]]
-    assert jg["autarkie_prozent"][-1]["n"] == 6 and jg["ertrag_je_kwp"][-1]["wert"] == 8.33
+    assert jg["autarkie_prozent"][-1]["n"] == 6 and jg["ertrag_je_kwp"][-1]["wert"] == 8.3
 
     # Gegenprobe zum Gleichstand der Vorgabe: mit einer weiteren Anlage bis 10 kWp haben beide Klassen sieben — die untere.
     await _anlage(db, region="NW", kwp=9.0, monate={x: {"ertrag_kwh": 100.0} for x in m})
@@ -184,7 +184,7 @@ async def test_schwelle_eins_erweitert_erst_bei_null_anlagen_mit_ertrag(db, rufe
     # Eine Anlage mit Daten (SL, F1): die Gruppe bleibt, ein Wert aus einer Anlage trägt seine Anlagenzahl, kein Band.
     sl = (await rufe(f"?z={jung}&g=10-15&r=SL", "rechner")).json()
     assert _gruppe(sl) == ("10-15", False, [], 1, 1)
-    assert sl["leistung"]["ertrag_je_kwp"] == {"wert": 8.33, "mittelwert": 8.33, "n": 1, "status": "ok"}
+    assert sl["leistung"]["ertrag_je_kwp"] == {"wert": 8.3, "mittelwert": 8.3, "n": 1, "status": "ok"}
     assert _pruefe_form(sl) > 10
     # «über 15 kWp» mit einer zählenden Anlage (D1) wird nicht mehr verbreitert.
     assert _gruppe((await rufe(f"?z={jung}&g=ueber-15&a=süd", "rechner")).json()) == ("ueber-15", False, [], 3, 1)

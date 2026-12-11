@@ -77,12 +77,12 @@
   },
   "arbeitszahl": {
    "zeitraum": {
-    "wert": 3.9,
-    "mittelwert": 3.9,
+    "wert": 3.81,
+    "mittelwert": 3.81,
     "n": 10,
     "status": "ok",
-    "q1": 3.45,
-    "q3": 4.35
+    "q1": 3.36,
+    "q3": 4.26
    },
    "vorjahr": {
     "status": "unter_mindestgruppe"
@@ -103,7 +103,7 @@
     }
    },
    "summe": {
-    "wert": 1200.0,
+    "wert": 1199.4,
     "n": 10,
     "status": "ok",
     "monate_gezaehlt": 12,
@@ -125,7 +125,7 @@
     }
    },
    "summe": {
-    "wert": 4680.0,
+    "wert": 4679.2,
     "n": 10,
     "status": "ok",
     "monate_gezaehlt": 12,
@@ -144,12 +144,12 @@
      "status": "ok"
     },
     "arbeitszahl": {
-     "wert": 3.9,
-     "mittelwert": 3.9,
+     "wert": 3.81,
+     "mittelwert": 3.81,
      "n": 10,
      "status": "ok",
-     "q1": 3.45,
-     "q3": 4.35
+     "q1": 3.36,
+     "q3": 4.26
     }
    },
    {
@@ -161,12 +161,12 @@
      "status": "ok"
     },
     "arbeitszahl": {
-     "wert": 5.2,
-     "mittelwert": 5.2,
+     "wert": 5.11,
+     "mittelwert": 5.11,
      "n": 3,
      "status": "ok",
-     "q1": 5.1,
-     "q3": 5.3
+     "q1": 5.01,
+     "q3": 5.21
     }
    }
   ],
@@ -176,21 +176,21 @@
   "regionen": [
    {
     "region": "BY",
-    "wert": 4.4,
-    "mittelwert": 4.4,
+    "wert": 4.36,
+    "mittelwert": 4.36,
     "n": 5,
     "status": "ok",
-    "q1": 4.2,
-    "q3": 4.6
+    "q1": 4.16,
+    "q3": 4.56
    },
    {
     "region": "NW",
-    "wert": 3.4,
-    "mittelwert": 3.4,
+    "wert": 3.36,
+    "mittelwert": 3.36,
     "n": 5,
     "status": "ok",
-    "q1": 3.2,
-    "q3": 3.6
+    "q1": 3.16,
+    "q3": 3.56
    }
   ],
   "uebrige": null
@@ -200,102 +200,102 @@
   "monate": [
    {
     "monat": "2030-01",
-    "wert": 3.9,
-    "mittelwert": 3.9,
+    "wert": 3.83,
+    "mittelwert": 3.83,
     "n": 10,
     "status": "ok",
-    "q1": 3.45,
-    "q3": 4.35
+    "q1": 3.38,
+    "q3": 4.28
    },
    {
     "monat": "2030-02",
-    "wert": 3.9,
-    "mittelwert": 3.9,
+    "wert": 3.83,
+    "mittelwert": 3.83,
     "n": 10,
     "status": "ok",
-    "q1": 3.45,
-    "q3": 4.35
+    "q1": 3.38,
+    "q3": 4.28
    },
    {
     "monat": "2030-03",
-    "wert": 3.9,
-    "mittelwert": 3.9,
+    "wert": 3.83,
+    "mittelwert": 3.83,
     "n": 10,
     "status": "ok",
-    "q1": 3.45,
-    "q3": 4.35
+    "q1": 3.38,
+    "q3": 4.28
    },
    {
     "monat": "2030-04",
-    "wert": 3.9,
-    "mittelwert": 3.9,
+    "wert": 3.83,
+    "mittelwert": 3.83,
     "n": 10,
     "status": "ok",
-    "q1": 3.45,
-    "q3": 4.35
+    "q1": 3.38,
+    "q3": 4.28
    },
    {
     "monat": "2030-05",
-    "wert": 3.9,
-    "mittelwert": 3.9,
+    "wert": 3.83,
+    "mittelwert": 3.83,
     "n": 10,
     "status": "ok",
-    "q1": 3.45,
-    "q3": 4.35
+    "q1": 3.38,
+    "q3": 4.28
    },
    {
     "monat": "2030-06",
-    "wert": 3.9,
-    "mittelwert": 3.9,
+    "wert": 3.83,
+    "mittelwert": 3.83,
     "n": 10,
     "status": "ok",
-    "q1": 3.45,
-    "q3": 4.35
+    "q1": 3.38,
+    "q3": 4.28
    },
    {
     "monat": "2030-07",
-    "wert": 3.9,
-    "mittelwert": 3.9,
+    "wert": 3.83,
+    "mittelwert": 3.83,
     "n": 10,
     "status": "ok",
-    "q1": 3.45,
-    "q3": 4.35
+    "q1": 3.38,
+    "q3": 4.28
    },
    {
     "monat": "2030-08",
-    "wert": 3.9,
-    "mittelwert": 3.9,
+    "wert": 3.83,
+    "mittelwert": 3.83,
     "n": 10,
     "status": "ok",
-    "q1": 3.45,
-    "q3": 4.35
+    "q1": 3.38,
+    "q3": 4.28
    },
    {
     "monat": "2030-09",
-    "wert": 3.9,
-    "mittelwert": 3.9,
+    "wert": 3.83,
+    "mittelwert": 3.83,
     "n": 10,
     "status": "ok",
-    "q1": 3.45,
-    "q3": 4.35
+    "q1": 3.38,
+    "q3": 4.28
    },
    {
     "monat": "2030-10",
-    "wert": 3.9,
-    "mittelwert": 3.9,
+    "wert": 3.83,
+    "mittelwert": 3.83,
     "n": 10,
     "status": "ok",
-    "q1": 3.45,
-    "q3": 4.35
+    "q1": 3.38,
+    "q3": 4.28
    },
    {
     "monat": "2030-11",
-    "wert": 3.4,
-    "mittelwert": 3.4,
+    "wert": 3.33,
+    "mittelwert": 3.33,
     "n": 5,
     "status": "ok",
-    "q1": 3.2,
-    "q3": 3.6
+    "q1": 3.13,
+    "q3": 3.53
    }
   ],
   "vorjahr": 2029,
@@ -338,30 +338,30 @@
    },
    {
     "monat": "2029-10",
-    "wert": 3.9,
-    "mittelwert": 3.9,
+    "wert": 3.88,
+    "mittelwert": 3.88,
     "n": 10,
     "status": "ok",
-    "q1": 3.45,
-    "q3": 4.35
+    "q1": 3.43,
+    "q3": 4.33
    },
    {
     "monat": "2029-11",
-    "wert": 3.9,
-    "mittelwert": 3.9,
+    "wert": 3.88,
+    "mittelwert": 3.88,
     "n": 10,
     "status": "ok",
-    "q1": 3.45,
-    "q3": 4.35
+    "q1": 3.43,
+    "q3": 4.33
    },
    {
     "monat": "2029-12",
-    "wert": 3.9,
-    "mittelwert": 3.9,
+    "wert": 3.88,
+    "mittelwert": 3.88,
     "n": 10,
     "status": "ok",
-    "q1": 3.45,
-    "q3": 4.35
+    "q1": 3.43,
+    "q3": 4.33
    }
   ]
  },

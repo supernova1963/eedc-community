@@ -1,0 +1,115 @@
+{
+ "kopf": {
+  "stand": "2030-04-02T08:00:00+00:00",
+  "mindestgruppe": 3,
+  "quartile_ab": 5,
+  "anlagen": {
+   "wert": 100,
+   "n": 100,
+   "status": "ok"
+  },
+  "monatswerte": 2000,
+  "regionen": 8,
+  "juengster_monat": "2030-03",
+  "juengster_monat_anlagen": 60,
+  "vormonat_anlagen": {
+   "wert": 80,
+   "n": 80,
+   "status": "ok"
+  },
+  "vorlaeufig": true
+ },
+ "quelle": {
+  "name": "Deutscher Wetterdienst",
+  "lizenz": "CC BY 4.0",
+  "adresse": "https://opendata.dwd.de/climate_environment/CDC/regional_averages_DE/monthly/",
+  "stand": "2030-04-02",
+  "abgerufen": "2030-04-02T03:00:00+00:00",
+  "status": "ok"
+ },
+ "groessenklassen": {
+  "einheit": "kWp",
+  "grenzen": [
+   2,
+   7,
+   10,
+   15,
+   25,
+   30,
+   40
+  ],
+  "klassen": [
+   {
+    "klasse": "bis-2",
+    "name": "bis 2 kWp",
+    "ueber": null,
+    "bis": 2
+   },
+   {
+    "klasse": "2-7",
+    "name": "über 2 bis 7 kWp",
+    "ueber": 2,
+    "bis": 7
+   },
+   {
+    "klasse": "7-10",
+    "name": "über 7 bis 10 kWp",
+    "ueber": 7,
+    "bis": 10
+   },
+   {
+    "klasse": "10-15",
+    "name": "über 10 bis 15 kWp",
+    "ueber": 10,
+    "bis": 15
+   },
+   {
+    "klasse": "15-25",
+    "name": "über 15 bis 25 kWp",
+    "ueber": 15,
+    "bis": 25
+   },
+   {
+    "klasse": "25-30",
+    "name": "über 25 bis 30 kWp",
+    "ueber": 25,
+    "bis": 30
+   },
+   {
+    "klasse": "30-40",
+    "name": "über 30 bis 40 kWp",
+    "ueber": 30,
+    "bis": 40
+   },
+   {
+    "klasse": "ueber-40",
+    "name": "über 40 kWp",
+    "ueber": 40,
+    "bis": null
+   }
+  ]
+ },
+ "offene_daten": [
+  {
+   "name": "monate",
+   "formate": [
+    "csv",
+    "json"
+   ]
+  },
+  {
+   "name": "jahresertrag",
+   "formate": [
+    "csv",
+    "json"
+   ]
+  },
+  {
+   "name": "anlagen",
+   "formate": [
+    "csv",
+    "json"
+   ]
+  }
+ ]
+}

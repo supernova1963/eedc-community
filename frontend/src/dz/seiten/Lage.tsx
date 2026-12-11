@@ -247,7 +247,7 @@ function Sonnenschein({ a, r }: { a: LageAntwort; r: string | null }) {
   const d = s.deutschland
   const ok = a.quelle.status === 'ok'
   return (
-    <Flaeche klasse="p w1 sonne-lage" titel={`Sonnenschein ${im}`} unter="Stunden je Land, Deutscher Wetterdienst; im Titel jeder Kachel auch Prozent des Mittels 1991–2020">
+    <Flaeche klasse="p w1 sonne-lage" titel={`Sonnenschein ${im}`} unter="Prozent des Mittels 1991–2020 je Land, Deutscher Wetterdienst; im Titel jeder Kachel auch die Stunden">
       <ReiheHinweis quelle={a.quelle} ohneReihe={ok ? ohne : null} />
       {ok ? (
         <div className="sonne-lage-inhalt">

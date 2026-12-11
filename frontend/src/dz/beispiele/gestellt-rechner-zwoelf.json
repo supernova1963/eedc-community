@@ -260,8 +260,8 @@
    }
   },
   "ertrag_je_kwp": {
-   "wert": 120.0,
-   "mittelwert": 120.0,
+   "wert": 120,
+   "mittelwert": 120,
    "n": 1,
    "status": "ok"
   },
@@ -269,20 +269,20 @@
   "eigenverbrauch_prozent": null,
   "speicher": {
    "anteil": {
-    "wert": 100.0,
+    "wert": 99.5,
     "n": 1,
     "status": "ok",
     "von": 1
    },
    "kapazitaet_kwh": {
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.3,
+    "mittelwert": 9.3,
     "n": 1,
     "status": "ok"
    },
    "wirkungsgrad": {
-    "wert": 93.0,
-    "mittelwert": 93.0,
+    "wert": 92.2,
+    "mittelwert": 92.2,
     "n": 1,
     "status": "ok"
    }
@@ -321,71 +321,71 @@
   "ertrag_je_kwp": [
    {
     "monat": "2030-01",
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.8,
+    "mittelwert": 9.8,
     "n": 1,
     "status": "ok"
    },
    {
     "monat": "2030-02",
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.8,
+    "mittelwert": 9.8,
     "n": 1,
     "status": "ok"
    },
    {
     "monat": "2030-03",
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.8,
+    "mittelwert": 9.8,
     "n": 1,
     "status": "ok"
    },
    {
     "monat": "2030-04",
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.8,
+    "mittelwert": 9.8,
     "n": 1,
     "status": "ok"
    },
    {
     "monat": "2030-05",
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.8,
+    "mittelwert": 9.8,
     "n": 1,
     "status": "ok"
    },
    {
     "monat": "2030-06",
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.8,
+    "mittelwert": 9.8,
     "n": 1,
     "status": "ok"
    },
    {
     "monat": "2030-07",
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.8,
+    "mittelwert": 9.8,
     "n": 1,
     "status": "ok"
    },
    {
     "monat": "2030-08",
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.8,
+    "mittelwert": 9.8,
     "n": 1,
     "status": "ok"
    },
    {
     "monat": "2030-09",
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.8,
+    "mittelwert": 9.8,
     "n": 1,
     "status": "ok"
    },
    {
     "monat": "2030-10",
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.8,
+    "mittelwert": 9.8,
     "n": 1,
     "status": "ok"
    },
@@ -397,71 +397,71 @@
   "autarkie_prozent": [
    {
     "monat": "2030-01",
-    "wert": 50.0,
-    "mittelwert": 50.0,
+    "wert": 49.7,
+    "mittelwert": 49.7,
     "n": 1,
     "status": "ok"
    },
    {
     "monat": "2030-02",
-    "wert": 50.0,
-    "mittelwert": 50.0,
+    "wert": 49.7,
+    "mittelwert": 49.7,
     "n": 1,
     "status": "ok"
    },
    {
     "monat": "2030-03",
-    "wert": 50.0,
-    "mittelwert": 50.0,
+    "wert": 49.7,
+    "mittelwert": 49.7,
     "n": 1,
     "status": "ok"
    },
    {
     "monat": "2030-04",
-    "wert": 50.0,
-    "mittelwert": 50.0,
+    "wert": 49.7,
+    "mittelwert": 49.7,
     "n": 1,
     "status": "ok"
    },
    {
     "monat": "2030-05",
-    "wert": 50.0,
-    "mittelwert": 50.0,
+    "wert": 49.7,
+    "mittelwert": 49.7,
     "n": 1,
     "status": "ok"
    },
    {
     "monat": "2030-06",
-    "wert": 50.0,
-    "mittelwert": 50.0,
+    "wert": 49.7,
+    "mittelwert": 49.7,
     "n": 1,
     "status": "ok"
    },
    {
     "monat": "2030-07",
-    "wert": 50.0,
-    "mittelwert": 50.0,
+    "wert": 49.7,
+    "mittelwert": 49.7,
     "n": 1,
     "status": "ok"
    },
    {
     "monat": "2030-08",
-    "wert": 50.0,
-    "mittelwert": 50.0,
+    "wert": 49.7,
+    "mittelwert": 49.7,
     "n": 1,
     "status": "ok"
    },
    {
     "monat": "2030-09",
-    "wert": 50.0,
-    "mittelwert": 50.0,
+    "wert": 49.7,
+    "mittelwert": 49.7,
     "n": 1,
     "status": "ok"
    },
    {
     "monat": "2030-10",
-    "wert": 50.0,
-    "mittelwert": 50.0,
+    "wert": 49.7,
+    "mittelwert": 49.7,
     "n": 1,
     "status": "ok"
    },

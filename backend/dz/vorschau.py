@@ -5,7 +5,10 @@ Ist ``DZ_VORSCHAU_PFAD`` gesetzt (mindestens 16 Zeichen aus ``A–Z a–z 0–9 
 * unter ``/<Pfad>/api/dz/…`` die neuen Routen (Router ``api/dz.py``),
 * unter ``/<Pfad>/assets/…`` die Dateien aus ``backend/static-dz/assets/``,
 * unter ``/<Pfad>/`` und jedem anderen Pfad darunter ``backend/static-dz/index.html`` mit eingesetztem
-  ``<base href="/<Pfad>/">`` (der Build kennt den Pfad nicht); fehlt die Datei, 404.
+  ``<base href="/<Pfad>/">`` (der Build kennt den Pfad nicht); fehlt die Datei, 404. Seit Schritt A7 mit Titel und
+  Beschreibung der Adresse aus der Tabelle der Seiten (``backend/static-dz/seiten.json``, ``dz/seitenkopf.py``),
+* unter ``/<Pfad>/sitemap.xml`` die sitemap aus derselben Tabelle — mit den Adressen der Seite, nie mit dem Pfad
+  (Schritt A7; bis A8 nur hier erreichbar).
 
 Jede Antwort unter dem Pfad trägt ``X-Robots-Tag: noindex, nofollow`` und ``Referrer-Policy: no-referrer``.
 **Ohne gültigen Pfad ist nichts davon erreichbar** — ``/api/dz/…`` fällt wie jeder unbekannte Pfad auf die
@@ -21,6 +24,8 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from dz import seitenkopf
 
 _LOG = logging.getLogger("uvicorn.error")
 _GUELTIG = re.compile(r"^[A-Za-z0-9_-]{16,}$")
@@ -81,11 +86,11 @@ def _innerhalb(ordner: Path, teil: str) -> Path | None:
     return None
 
 
-def _seite(ordner: Path, pfad: str) -> Response:
+def _seite(ordner: Path, pfad: str, adresse: str = "/") -> Response:
     index = ordner / "index.html"
     if not index.is_file():
         return Response(status_code=404)
-    html = index.read_text(encoding="utf-8")
+    html = seitenkopf.kopf_einsetzen(index.read_text(encoding="utf-8"), seitenkopf.lade_tabelle(ordner), adresse)
     base = f'<base href="/{pfad}/">'
     treffer = _HEAD.search(html)
     html = html[: treffer.end()] + base + html[treffer.end():] if treffer else base + html
@@ -117,10 +122,17 @@ def richte_vorschau_ein(app: FastAPI, pfad: str | None = None, ordner: Path | No
         gefunden = _innerhalb(ordner / "assets", datei)
         return FileResponse(gefunden) if gefunden else Response(status_code=404)
 
+    @app.get(f"/{pfad}/sitemap.xml", include_in_schema=False)
+    async def vorschau_sitemap():
+        tabelle = seitenkopf.lade_tabelle(ordner)
+        if tabelle is None:
+            return Response(status_code=404)
+        return Response(seitenkopf.sitemap(tabelle), media_type="application/xml")
+
     @app.get(f"/{pfad}", include_in_schema=False)
     @app.get(f"/{pfad}/{{rest:path}}", include_in_schema=False)
     async def vorschau_seite(rest: str = ""):
-        return _seite(ordner, pfad)
+        return _seite(ordner, pfad, rest)
 
     app.add_middleware(_VorschauKopfzeilen, praefix=f"/{pfad}")
     return True

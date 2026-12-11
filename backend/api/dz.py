@@ -2,9 +2,10 @@
 «Balkonkraftwerk», «Speicher», «Wärmepumpe», «E-Mobilität», «Anlage wie meine» und «Prognose und Wetter im Rückblick»
 in eigenen Dateien (``api/dz_photovoltaik.py``, ``api/dz_balkonkraftwerk.py``, ``api/dz_speicher.py``,
 ``api/dz_waermepumpe.py``, ``api/dz_emobilitaet.py``, ``api/dz_rechner.py``, ``api/dz_wetter.py``), alle an diesem
-einen Router. Der Sonnenschein-Block auf «Lage» (Schritt A6) kommt aus ``api/dz_wetter.py``. Die drei Kurzkarten auf «Lage» (Schritt
-A4) kommen aus denselben Funktionen wie die drei Seiten (``dz/komponenten.kurzkarten``); Monatszahl und Jahresgang aus
-``dz/seite.py`` (Schritt A5 gehoben, der Rechner ruft dieselben).
+einen Router; dazu seit Schritt A7 die offenen Daten (``api/dz_export.py``) und die Route «Methode»
+(``api/dz_methode.py``). Der Sonnenschein-Block auf «Lage» (Schritt A6) kommt aus ``api/dz_wetter.py``. Die drei
+Kurzkarten auf «Lage» (Schritt A4) kommen aus denselben Funktionen wie die drei Seiten (``dz/komponenten.kurzkarten``);
+Monatszahl und Jahresgang aus ``dz/seite.py`` (Schritt A5 gehoben, der Rechner ruft dieselben).
 
 Bis zum Umschalten (Schritt A8) hängt der Router **nur** unter dem Vorschau-Pfad (``dz/vorschau.py``);
 ohne ihn ist keine dieser Routen erreichbar.
@@ -27,6 +28,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.dz_balkonkraftwerk import get_balkonkraftwerk
 from api.dz_emobilitaet import get_emobilitaet
+from api.dz_export import get_export
+from api.dz_methode import get_methode
 from api.dz_photovoltaik import get_photovoltaik
 from api.dz_rechner import get_rechner
 from api.dz_speicher import get_speicher
@@ -103,7 +106,7 @@ def _je_monat(bestand: Bestand, monate: tuple[Monat, ...], feld: str) -> dict[Mo
     return aus
 
 
-def _zeitsumme(je_monat: dict[Monat, dict[int, float]], filt: Filter, bestand: Bestand) -> dict:
+def _zeitsumme(je_monat: dict[Monat, dict[int, float]], filt: Filter, bestand: Bestand, stellen: int = 1) -> dict:
     """Summe aus Monatswerten: Summe der gezeigten Monatszellen der Gruppe (§2 Regel 14, ``gruppen``)."""
     reihe = _reihe(filt, bestand)
     if reihe is None:
@@ -117,7 +120,7 @@ def _zeitsumme(je_monat: dict[Monat, dict[int, float]], filt: Filter, bestand: B
             z.status = status_je.get(gefragt, gruppen.STATUS_OK)
     if not z.monate:
         return dict(antwort.UNTER)
-    return antwort.wert(z.summe, len(z.anlagen), z.status, stellen=1,
+    return antwort.wert(z.summe, len(z.anlagen), z.status, stellen=stellen,
                         monate_gezaehlt=len(z.monate), erster_monat=monat_str(z.monate[0]))
 
 
@@ -144,7 +147,7 @@ def _summen(bestand: Bestand, filt: Filter, gruppe_ids: list[int]) -> dict:
         "selbst_verbraucht_kwh": _zeitsumme(_je_monat(bestand, monate, "eigenverbrauch_kwh"), filt, bestand),
         "wp_waerme_kwh": _zeitsumme(_je_monat(bestand, monate, "wp_waerme_kwh"), filt, bestand),
         "wp_strom_kwh": _zeitsumme(_je_monat(bestand, monate, "wp_strom_kwh"), filt, bestand),
-        "eauto_km": _zeitsumme(_je_monat(bestand, monate, "eauto_km"), filt, bestand),
+        "eauto_km": _zeitsumme(_je_monat(bestand, monate, "eauto_km"), filt, bestand, stellen=0),   # Seite: ohne Stelle
     }
 
 
@@ -243,3 +246,5 @@ router.add_api_route("/waermepumpe", get_waermepumpe, methods=["GET"])
 router.add_api_route("/emobilitaet", get_emobilitaet, methods=["GET"])
 router.add_api_route("/rechner", get_rechner, methods=["GET"])
 router.add_api_route("/wetter", get_wetter, methods=["GET"])
+router.add_api_route("/export/{datei_name}", get_export, methods=["GET"])
+router.add_api_route("/methode", get_methode, methods=["GET"])

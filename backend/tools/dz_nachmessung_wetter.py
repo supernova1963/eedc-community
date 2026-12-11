@@ -25,7 +25,10 @@ import statistics
 import tempfile
 from pathlib import Path
 
-from tools.dz_nachmessung_seiten import Daten, laden, monat_aus, text, vergleich, wert_pruefen
+from tools.dz_nachmessung_seiten import (
+    STELLEN_ERTRAG_MONAT, STELLEN_QUOTE, Daten, gleich_gerundet, laden, monat_aus, text, vergleich, wert_pruefen,
+    zwischenrundung,
+)
 
 ORDNER = Path.home() / "claude" / "eedc-werkzeug-daten" / "community-kopie" / "dwd"
 LADE_BEFEHL = "cd backend && venv/bin/python -m tools.dz_wetter_laden ~/claude/eedc-werkzeug-daten/community-kopie/dwd"
@@ -123,20 +126,23 @@ def spalte_von(region: str | None) -> str | None:
 # ── Vergleiche ────────────────────────────────────────────────────────────────────────────────────────────
 
 
-def _nah(ist, soll: float, toleranz: float) -> bool:
-    return isinstance(ist, (int, float)) and abs(ist - soll) <= toleranz + 1e-9
+#: Stellen der Reihe des Wetterdienstes, wie die Seite sie zeigt (Schritt A7): Stunden, Grad und Mittel eine, Prozent keine.
+STELLEN_REIHE = 1
+STELLEN_PROZENT = 0
 
 
 def sonne_pruefen(ist: dict | None, soll: tuple | None, pfad: str, fehler: list[str], monate: bool = False) -> int:
-    """Stunden und Mittel (eine Stelle), Prozent (keine Stelle) gegen den eigenen Leser; ohne Reihe ``null``."""
+    """Stunden und Mittel (eine Stelle), Prozent (keine Stelle) gegen den eigenen Leser, genau der einmal kaufmännisch
+    gerundete Rohwert (Schritt A7); ohne Reihe ``null``."""
     if soll is None or ist is None:
         if (soll is None) != (ist is None):
             fehler.append(f"{pfad}: Sonnenschein {'fehlt' if ist is None else 'steht ohne Reihe oder Wert'}")
         return 1
     if {"n", "status"} & set(ist):
         fehler.append(f"{pfad}: Wert der Reihe trägt n oder status")
-    if not (_nah(ist.get("stunden"), soll[0], 0.05) and _nah(ist.get("mittel"), soll[1], 0.05)
-            and _nah(ist.get("prozent"), soll[2], 0.5)):
+    if not (gleich_gerundet(ist.get("stunden"), soll[0], STELLEN_REIHE)
+            and gleich_gerundet(ist.get("mittel"), soll[1], STELLEN_REIHE)
+            and gleich_gerundet(ist.get("prozent"), soll[2], STELLEN_PROZENT)):
         fehler.append(f"{pfad}: Stunden, Mittel oder Prozent weichen vom eigenen Leser ab")
     if monate:
         gez = soll[3]
@@ -152,17 +158,19 @@ def temperatur_pruefen(ist: dict | None, soll: tuple | None, pfad: str, fehler: 
         return 1
     if {"n", "status"} & set(ist):
         fehler.append(f"{pfad}: Wert der Reihe trägt n oder status")
-    if not (_nah(ist.get("grad"), soll[0], 0.05) and _nah(ist.get("mittel"), soll[1], 0.05)
-            and _nah(ist.get("abweichung"), soll[2], 0.1)):
+    if not (gleich_gerundet(ist.get("grad"), soll[0], STELLEN_REIHE)
+            and gleich_gerundet(ist.get("mittel"), soll[1], STELLEN_REIHE)
+            and gleich_gerundet(ist.get("abweichung"), soll[2], STELLEN_REIHE)):
         fehler.append(f"{pfad}: Temperatur, Mittel oder Abweichung weichen vom eigenen Leser ab")
     return 1
 
 
-def lage_pruefen(ist: dict, werte: list[float], stellen: int, pfad: str, fehler: list[str]) -> int:
-    """Anlagenzahl und Median/Durchschnitt einer Lage gegen die eigene Rechnung."""
+def lage_pruefen(ist: dict, werte: list[float], stellen: int, pfad: str, fehler: list[str], genau: bool = False) -> int:
+    """Anlagenzahl und Median/Durchschnitt einer Lage gegen die eigene Rechnung (``genau``: Größen aus Punkt 2 von
+    Schritt A7, der einmal kaufmännisch gerundete Wert)."""
     n = vergleich(len(werte), ist, pfad, fehler)
     if werte:
-        n += wert_pruefen(ist, statistics.median(werte), statistics.fmean(werte), stellen, pfad, fehler)
+        n += wert_pruefen(ist, statistics.median(werte), statistics.fmean(werte), stellen, pfad, fehler, genau=genau)
     return n
 
 
@@ -251,9 +259,12 @@ def wetter_pruefen(d: dict, r, e: Eigen, roh: Roh, fehler: list[str]) -> dict:
         zahl["reihe"] += temperatur_pruefen(s["temperatur"], roh.temperatur(spalte, m), f"sonne_und_ertrag.{text(m)}",
                                             fehler)
         quoten = e.quoten(ids, [m])
-        zahl["anlagen"] += lage_pruefen(z["ertrag_gegen_soll"], quoten, 1, f"monate.{text(m)}.egs", fehler)
-        zahl["anlagen"] += lage_pruefen(s["ertrag_gegen_soll"], quoten, 1, f"sonne_und_ertrag.{text(m)}.egs", fehler)
-        zahl["anlagen"] += lage_pruefen(z["ertrag_je_kwp"], e.ertrag_je_kwp(ids, m), 2, f"monate.{text(m)}.ejk", fehler)
+        zahl["anlagen"] += lage_pruefen(z["ertrag_gegen_soll"], quoten, STELLEN_QUOTE, f"monate.{text(m)}.egs", fehler,
+                                        genau=True)
+        zahl["anlagen"] += lage_pruefen(s["ertrag_gegen_soll"], quoten, STELLEN_QUOTE,
+                                        f"sonne_und_ertrag.{text(m)}.egs", fehler, genau=True)
+        zahl["anlagen"] += lage_pruefen(z["ertrag_je_kwp"], e.ertrag_je_kwp(ids, m), STELLEN_ERTRAG_MONAT,
+                                        f"monate.{text(m)}.ejk", fehler, genau=True)
     zahl["reihe"] += _laender_pruefen(d, r, e, roh, fehler, zahl)
     _jahr_pruefen(d, jahr, spalte, ids, e, roh, fehler, zahl)
     return zahl
@@ -288,7 +299,8 @@ def _laender_pruefen(d: dict, r, e: Eigen, roh: Roh, fehler: list[str], zahl: di
         n += sonne_pruefen(z["sonnenschein"], roh.sonne(spalte, monat), f"laender.{reg}", fehler)
         n += temperatur_pruefen(z["temperatur"], roh.temperatur(spalte, monat), f"laender.{reg}", fehler)
         ids = [a.id for a in e.d.anlagen.values() if (a.region == reg if reg else a.region in ZUORDNUNG)]
-        zahl["anlagen"] += lage_pruefen(z["ertrag_gegen_soll"], e.quoten(ids, [monat]), 1, f"laender.{reg}.egs", fehler)
+        zahl["anlagen"] += lage_pruefen(z["ertrag_gegen_soll"], e.quoten(ids, [monat]), STELLEN_QUOTE,
+                                        f"laender.{reg}.egs", fehler, genau=True)
     return n
 
 
@@ -313,7 +325,8 @@ def _jahr_pruefen(d: dict, jahr: int, spalte, ids, e: Eigen, roh: Roh, fehler: l
         soll = [sum(e.d.monate[(aid, x)][1] for x in monate[:k + 1]) / kwp[aid] for aid in voll]
         zahl["anlagen"] += lage_pruefen(a["ertrag_je_kwp"], ertrag, 0, f"jahr.aufgelaufen.{text(m)}.ertrag", fehler)
         zahl["anlagen"] += lage_pruefen(a["soll_je_kwp"], soll, 0, f"jahr.aufgelaufen.{text(m)}.soll", fehler)
-    zahl["anlagen"] += lage_pruefen(j["ertrag_gegen_soll"], e.quoten(voll, monate), 1, "jahr.egs", fehler)
+    zahl["anlagen"] += lage_pruefen(j["ertrag_gegen_soll"], e.quoten(voll, monate), STELLEN_QUOTE, "jahr.egs", fehler,
+                                    genau=True)
     sj = [e.soll_jahr[aid] / kwp[aid] for aid in voll if e.soll_jahr.get(aid) and e.soll_jahr[aid] > 0]
     zahl["anlagen"] += lage_pruefen(j["soll_jahr_je_kwp"], sj, 0, "jahr.soll_jahr", fehler)
     laufend = jahr == e.ende[0] and e.ende[1] < 12
@@ -487,6 +500,17 @@ def _gegenproben(antworten: dict, lage: dict, pv: dict, e: Eigen, roh: Roh, opt:
         "grad", k["sonne_und_ertrag"]["monate"][0]["temperatur"]["grad"] + 0.5))
     probe("Abweichung", vorgabe, None, lambda k: k["laender"]["zeilen"][-1]["temperatur"].__setitem__(
         "abweichung", k["laender"]["zeilen"][-1]["temperatur"]["abweichung"] + 0.5))
+    # Schritt A7, gestellter Fehler: eine Zwischenrundung des Prozents (erst eine Stelle, dann ganz) an einer Zeile der
+    # Länder, bei der sie etwas ändert.
+    monat = _laender_monat(vorgabe, roh)
+    stelle = next(((i, zw) for i, z in enumerate(vorgabe["laender"]["zeilen"])
+                   if z["sonnenschein"] and (s_ := roh.sonne(spalte_von(z["region"]), monat))
+                   and (zw := zwischenrundung(s_[2], STELLEN_PROZENT)) is not None), None)
+    if stelle is not None:
+        probe("Zwischenrundung Prozent", vorgabe, None, lambda k: k["laender"]["zeilen"][stelle[0]]["sonnenschein"]
+              .__setitem__("prozent", int(stelle[1])))
+    else:
+        proben.append(("Zwischenrundung Prozent: keine Zeile, an der sie etwas ändert", False))
     probe("Wert der Reihe mit n", vorgabe, None, lambda k: k["monate"][0]["sonnenschein"].__setitem__("n", 5))
     probe("Region ohne Reihe trägt Werte", antworten[(None, "AT")], "AT",
           lambda k: k["monate"][0].__setitem__("sonnenschein", copy.deepcopy(vorgabe["monate"][0]["sonnenschein"])))

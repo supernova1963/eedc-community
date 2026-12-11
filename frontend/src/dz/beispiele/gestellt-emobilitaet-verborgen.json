@@ -66,21 +66,21 @@
    "von": 14
   },
   "km": {
-   "wert": 500.0,
+   "wert": 500,
    "n": 5,
    "status": "ok",
    "monate_gezaehlt": 1,
    "erster_monat": "2029-10"
   },
   "ladung_wallbox_kwh": {
-   "wert": 140.0,
+   "wert": 139.9,
    "n": 5,
    "status": "ok",
    "monate_gezaehlt": 1,
    "erster_monat": "2029-10"
   },
   "ladung_eauto_kwh": {
-   "wert": 120.0,
+   "wert": 119.9,
    "n": 5,
    "status": "ok",
    "monate_gezaehlt": 1,
@@ -153,12 +153,12 @@
   },
   "verbrauch_je_100km": {
    "zeitraum": {
-    "wert": 24.0,
-    "mittelwert": 24.0,
+    "wert": 23.4,
+    "mittelwert": 23.4,
     "n": 5,
     "status": "ok",
-    "q1": 22.0,
-    "q3": 26.0
+    "q1": 21.4,
+    "q3": 25.4
    },
    "vorjahr": {
     "status": "unter_mindestgruppe"
@@ -210,12 +210,12 @@
      "q3": 22.7
     },
     "verbrauch_je_100km": {
-     "wert": 24.0,
-     "mittelwert": 24.0,
+     "wert": 23.3,
+     "mittelwert": 23.3,
      "n": 3,
      "status": "ok",
-     "q1": 22.0,
-     "q3": 26.0
+     "q1": 21.3,
+     "q3": 25.3
     }
    },
    {
@@ -235,12 +235,12 @@
      "q3": 22.7
     },
     "verbrauch_je_100km": {
-     "wert": 24.0,
-     "mittelwert": 24.0,
+     "wert": 23.3,
+     "mittelwert": 23.3,
      "n": 2,
      "status": "ok",
-     "q1": 22.0,
-     "q3": 26.0
+     "q1": 21.3,
+     "q3": 25.3
     }
    }
   ]
@@ -405,30 +405,30 @@
    },
    {
     "monat": "2029-10",
-    "wert": 24.0,
-    "mittelwert": 24.0,
+    "wert": 23.9,
+    "mittelwert": 23.9,
     "n": 5,
     "status": "ok",
-    "q1": 22.0,
-    "q3": 26.0
+    "q1": 21.9,
+    "q3": 25.9
    },
    {
     "monat": "2029-11",
-    "wert": 24.0,
-    "mittelwert": 24.0,
+    "wert": 23.9,
+    "mittelwert": 23.9,
     "n": 5,
     "status": "ok",
-    "q1": 22.0,
-    "q3": 26.0
+    "q1": 21.9,
+    "q3": 25.9
    },
    {
     "monat": "2029-12",
-    "wert": 24.0,
-    "mittelwert": 24.0,
+    "wert": 23.9,
+    "mittelwert": 23.9,
     "n": 5,
     "status": "ok",
-    "q1": 22.0,
-    "q3": 26.0
+    "q1": 21.9,
+    "q3": 25.9
    }
   ],
   "vorjahr": 2028,

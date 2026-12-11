@@ -67,33 +67,33 @@
  },
  "kennzahlen": {
   "anteil": {
-   "wert": 100.0,
+   "wert": 99.3,
    "n": 14,
    "status": "ok",
    "von": 14
   },
   "kapazitaet_kwh": {
    "lage": {
-    "wert": 10.0,
-    "mittelwert": 10.0,
+    "wert": 9.7,
+    "mittelwert": 9.7,
     "n": 14,
     "status": "ok",
-    "q1": 10.0,
-    "q3": 10.0
+    "q1": 9.7,
+    "q3": 9.7
    },
    "summe": {
-    "wert": 140.0,
+    "wert": 140,
     "n": 14,
     "status": "ok"
    }
   },
   "speicher_je_kwp": {
-   "wert": 1.0,
-   "mittelwert": 0.82,
+   "wert": 0.99,
+   "mittelwert": 0.81,
    "n": 14,
    "status": "ok",
-   "q1": 0.5,
-   "q3": 1.0
+   "q1": 0.49,
+   "q3": 0.99
   },
   "wirkungsgrad": {
    "zeitraum": {
@@ -113,26 +113,26 @@
   },
   "zyklen": {
    "zeitraum": {
-    "wert": 8.6,
-    "mittelwert": 8.7,
+    "wert": 8.5,
+    "mittelwert": 8.6,
     "n": 14,
     "status": "ok",
-    "q1": 8.3,
-    "q3": 9.0
+    "q1": 8.2,
+    "q3": 8.9
    },
    "vorjahr": {
     "status": "unter_mindestgruppe"
    }
   },
   "geladen_kwh": {
-   "wert": 1400.0,
+   "wert": 1399.6,
    "n": 14,
    "status": "ok",
    "monate_gezaehlt": 1,
    "erster_monat": "2029-10"
   },
   "entladen_kwh": {
-   "wert": 1211.0,
+   "wert": 1210.1,
    "n": 14,
    "status": "ok",
    "monate_gezaehlt": 1,
@@ -158,12 +158,12 @@
      "q3": 89.8
     },
     "zyklen": {
-     "wert": 8.6,
-     "mittelwert": 8.7,
+     "wert": 8.1,
+     "mittelwert": 8.2,
      "n": 2,
      "status": "ok",
-     "q1": 8.3,
-     "q3": 9.0
+     "q1": 7.8,
+     "q3": 8.5
     }
    },
    {
@@ -183,12 +183,12 @@
      "q3": 89.8
     },
     "zyklen": {
-     "wert": 8.6,
-     "mittelwert": 8.7,
+     "wert": 8.1,
+     "mittelwert": 8.2,
      "n": 3,
      "status": "ok",
-     "q1": 8.3,
-     "q3": 9.0
+     "q1": 7.8,
+     "q3": 8.5
     }
    },
    {
@@ -208,12 +208,12 @@
      "q3": 89.8
     },
     "zyklen": {
-     "wert": 8.6,
-     "mittelwert": 8.7,
+     "wert": 8.1,
+     "mittelwert": 8.2,
      "n": 5,
      "status": "ok",
-     "q1": 8.3,
-     "q3": 9.0
+     "q1": 7.8,
+     "q3": 8.5
     }
    },
    {
@@ -233,12 +233,12 @@
      "q3": 89.8
     },
     "zyklen": {
-     "wert": 8.6,
-     "mittelwert": 8.7,
+     "wert": 8.1,
+     "mittelwert": 8.2,
      "n": 4,
      "status": "ok",
-     "q1": 8.3,
-     "q3": 9.0
+     "q1": 7.8,
+     "q3": 8.5
     }
    }
   ],
@@ -332,30 +332,30 @@
      },
      {
       "monat": "2029-10",
-      "wert": 50.0,
-      "mittelwert": 50.0,
+      "wert": 49.2,
+      "mittelwert": 49.2,
       "n": 5,
       "status": "ok",
-      "q1": 50.0,
-      "q3": 50.0
+      "q1": 49.2,
+      "q3": 49.2
      },
      {
       "monat": "2029-11",
-      "wert": 50.0,
-      "mittelwert": 50.0,
+      "wert": 49.2,
+      "mittelwert": 49.2,
       "n": 5,
       "status": "ok",
-      "q1": 50.0,
-      "q3": 50.0
+      "q1": 49.2,
+      "q3": 49.2
      },
      {
       "monat": "2029-12",
-      "wert": 50.0,
-      "mittelwert": 50.0,
+      "wert": 49.2,
+      "mittelwert": 49.2,
       "n": 5,
       "status": "ok",
-      "q1": 50.0,
-      "q3": 50.0
+      "q1": 49.2,
+      "q3": 49.2
      }
     ]
    },
@@ -401,30 +401,30 @@
      },
      {
       "monat": "2029-10",
-      "wert": 50.0,
-      "mittelwert": 50.0,
+      "wert": 49.2,
+      "mittelwert": 49.2,
       "n": 9,
       "status": "ok",
-      "q1": 50.0,
-      "q3": 50.0
+      "q1": 49.2,
+      "q3": 49.2
      },
      {
       "monat": "2029-11",
-      "wert": 50.0,
-      "mittelwert": 50.0,
+      "wert": 49.2,
+      "mittelwert": 49.2,
       "n": 9,
       "status": "ok",
-      "q1": 50.0,
-      "q3": 50.0
+      "q1": 49.2,
+      "q3": 49.2
      },
      {
       "monat": "2029-12",
-      "wert": 50.0,
-      "mittelwert": 50.0,
+      "wert": 49.2,
+      "mittelwert": 49.2,
       "n": 9,
       "status": "ok",
-      "q1": 50.0,
-      "q3": 50.0
+      "q1": 49.2,
+      "q3": 49.2
      }
     ]
    }
@@ -591,30 +591,30 @@
     },
     {
      "monat": "2029-10",
-     "wert": 8.6,
-     "mittelwert": 8.7,
+     "wert": 7.8,
+     "mittelwert": 7.9,
      "n": 14,
      "status": "ok",
-     "q1": 8.3,
-     "q3": 9.0
+     "q1": 7.5,
+     "q3": 8.2
     },
     {
      "monat": "2029-11",
-     "wert": 8.6,
-     "mittelwert": 8.7,
+     "wert": 7.8,
+     "mittelwert": 7.9,
      "n": 14,
      "status": "ok",
-     "q1": 8.3,
-     "q3": 9.0
+     "q1": 7.5,
+     "q3": 8.2
     },
     {
      "monat": "2029-12",
-     "wert": 8.6,
-     "mittelwert": 8.7,
+     "wert": 7.8,
+     "mittelwert": 7.9,
      "n": 14,
      "status": "ok",
-     "q1": 8.3,
-     "q3": 9.0
+     "q1": 7.5,
+     "q3": 8.2
     }
    ],
    "vorjahr": 2028,

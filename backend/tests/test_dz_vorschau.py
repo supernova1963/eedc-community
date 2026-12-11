@@ -145,3 +145,89 @@ def test_gebaute_oberflaeche_nur_unter_dem_pfad(tmp_path, main_mit, monkeypatch)
     assert client.get(f"/{PFAD}/assets/dz-abc123.js").text == "console.log('NEUE-SEITE')"
     for url in ausserhalb:
         assert "NEUE-SEITE" not in client.get(url).text, url
+
+
+# ── Schritt A7: Titel, Beschreibung und sitemap aus der Tabelle der Seiten (``dz/seitenkopf.py``) ─────────────────
+
+#: Gestellte Tabelle (Form von ``frontend/src/dz/seiten.json``); ein Titel mit Zeichen, die HTML schützen muss.
+_TABELLE = {
+    "grundadresse": "https://beispiel.invalid",
+    "seitenname": "Gestellte Seite",
+    "unbekannt": "Nicht da – Gestellte Seite",
+    "seiten": [
+        {"pfad": "/", "name": "Start", "titel": "Start – Gestellte Seite", "beschreibung": "Erste Seite.",
+         "navigation": True, "sitemap": True},
+        {"pfad": "/zwei", "name": "Zwei", "titel": 'A & B <c> "d" – Gestellte Seite',
+         "beschreibung": 'Mit "Anführung" & <Klammer>.', "navigation": True, "sitemap": True},
+        {"pfad": "/drei", "name": "Drei", "titel": "Drei – Gestellte Seite", "beschreibung": "Nicht in der sitemap.",
+         "navigation": False, "sitemap": False},
+    ],
+}
+
+
+def test_titel_beschreibung_und_sitemap_aus_der_tabelle(ordner, caplog):
+    import json
+    import logging
+
+    (ordner / "index.html").write_text('<!doctype html><html><head><meta name="description" content="alt">'
+                                       "<title>neu</title></head><body></body></html>")
+    (ordner / "seiten.json").write_text(json.dumps(_TABELLE), encoding="utf-8")
+    app = FastAPI()
+    assert richte_vorschau_ein(app, pfad=PFAD, ordner=ordner)
+    client = TestClient(app)
+    # Bekannte Adresse, auch mit Schrägstrich am Ende und Anfrage: Titel, Beschreibung, og, twitter; <base> bleibt.
+    for url in (f"/{PFAD}/", f"/{PFAD}"):
+        assert "<title>Start – Gestellte Seite</title>" in client.get(url).text, url
+    r = client.get(f"/{PFAD}/zwei/?z=12m")
+    assert r.status_code == 200 and r.headers["x-robots-tag"] == "noindex, nofollow"
+    t = r.text
+    assert t.startswith(f'<!doctype html><html><head><base href="/{PFAD}/">')
+    assert "<title>A &amp; B &lt;c&gt; \"d\" – Gestellte Seite</title>" in t
+    assert '<meta name="description" content="Mit &quot;Anführung&quot; &amp; &lt;Klammer&gt;.">' in t
+    assert '<meta property="og:title" content="A &amp; B &lt;c&gt; &quot;d&quot; – Gestellte Seite">' in t
+    assert '<meta property="og:description" content="Mit &quot;Anführung&quot; &amp; &lt;Klammer&gt;.">' in t
+    assert '<meta property="og:type" content="website">' in t and '<meta name="twitter:card" content="summary">' in t
+    assert '<meta property="og:site_name" content="Gestellte Seite">' in t
+    assert t.count("<title>") == 1 and t.count('name="description"') == 1 and 'content="alt"' not in t
+    for verboten in ("canonical", "og:url", "og:image", "<c>"):
+        assert verboten not in t, verboten
+    # Unbekannte Adresse: Titel «nicht gefunden», keine Beschreibung.
+    u = client.get(f"/{PFAD}/gibt-es-nicht").text
+    assert "<title>Nicht da – Gestellte Seite</title>" in u and "description" not in u
+    # sitemap: nur Seiten mit «steht in der sitemap», Grundadresse und Pfad, ohne lastmod, nie der Vorschau-Pfad.
+    s = client.get(f"/{PFAD}/sitemap.xml")
+    assert s.status_code == 200 and s.headers["content-type"].startswith("application/xml")
+    assert s.text.count("<loc>") == 2 and "<loc>https://beispiel.invalid/</loc>" in s.text
+    assert "<loc>https://beispiel.invalid/zwei</loc>" in s.text
+    assert PFAD not in s.text and "lastmod" not in s.text and "/drei" not in s.text
+    # Gegenprobe: ohne Tabelle geht die Seite aus wie vor A7 (eine Zeile im Log), die sitemap fehlt.
+    (ordner / "seiten.json").unlink()
+    with caplog.at_level(logging.WARNING, logger="uvicorn.error"):
+        ohne = client.get(f"/{PFAD}/zwei")
+    assert ohne.status_code == 200 and "<title>neu</title>" in ohne.text and 'content="alt"' in ohne.text
+    assert "og:title" not in ohne.text and f'<base href="/{PFAD}/">' in ohne.text
+    assert any("Tabelle der Seiten" in z.message for z in caplog.records)
+    assert client.get(f"/{PFAD}/sitemap.xml").status_code == 404
+    # Gegenprobe: eine Tabelle ohne die nötigen Felder gilt als fehlend.
+    (ordner / "seiten.json").write_text('{"seiten": [{"pfad": "/"}]}', encoding="utf-8")
+    assert "<title>neu</title>" in client.get(f"/{PFAD}/").text
+
+
+def test_tabelle_der_seiten_im_repo():
+    """Die echte Tabelle (``frontend/src/dz/seiten.json``): elf Seiten, neun in der Navigation, alle in der sitemap;
+    jede Seite trägt Titel und Beschreibung; die Grundadresse ist die öffentliche Adresse ohne Pfad."""
+    import json
+    from pathlib import Path
+
+    from dz import seitenkopf
+
+    quelle = Path(__file__).resolve().parents[2] / "frontend" / "src" / "dz" / "seiten.json"
+    tabelle = json.loads(quelle.read_text(encoding="utf-8"))
+    assert len(tabelle["seiten"]) == 11 and sum(s["navigation"] for s in tabelle["seiten"]) == 9
+    assert all(s["sitemap"] and s["titel"].endswith("– eedc Community") and s["beschreibung"] for s in tabelle["seiten"])
+    assert tabelle["grundadresse"] == "https://energy.raunet.eu"
+    xml = seitenkopf.sitemap(tabelle)
+    assert xml.count("<loc>") == 11 and "<loc>https://energy.raunet.eu/datenschutz</loc>" in xml
+    # Gegenprobe: eine Seite aus der sitemap genommen fehlt dort.
+    tabelle["seiten"][-1]["sitemap"] = False
+    assert seitenkopf.sitemap(tabelle).count("<loc>") == 10

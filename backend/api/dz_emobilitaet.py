@@ -26,7 +26,7 @@ def _kennzahlen(bestand: Bestand, zr: Zeitraum, eauto: list[int], wallbox: list[
     return {
         "anteil_eauto": kp.anteil(len(eauto), alle),
         "anteil_wallbox": kp.anteil(len(wallbox), alle),
-        "km": kp.summe_im_zeitraum(bestand, "eauto_km", eauto, zr.monate),
+        "km": kp.summe_im_zeitraum(bestand, "eauto_km", eauto, zr.monate, stellen=0),   # Seite: ohne Stelle
         "ladung_wallbox_kwh": kp.summe_im_zeitraum(bestand, "wallbox_ladung_kwh", wallbox, zr.monate),
         "ladung_eauto_kwh": kp.summe_im_zeitraum(bestand, "eauto_ladung_kwh", eauto, zr.monate),
         "km_je_anlage": lage(bestand, kp.KM, eauto, zr),

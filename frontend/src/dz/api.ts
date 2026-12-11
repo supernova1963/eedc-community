@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 
 import { routenAdresse } from './pfad'
+import type { MethodeAntwort } from './typen'
 import type { Filter, FilterSchluessel } from './useFilter'
 
 export type Zustand<T> =
@@ -76,4 +77,11 @@ export function useRoute<T>(
     // Neu abrufen, wenn sich die Adresse des Abrufs ändert — nicht bei einem Filter, den die Seite nicht sendet.
   }, [adresse, versuch, aktiv])
   return zustand
+}
+
+const OHNE_FILTER: Filter = { z: null, r: null, g: null, b: null, k: null, w: null, a: null, sp: null, wp: null, ea: null, m: null }
+
+/** Route «Methode» (Schritt A7): ohne Filter — «Daten und Methode» und «Datenschutz». */
+export function useMethode(): Zustand<MethodeAntwort> {
+  return useRoute<MethodeAntwort>('methode', OHNE_FILTER, [])
 }
