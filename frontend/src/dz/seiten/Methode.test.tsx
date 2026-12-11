@@ -7,6 +7,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import impressumHeute from '../../pages/Impressum.tsx?raw'
 import appQuelle from '../App.tsx?raw'
 import { ROUTER_ZUKUNFT, Rahmen } from '../App'
 import methodeFehlt from '../beispiele/gestellt-methode-fehlt.json'
@@ -137,6 +138,16 @@ describe('Seiten «Datenschutz» und «Impressum»', () => {
     expect(text()).not.toContain('Anonymität hat Priorität')
     expect(text()).not.toMatch(/Absatz offen|offen:/)
     expect(document.title).toBe(SEITEN_TABELLE.seiten.find((s) => s.pfad === '/datenschutz')?.titel)
+    // Schritt A8: Löschfrist der IP-Einträge (backend/core/ip_loeschfrist.py) in 3.4 und 6, Weg zum Löschen in 7 mit den
+    // Bezeichnungen der App. Gegenprobe: die Fassungen von A7 stehen nicht mehr da.
+    expect(text()).toContain('Diese Einträge werden nach spätestens einer Stunde gelöscht.')
+    const ipZeile = Array.from(document.querySelectorAll('tr')).find((z) => z.cells[0]?.textContent === 'IP-Adresse bei Lösch-Anfragen')
+    expect(ipZeile?.cells[1]?.textContent).toBe('Höchstens eine Stunde')
+    expect(text()).toContain(
+      'Sie können Ihre Daten jederzeit in eedc unter «Einstellungen → Stammdaten → Community-Share» mit der Schaltfläche ' +
+      '«Geteilte Daten löschen» oder durch Kontakt löschen lassen.')
+    for (const alt of ['und die nächste Lösch-Anfrage eintrifft', 'entfernt mit der nächsten Lösch-Anfrage', 'EEDC'])
+      expect(text()).not.toContain(alt)
   })
 
   it('Datenschutz bei Schwelle 3: kein Satz über eine einzelne Anlage', async () => {
@@ -147,11 +158,31 @@ describe('Seiten «Datenschutz» und «Impressum»', () => {
     for (const s of schwellenSaetze()) expect(s).not.toMatch(/einzelnen Anlage|einzigen Anlage|sobald eine Anlage/)
   })
 
-  it('Impressum lädt nichts', async () => {
+  it('Impressum lädt nichts; DDG statt TMG, «eedc»; Name, Anschrift und Kontakt wie im heutigen Impressum', async () => {
     oeffnen('/impressum')
     expect(await screen.findByRole('heading', { level: 1, name: 'Impressum' })).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 20))
     expect(abrufe).toEqual([])
+    // Schritt A8 (Entwurf): Gegenprobe — die Fassung von A7 nannte «§ 5 TMG», «§ 7 Abs. 1 TMG», «§§ 8 bis 10 TMG», «EEDC».
+    expect(screen.getByRole('heading', { level: 2, name: 'Angaben gemäß § 5 DDG' })).toBeInTheDocument()
+    expect(text()).toContain(
+      'Für eigene Inhalte auf diesen Seiten bin ich nach den allgemeinen Gesetzen verantwortlich. Nach § 7 Abs. 1 DDG in ' +
+      'Verbindung mit den Artikeln 4 bis 8 der Verordnung (EU) 2022/2065 bin ich als Diensteanbieter jedoch nicht verpflichtet,')
+    expect(text()).not.toMatch(/TMG|EEDC/)
+    expect(text()).toContain('eedc Community ist Teil des eedc-Projekts (Energie Effizienz Data Center)')
+    expect(impressumHeute).toMatch(/§ 5 TMG/)
+    // Zeichengleich zum heutigen Impressum (frontend/src/pages/Impressum.tsx): die Absätze unter «Angaben gemäß» und
+    // «Verantwortlich», die Mail-Adresse.
+    const heute = (ab: string, n: number) => Array.from(impressumHeute.slice(impressumHeute.indexOf(ab)).matchAll(
+      /<p[^>]*>([^<{]+)<\/p>/g)).slice(0, n).map((m) => m[1].trim())
+    const neu = (ab: string) => {
+      const h2 = Array.from(document.querySelectorAll('h2')).find((h) => h.textContent?.startsWith(ab))
+      return (h2?.nextElementSibling?.innerHTML ?? '').replace(/<\/?b>/g, '').split('<br>')
+    }
+    expect(neu('Angaben gemäß')).toEqual(heute('Angaben gemäß', 4))
+    expect(neu('Verantwortlich')).toEqual(heute('Verantwortlich', 3))
+    expect(neu('Angaben gemäß')).toHaveLength(4)
+    expect(document.querySelector('a[href^="mailto:"]')?.getAttribute('href')).toBe(impressumHeute.match(/href="(mailto:[^"]+)"/)?.[1])
   })
 })
 

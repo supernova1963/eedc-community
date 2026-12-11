@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, RedirectResponse
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
-from core import settings, init_db
+from core import settings, init_db, ip_loeschfrist
 from api import submit_router, stats_router, benchmark_router, statistics_router, components_router, trends_router
 from dz.vorschau import richte_vorschau_ein
 from dz import wetterdienst
@@ -25,7 +25,10 @@ async def lifespan(app: FastAPI):
     # Startup: Datenbank initialisieren
     await init_db()
     print("✓ Datenbank initialisiert")
-    async with wetterdienst.hintergrund():  # täglicher Abruf der Reihen des Deutschen Wetterdienstes (DZ_WETTERDIENST_ABRUF)
+    async with (
+        ip_loeschfrist.hintergrund(),  # IP-Einträge der Lösch-Begrenzung spätestens eine Stunde nach ihrem Zeitstempel löschen (Schritt A8)
+        wetterdienst.hintergrund(),  # täglicher Abruf der Reihen des Deutschen Wetterdienstes (DZ_WETTERDIENST_ABRUF)
+    ):
         yield
     # Shutdown
     print("Server wird beendet...")

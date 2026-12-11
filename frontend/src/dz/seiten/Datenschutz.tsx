@@ -2,6 +2,8 @@
 // Schaltfläche), 7, 9, 10 und 11 wörtlich aus der heutigen Erklärung (frontend/src/pages/Datenschutz.tsx, unberührt),
 // die Abschnitte 1 (Kasten), 3.3, 3.4, 3.5, 5, 6 und 8 nach dem Entwurf der Planungs-Sitzung (Teil B). Die zwei Sätze mit
 // einer Schwelle entstehen in `wert.tsx` aus dem Kopf der Route «Methode»; antwortet sie nicht, stehen sie ohne Zahl.
+// Schritt A8: 3.4 und die Zeile «IP-Adresse bei Lösch-Anfragen» in 6 nennen die Löschfrist aus
+// backend/core/ip_loeschfrist.py; 7 nennt den Weg zum Löschen in eedc mit den Bezeichnungen der App.
 import { useMethode } from '../api'
 import { Textseite } from '../teile/Textseite'
 import { datenschutzAuswertung, datenschutzKasten, type Schwellen } from '../wert'
@@ -103,8 +105,8 @@ export function Datenschutz() {
           </p>
           <p>
             Beim Löschen einer Anlage speichert der Server zusätzlich die IP-Adresse der Anfrage, um Lösch-Anfragen zu
-            begrenzen (höchstens 30 je Stunde und Adresse). Diese Einträge werden entfernt, sobald sie älter als eine
-            Stunde sind und die nächste Lösch-Anfrage eintrifft.
+            begrenzen (höchstens 30 je Stunde und Adresse). Diese Einträge werden nach spätestens einer Stunde
+            gelöscht.
           </p>
 
           <h3>3.5 Abruf öffentlicher Wetterdaten</h3>
@@ -148,7 +150,7 @@ export function Datenschutz() {
                   <td>Anlagendaten</td>
                   <td>Bis Sie diese löschen. Danach bleibt nur der Vermerk, dass es eine geteilte Anlage gab: Zeitpunkt des ersten Teilens und des Löschens, eedc-Version und Art der Installation — ohne Kennung, Region, Leistung oder Messwerte.</td>
                 </tr>
-                <tr><td>IP-Adresse bei Lösch-Anfragen</td><td>Eine Stunde; entfernt mit der nächsten Lösch-Anfrage danach</td></tr>
+                <tr><td>IP-Adresse bei Lösch-Anfragen</td><td>Höchstens eine Stunde</td></tr>
                 <tr><td>Server-Logs</td><td>Maximal 24 Stunden</td></tr>
               </tbody>
             </table>
@@ -160,7 +162,7 @@ export function Datenschutz() {
           <p>Sie haben folgende Rechte bezüglich Ihrer Daten:</p>
           <ul className="cl">
             <li><span><b>Auskunft (Art. 15 DSGVO):</b> Sie können erfragen, welche Daten über Sie gespeichert sind.</span></li>
-            <li><span><b>Löschung (Art. 17 DSGVO):</b> Sie können Ihre Daten jederzeit über das EEDC Add-on oder durch Kontakt löschen lassen.</span></li>
+            <li><span><b>Löschung (Art. 17 DSGVO):</b> Sie können Ihre Daten jederzeit in eedc unter «Einstellungen → Stammdaten → Community-Share» mit der Schaltfläche «Geteilte Daten löschen» oder durch Kontakt löschen lassen.</span></li>
             <li><span><b>Widerruf (Art. 7 Abs. 3 DSGVO):</b> Sie können Ihre Einwilligung jederzeit widerrufen (durch Löschen der Daten).</span></li>
             <li><span><b>Beschwerde:</b> Sie haben das Recht, sich bei einer Aufsichtsbehörde zu beschweren.</span></li>
           </ul>

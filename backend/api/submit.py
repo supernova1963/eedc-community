@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select, func, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core import settings, get_db
+from core import settings, get_db, ip_loeschfrist
 from core.anlage_wiedererkennung import alias_eintragen, finde_anlage, suche_nach_monaten
 from models import Anlage, AnlageAbgang, AnlageAlias, Monatswert, RateLimit
 from schemas import AnlageSubmitInput, MonatswertInput, SubmitResponse, BenchmarkData, DeleteResponse
@@ -34,13 +34,17 @@ def generate_anlage_hash(data: AnlageSubmitInput) -> str:
 
 
 async def check_rate_limit(db: AsyncSession, ip: str) -> bool:
-    """Prüft ob die IP das Rate-Limit überschritten hat."""
-    one_hour_ago = datetime.utcnow() - timedelta(hours=1)
+    """Prüft ob die IP das Rate-Limit überschritten hat.
+
+    Gezählt werden die Einträge der letzten Stunde (``ip_loeschfrist.FRIST``). Ältere löscht seit
+    «Community-Site: Neu», Schritt A8, der Lauf aus ``core/ip_loeschfrist.py`` zu ihrem Ablauf, auch ohne
+    weitere Anfrage; hier geschieht dasselbe vor dem Zählen, mit derselben Grenze.
+    """
+    jetzt = ip_loeschfrist.jetzt()
+    one_hour_ago = jetzt - ip_loeschfrist.FRIST
 
     # Alte Einträge löschen
-    await db.execute(
-        delete(RateLimit).where(RateLimit.timestamp < one_hour_ago)
-    )
+    await ip_loeschfrist.abgelaufene_loeschen(db, jetzt)
 
     # Anzahl der Requests in der letzten Stunde
     result = await db.execute(
