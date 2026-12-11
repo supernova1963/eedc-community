@@ -374,3 +374,45 @@ def test_schwelle_eins_klassen_und_uebrige_nur_bei_null():
     # «Vorläufig»: ein Folgemonat mit einer Anlage ist der jüngste Monat (er hat die Mindestgruppe).
     assert gruppen.juengster_monat({OKT: 100, NOV: 90, DEZ: 1}) == DEZ
     assert gruppen.ende_ohne_vorlaeufigen({OKT: 100, NOV: 90, DEZ: 1}) == NOV
+
+
+# ── Feste Reihe und wählbare Werte (Schritt A6) ─────────────────────────────────────────────────────
+
+
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
+def test_feste_reihe_saeulen_und_zeilen_liste():
+    """Gernot 11.12.2026 («Nicht mehr zusammenlegen»): Säulen tragen jede Rohklasse mit eigenem Namen, leere als leeren
+    Platz; die Zeilen-Liste nur Klassen mit Anlage. Unabhängig von der Schwelle; nichts heißt «alle»."""
+    merkmal = {1: 1.5, 2: 12.0, 3: 12.0, 4: 50.0}
+    saeulen = gruppen.feste_reihe(GROESSE, merkmal)
+    assert [(k.schluessel, ids) for k, ids in saeulen] == [
+        ("bis-2", [1]), ("2-7", []), ("7-10", []), ("10-15", [2, 3]), ("15-25", []), ("25-30", []), ("30-40", []),
+        ("ueber-40", [4])]
+    assert {k.status for k, _ in saeulen} == {gruppen.STATUS_OK}
+    # Der leere Platz wird über die Antwortform zu «unter_mindestgruppe»; eine Klasse unter der Schwelle ebenso.
+    assert antwort.anzahl(len(saeulen[1][1])) == antwort.anzahl(len(saeulen[3][1])) == {"status": gruppen.STATUS_UNTER}
+    zeilen = gruppen.feste_reihe(GROESSE, merkmal, nur_mit_anlage=True)
+    assert [k.name for k, _ in zeilen] == ["bis 2 kWp", "über 10 bis 15 kWp", "über 40 kWp"]
+    jahre = gruppen.feste_reihe(gruppen.jahresreihe(2026, 2030), {1: 2026, 2: 2029}, nur_mit_anlage=True)
+    assert [k.name for k, _ in jahre] == ["2026", "2029"]
+    # Gegenprobe: zusammengelegt an denselben Werten gäbe es weniger Klassen mit Spannen-Namen.
+    assert _schluessel(gruppen.zusammengelegte_reihe(GROESSE, merkmal.values())) == ["alle"]
+    assert _schluessel(gruppen.zusammengelegte_reihe(gruppen.jahresreihe(2026, 2030), (2026, 2029))) == ["alle"]
+    # Markierte Plätze einer zusammengelegten Klasse der Filterzeile: ihre Rohklassen.
+    assert gruppen.rohschluessel(GROESSE, GROESSE.spanne(0, 2)) == ["bis-2", "2-7", "7-10"]
+    assert gruppen.rohschluessel(GROESSE, GROESSE.spanne(3, 3)) == ["10-15"]
+
+
+def test_wahlbar_zaehlt_wie_die_erweiterung():
+    """Ein Wert ist wählbar, wenn ``zaehlende_anlagen`` — dieselbe Zählung wie ``erweitern`` — die Mindestgruppe trägt;
+    dann erweitert ``erweitern`` nicht. Gegenprobe: nicht wählbar ⇒ ``erweitern`` lässt weg."""
+    anlagen = [_anlage(1), _anlage(2, region="BY"), _anlage(3, region="BY", kwp=5.0)]
+    klasse = _klasse(12.0)
+    for merkmale, zaehlt, soll in (({"region": "NW"}, None, True), ({"region": "BY"}, {1}, False),
+                                   ({"region": "BY"}, {2}, True), ({"region": "HE"}, None, False),
+                                   ({"region": "BY", "eauto": False}, None, False)):
+        assert gruppen.ist_waehlbar(anlagen, merkmale, klasse, zaehlt) is soll, merkmale
+        e = gruppen.erweitern(anlagen, merkmale, klasse, _ROH, zaehlt)
+        assert (e.weggelassen == [] and not e.verbreitert) is soll, merkmale
+    assert gruppen.zaehlende_anlagen(anlagen, {"region": "BY"}, klasse, None) == [2]   # Anlage 3 in anderer Klasse
+    assert gruppen.zaehlende_anlagen(anlagen, {"region": "BY"}, _klasse(5.0), None) == [3]

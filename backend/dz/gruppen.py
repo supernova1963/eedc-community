@@ -10,12 +10,16 @@ Rechner («Auch im Rechner ab einer Anlage»); Quartile ab zwei Anlagen («Band 
 Anlagenzahl. Die Gruppenlogik unten bleibt stehen und hängt nur an den zwei Konstanten: mit Mindestgruppe eins greifen
 Zusammenlegung, Zeile «übrige» und Erweiterung nur noch bei null Anlagen (Status weiter ``unter_mindestgruppe``).
 Gegen das Verrechnen mehrerer Zahlen und gegen das Erkennen einer Anlage gibt es keine eigene Regel.
+
+**Feste Reihe** (Gernot 11.12.2026, Schritt A6: «Nicht mehr zusammenlegen»): Säulen und Zeilen-Listen der Seiten zeigen
+die Rohklassen mit eigenem Namen (:func:`feste_reihe`); zusammengelegt wird nur noch in den Listen der Filterzeilen und
+im Rechner. Ob ein Wert im Rechner wählbar ist, zählt :func:`ist_waehlbar` mit derselben Zählung wie :func:`erweitern`.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Callable, Collection, Hashable, Iterable, Sequence
+from typing import Callable, Collection, Hashable, Iterable, Mapping, Sequence
 
 #: Mindestgruppe: so viele Anlagen trägt jeder gezeigte Wert mindestens (§2 Regel 3; Gernot 10.12.2026: «Jetzt
 #: kippen: ab einer Anlage» — vorher drei).
@@ -250,6 +254,28 @@ def zusammengelegte_reihe(reihe: Klassenreihe, werte: Iterable[float]) -> list[K
     return zusammenlegen(reihe, anzahlen)
 
 
+def feste_reihe(reihe: Klassenreihe, merkmal: Mapping[Hashable, float], *,
+                nur_mit_anlage: bool = False) -> list[tuple[Klasse, list[Hashable]]]:
+    """Die feste Reihe einer Fläche (Gernot 11.12.2026: «Nicht mehr zusammenlegen»): jede Rohklasse mit eigenem Namen
+    und die Schlüssel der Anlagen, deren Merkmal in ihr liegt.
+
+    ``merkmal``: je Anlage (oder je Wert) das Merkmal der Reihe. **Säulen** rufen ohne ``nur_mit_anlage`` — eine Klasse
+    ohne Anlage bleibt ein leerer Platz (die Antwortform macht daraus ``unter_mindestgruppe``). **Zeilen-Listen** rufen
+    mit ``nur_mit_anlage`` — nur Klassen mit mindestens einer Anlage, keine leere Zeile. Nichts heißt «alle», nichts ist
+    zusammengelegt; die Listen der Filterzeilen und der Rechner bleiben bei :func:`zusammengelegte_reihe`.
+    """
+    je: list[list[Hashable]] = [[] for _ in range(reihe.anzahl)]
+    for schluessel, wert in merkmal.items():
+        je[reihe.index(wert)].append(schluessel)
+    return [(reihe.spanne(i, i), ids) for i, ids in enumerate(je) if ids or not nur_mit_anlage]
+
+
+def rohschluessel(reihe: Klassenreihe, klasse: Klasse) -> list[str]:
+    """Die Schlüssel der Rohklassen, die eine (gegebenenfalls zusammengelegte) Klasse der Filterzeile deckt — die
+    markierten Plätze der festen Reihe."""
+    return [reihe.spanne(i, i).schluessel for i in range(klasse.von, klasse.bis + 1)]
+
+
 def klasse_fuer(klassen: Sequence[Klasse], reihe: Klassenreihe, wert: float) -> Klasse:
     index = reihe.index(wert)
     for klasse in klassen:
@@ -401,6 +427,34 @@ class Erweiterung:
     zaehlende_ids: list[int] = field(default_factory=list)
 
 
+def treffer(anlagen: Sequence[RechnerAnlage], merkmale: dict[str, object], von: int, bis: int) -> list[int]:
+    """Die Anlagen mit allen ``merkmale`` und einer Größe in den Rohklassen ``von`` … ``bis`` der Reihe ``GROESSE``."""
+    return [a.id for a in anlagen
+            if von <= GROESSE.index(a.kwp) <= bis and all(getattr(a, k) == wert for k, wert in merkmale.items())]
+
+
+def zaehlend(ids: Sequence[int], zaehlt: Collection[int] | None) -> list[int]:
+    """Die Anlagen unter ``ids``, an denen gezählt wird (ohne ``zaehlt``: alle)."""
+    return list(ids) if zaehlt is None else [i for i in ids if i in zaehlt]
+
+
+def zaehlende_anlagen(anlagen: Sequence[RechnerAnlage], merkmale: dict[str, object], klasse: Klasse,
+                      zaehlt: Collection[int] | None) -> list[int]:
+    """Die EINE Zählung der Erweiterung: zählende Anlagen mit ``merkmale`` in der Größenklasse ``klasse``.
+
+    :func:`erweitern` zählt damit jede Stufe; der Rechner fragt damit je Wert eines Merkmals, ob er wählbar ist
+    (:func:`ist_waehlbar`, Gernot 11.12.2026: «Ausgrauen, und im Restfall klar „0"»).
+    """
+    return zaehlend(treffer(anlagen, merkmale, klasse.von, klasse.bis), zaehlt)
+
+
+def ist_waehlbar(anlagen: Sequence[RechnerAnlage], merkmale: dict[str, object], klasse: Klasse,
+                 zaehlt: Collection[int] | None) -> bool:
+    """Ein Wert ist wählbar, wenn es mit ihm und den übrigen gewählten Merkmalen (``merkmale``, schon mit dem Wert) in
+    der Größenklasse mindestens die Mindestgruppe zählender Anlagen gibt — die Gruppe ohne Erweiterung."""
+    return erreicht_mindestgruppe(len(zaehlende_anlagen(anlagen, merkmale, klasse, zaehlt)))
+
+
 def erweitern(
     anlagen: Sequence[RechnerAnlage],
     wahl: dict[str, object],
@@ -426,47 +480,36 @@ def erweitern(
     if groessen is None:
         groessen = zusammengelegte_reihe(GROESSE, (a.kwp for a in anlagen))
     von, bis = groessenklasse.von, groessenklasse.bis
-    roh = {a.id: GROESSE.index(a.kwp) for a in anlagen}
-
-    def treffer(merkmale: dict[str, object], v: int, b: int) -> list[int]:
-        return [
-            a.id for a in anlagen
-            if v <= roh[a.id] <= b
-            and all(getattr(a, k) == wert for k, wert in merkmale.items())
-        ]
-
-    def zaehlend(ids: list[int]) -> list[int]:
-        return ids if zaehlt is None else [i for i in ids if i in zaehlt]
 
     weggelassen: list[str] = []
-    ids = treffer(aktiv, von, bis)
+    ids = treffer(anlagen, aktiv, von, bis)
     for merkmal in ERWEITERUNG_REIHENFOLGE:
-        if erreicht_mindestgruppe(len(zaehlend(ids))):
+        if erreicht_mindestgruppe(len(zaehlend(ids, zaehlt))):
             break
         if merkmal in aktiv:
             del aktiv[merkmal]
             weggelassen.append(merkmal)
-            ids = treffer(aktiv, von, bis)
+            ids = treffer(anlagen, aktiv, von, bis)
 
     verbreitert = False
-    while not erreicht_mindestgruppe(len(zaehlend(ids))):
+    while not erreicht_mindestgruppe(len(zaehlend(ids, zaehlt))):
         unten = [k for k in groessen if k.bis == von - 1]
         oben = [k for k in groessen if k.von == bis + 1]
         if not unten and not oben:
             break
-        n_unten = len(zaehlend(treffer(aktiv, unten[0].von, unten[0].bis))) if unten else None
-        n_oben = len(zaehlend(treffer(aktiv, oben[0].von, oben[0].bis))) if oben else None
+        n_unten = len(zaehlende_anlagen(anlagen, aktiv, unten[0], zaehlt)) if unten else None
+        n_oben = len(zaehlende_anlagen(anlagen, aktiv, oben[0], zaehlt)) if oben else None
         if n_oben is None or (n_unten is not None and n_unten >= n_oben):
             von = unten[0].von
         else:
             bis = oben[0].bis
         verbreitert = True
-        ids = treffer(aktiv, von, bis)
+        ids = treffer(anlagen, aktiv, von, bis)
 
     return Erweiterung(
         anlage_ids=ids, weggelassen=weggelassen,
         groessenklasse=GROESSE.spanne(von, bis) if verbreitert else groessenklasse,
-        verbreitert=verbreitert, zaehlende_ids=zaehlend(ids),
+        verbreitert=verbreitert, zaehlende_ids=zaehlend(ids, zaehlt),
     )
 
 

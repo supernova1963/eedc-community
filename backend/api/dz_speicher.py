@@ -51,43 +51,47 @@ def _kennzahlen(bestand: Bestand, zr: Zeitraum, gruppe_ids: list[int]) -> dict:
     }
 
 
-def _nach_kapazitaet(bestand: Bestand, zr: Zeitraum, klassen: list[gruppen.Klasse], gewaehlt) -> dict:
-    """Je Klasse (zusammengelegt an allen Anlagen mit Speicher, unabhängig von ``k``) Anlagenzahl, Wirkungsgrad und
-    Vollzyklen im Zeitraum; bei ``gesamt`` ohne Lagen."""
+def _mit_speicher(bestand: Bestand) -> dict[int, float]:
+    return {a.id: a.speicher_kwh for a in bestand.anlagen.values() if a.hat_speicher}
+
+
+def _markiert(gewaehlt: gruppen.Klasse | None) -> list[str]:
+    """Die Rohklassen der gewählten Klasse der Filterzeile (``k``)."""
+    return [] if gewaehlt is None else gruppen.rohschluessel(REIHE, gewaehlt)
+
+
+def _nach_kapazitaet(bestand: Bestand, zr: Zeitraum, gewaehlt: gruppen.Klasse | None) -> dict:
+    """Je Klasse der festen Reihe mit Anlage (Zeilen-Liste, ``gruppen.feste_reihe``; unabhängig von ``k``) Anlagenzahl,
+    Wirkungsgrad und Vollzyklen im Zeitraum; bei ``gesamt`` ohne Lagen."""
     zeilen = []
-    for k in klassen:
-        ids = [a.id for a in bestand.anlagen.values() if _in_klasse(a, k)]
+    for k, ids in gruppen.feste_reihe(REIHE, _mit_speicher(bestand), nur_mit_anlage=True):
         ohne = zr.art == ART_GESAMT or not zr.monate
         zeilen.append({
             "klasse": k.schluessel, "name": k.name, "anlagen": antwort.anzahl(len(ids), k.status),
             "wirkungsgrad": None if ohne else kp.verteilung(bestand, kp.WIRKUNGSGRAD, ids, zr.monate),
             "zyklen": None if ohne else kp.verteilung(bestand, kp.VOLLZYKLEN, ids, zr.monate),
         })
-    return {"klassen": zeilen, "markiert": gewaehlt.schluessel if gewaehlt else None}
+    return {"klassen": zeilen, "markiert": _markiert(gewaehlt)}
 
 
-def _kapazitaet_verteilung(bestand: Bestand, klassen: list[gruppen.Klasse], gewaehlt) -> dict:
+def _kapazitaet_verteilung(bestand: Bestand, gewaehlt: gruppen.Klasse | None) -> dict:
+    """Säulen der festen Reihe über alle Anlagen mit Speicher; eine Klasse ohne Anlage ist ein leerer Platz."""
     return {
-        "klassen": [{"klasse": k.schluessel, "name": k.name,
-                     **antwort.anzahl(sum(1 for a in bestand.anlagen.values() if _in_klasse(a, k)), k.status)}
-                    for k in klassen],
-        "markiert": gewaehlt.schluessel if gewaehlt else None,
+        "klassen": [{"klasse": k.schluessel, "name": k.name, **antwort.anzahl(len(ids), k.status)}
+                    for k, ids in gruppen.feste_reihe(REIHE, _mit_speicher(bestand))],
+        "markiert": _markiert(gewaehlt),
     }
 
 
 def _autarkie_nach_speicher(bestand: Bestand, opt: Optionen, zr: Zeitraum) -> dict | None:
     """Je Monat des Jahres die Autarkie (gesendete Prozentwerte) nach Speicher je kWp — alle Anlagen, auch ohne Speicher,
-    Klassen ``gruppen.SPEICHER_JE_KWP`` zusammengelegt am ganzen Bestand; unabhängig von ``k``."""
+    eine Linie je Klasse der festen Reihe ``gruppen.SPEICHER_JE_KWP`` mit Anlage im Bestand; unabhängig von ``k``."""
     if zr.jahr is None or opt.juengster is None:
         return None
-    reihe = gruppen.SPEICHER_JE_KWP
     merkmal = {a.id: gruppen.speicher_je_kwp(a.speicher_kwh, a.kwp) for a in bestand.anlagen.values()}
-    klassen = gruppen.zusammengelegte_reihe(reihe, merkmal.values())
-    je_klasse = {k.schluessel: {aid for aid, w in merkmal.items() if k.enthaelt(reihe.index(w))} for k in klassen}
     monate = [(zr.jahr, m) for m in range(1, 13) if (zr.jahr, m) <= opt.juengster]
     linien = []
-    for k in klassen:
-        ids = je_klasse[k.schluessel]
+    for k, ids in gruppen.feste_reihe(gruppen.SPEICHER_JE_KWP, merkmal, nur_mit_anlage=True):
         linien.append({"klasse": k.schluessel, "name": k.name, "monate": [
             {"monat": monat_str(m), **kp.autarkie_im_monat(bestand, ids, m)} for m in monate]})
     return {"jahr": zr.jahr, "linien": linien}
@@ -116,8 +120,8 @@ async def get_speicher(
                          **zeit_optionen(opt)},
         },
         "kennzahlen": _kennzahlen(bestand, zr, gruppe_ids),
-        "nach_kapazitaet": _nach_kapazitaet(bestand, zr, klassen, klasse),
-        "kapazitaet_verteilung": _kapazitaet_verteilung(bestand, klassen, klasse),
+        "nach_kapazitaet": _nach_kapazitaet(bestand, zr, klasse),
+        "kapazitaet_verteilung": _kapazitaet_verteilung(bestand, klasse),
         "autarkie_nach_speicher": _autarkie_nach_speicher(bestand, opt, zr),
         "je_monat": {"wirkungsgrad": kp.jahresgang(bestand, opt, kp.WIRKUNGSGRAD, gruppe_ids, zr.jahr),
                      "zyklen": kp.jahresgang(bestand, opt, kp.VOLLZYKLEN, gruppe_ids, zr.jahr)},

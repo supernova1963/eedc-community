@@ -14,6 +14,7 @@ import pvRegion from '../beispiele/gestellt-photovoltaik-region.json'
 import pvVerborgen from '../beispiele/gestellt-photovoltaik-verborgen.json'
 import pvVorgabe from '../beispiele/gestellt-photovoltaik-vorgabe.json'
 import spKlasse from '../beispiele/gestellt-speicher-klasse.json'
+import wetterVorgabe from '../beispiele/gestellt-wetter-vorgabe.json'
 
 const abrufe: string[] = []
 let antwortJe: (url: string) => unknown = () => ({})
@@ -105,9 +106,20 @@ describe('Seite «Photovoltaik»', () => {
     expect(screen.getByText('Keine Anlage mit dieser Auswahl.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Region und Größe zurücksetzen' })).toBeInTheDocument()
     const groesse = flaeche('Anlagengröße')
+    // Feste Reihe (Schritt A6): acht Plätze, die gewählte Klasse «über 25 kWp» markiert ihre drei Rohklassen; leere Plätze
+    // ohne Balken, nichts heißt «alle».
+    expect(groesse.querySelectorAll('.col')).toHaveLength(8)
     const markiert = groesse.querySelectorAll('[data-markiert="ja"]')
-    expect(markiert).toHaveLength(1)
-    expect(markiert[0].getAttribute('title')).toContain('über 7')
+    expect(Array.from(markiert).map((x) => x.getAttribute('title')?.split(':')[0])).toEqual(
+      ['über 25 bis 30', 'über 30 bis 40', 'über 40'])
+    expect(groesse.querySelectorAll('.col.luecke')).toHaveLength(6)
+    const verteilung = flaeche('Verteilung des Jahresertrags')
+    expect(verteilung.querySelectorAll('.col')).toHaveLength(10)
+    expect(verteilung.querySelectorAll('.col.luecke')).toHaveLength(10)
+    expect(Array.from(document.querySelectorAll('.col')).map((x) => x.getAttribute('title'))).not.toContainEqual(expect.stringMatching(/^alle/))
+    expect(text()).not.toContain('zusammengelegt')
+    // Zeilen-Liste ohne Anlage: keine Zeile.
+    expect(flaeche('Jahresertrag nach Jahr der Inbetriebnahme').querySelectorAll('.hrow:not(.hhead)')).toHaveLength(0)
     expect(text()).toContain('Die Säulen zeigen alle Größen; die gewählte Größe ist hervorgehoben.')
     expect(within(flaeche('Jahresertrag nach Ausrichtung')).queryAllByText('Süd')).toHaveLength(0)
     // Felder ohne Wert im Raster, Kacheln ohne Wert: «keine Anlage».
@@ -174,22 +186,25 @@ describe('Seite «Balkonkraftwerk»', () => {
 })
 
 describe('Navigation', () => {
-  it('Lage · Photovoltaik · Balkonkraftwerk · Speicher · Wärmepumpe · E-Mobilität · Anlage wie meine; ein Wechsel behält die Adresse, jede Seite sendet ihre Filter', async () => {
+  it('acht Einträge: Lage · Photovoltaik · Balkonkraftwerk · Prognose & Wetter · Speicher · Wärmepumpe · E-Mobilität · Anlage wie meine; ein Wechsel behält die Adresse, jede Seite sendet ihre Filter', async () => {
     oeffnen('/?z=12m&r=NW', (url) => (url.includes('photovoltaik') ? pvRegion : url.includes('balkon') ? bkwKlasse
-      : url.includes('speicher') ? spKlasse : lageVorgabe))
+      : url.includes('speicher') ? spKlasse : url.includes('wetter') ? wetterVorgabe : lageVorgabe))
     expect(await screen.findByText('Installierte Leistung')).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Themen' })
     expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(
-      ['Lage', 'Photovoltaik', 'Balkonkraftwerk', 'Speicher', 'Wärmepumpe', 'E-Mobilität', 'Anlage wie meine'])
+      ['Lage', 'Photovoltaik', 'Balkonkraftwerk', 'Prognose & Wetter', 'Speicher', 'Wärmepumpe', 'E-Mobilität', 'Anlage wie meine'])
     await act(async () => fireEvent.click(within(nav).getByRole('link', { name: 'Photovoltaik' })))
     expect(await screen.findByText('Jahresertrag, Median')).toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: 'Photovoltaik' })).toHaveClass('on')
     await act(async () => fireEvent.click(within(nav).getByRole('link', { name: 'Balkonkraftwerk' })))
     expect(await screen.findByText('Anlagen mit Balkonkraftwerk')).toBeInTheDocument()
+    await act(async () => fireEvent.click(within(nav).getByRole('link', { name: 'Prognose & Wetter' })))
+    expect(await screen.findByRole('heading', { name: 'Prognose und Wetter im Rückblick' })).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Prognose & Wetter' })).toHaveClass('on')
     await act(async () => fireEvent.click(within(nav).getByRole('link', { name: 'Speicher' })))
     expect(await screen.findByText('Anlagen mit Speicher')).toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: 'Speicher' })).toHaveClass('on')
     expect(abrufe).toEqual(['/api/dz/lage?z=12m&r=NW', '/api/dz/photovoltaik?z=12m&r=NW', '/api/dz/balkonkraftwerk?z=12m',
-      '/api/dz/speicher?z=12m'])
+      '/api/dz/wetter?z=12m&r=NW', '/api/dz/speicher?z=12m'])
   })
 })

@@ -137,11 +137,15 @@ export interface LageAntwort {
   anlagen_mit_daten: MonatsWert[]
   ausstattung: Ausstattung
   kurzkarten: Kurzkarten
+  /** Schritt A6: Quelle der öffentlichen Reihe und der Sonnenschein je Land über die Monate des Zeitraums. */
+  quelle: Quelle
+  sonnenschein: SonnenscheinLage
 }
 
 // ── Seite «Photovoltaik» (backend/api/dz_photovoltaik.py) ──────────────────────────────────────────────
 
-/** Säule einer Klassenreihe: Anlagenzahl der Klasse (zusammengelegt an der gezeigten Menge). */
+/** Säule der festen Klassenreihe (Schritt A6): Anlagenzahl der Rohklasse; eine Klasse ohne Anlage ist ein leerer Platz
+ *  (`unter_mindestgruppe`). */
 export type Saeule = Wert & { klasse: string; name: string }
 
 /** Lage des Jahresertrags und die Zahl der hochgerechneten Anlagen darunter (weniger als zwölf Monate). */
@@ -172,6 +176,9 @@ export interface PhotovoltaikAntwort {
   }
   anlagengroesse: { klassen: Saeule[]; markiert: string[] }
   nach_inbetriebnahme: (JahresertragLage & { klasse: string; name: string })[]
+  /** Schritt A6: Quelle der öffentlichen Reihe und der Sonnenschein des «Sonnenjahrs». */
+  quelle: Quelle
+  sonnenschein: ReihenAngabe & { jahr: number; sonnenjahr: SonneUeber | null }
 }
 
 // ── Seite «Balkonkraftwerk» (backend/api/dz_balkonkraftwerk.py) ────────────────────────────────────────
@@ -202,7 +209,8 @@ export interface BalkonkraftwerkAntwort {
   balkon_gegen_dach: { jahr: number; monate: { monat: string; balkon: Wert; dach: Wert }[] } | null
   /** Zeilen der Regionen-Reihe; `regionen_ohne_wert` zählt die Regionen ohne Wert (keine Anlagenzahl). */
   verbreitung_nach_region: JahresertragNachRegion & { regionen_ohne_wert: number }
-  nach_groesse: { klassen: Saeule[]; ohne_angabe: Wert; markiert: string | null }
+  /** Feste Reihe (Schritt A6); `markiert`: die Rohklassen der gewählten Klasse `b`. */
+  nach_groesse: { klassen: Saeule[]; ohne_angabe: Wert; markiert: string[] }
   allein_oder_zusaetzlich: { nur_balkonkraftwerk: Wert; zusaetzlich: Wert; ohne_angabe: Wert }
 }
 
@@ -241,11 +249,12 @@ export interface SpeicherAntwort {
     geladen_kwh: Wert
     entladen_kwh: Wert
   }
+  /** Zeilen-Liste der festen Reihe: nur Klassen mit Anlage; `markiert`: die Rohklassen der gewählten Klasse `k`. */
   nach_kapazitaet: {
     klassen: { klasse: string; name: string; anlagen: Wert; wirkungsgrad: Wert | null; zyklen: Wert | null }[]
-    markiert: string | null
+    markiert: string[]
   }
-  kapazitaet_verteilung: { klassen: Saeule[]; markiert: string | null }
+  kapazitaet_verteilung: { klassen: Saeule[]; markiert: string[] }
   autarkie_nach_speicher: { jahr: number; linien: { klasse: string; name: string; monate: MonatsWert[] }[] } | null
   je_monat: { wirkungsgrad: Jahresgang | null; zyklen: Jahresgang | null }
 }
@@ -300,6 +309,9 @@ export interface EmobilitaetAntwort {
 
 export type RechnerMerkmal = 'g' | 'r' | 'a' | 'sp' | 'wp' | 'ea'
 
+/** Ein Block der Kurzkarten, dessen Anteil-Zeile fehlen kann. */
+type OhneAnteil<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>
+
 /** Ein wählbarer Wert eines Merkmals: Schlüssel der Adresse, Name auf dem Knopf, Teil des Satzes der Gruppe. Regionen
  *  tragen keinen Namen (die Seite nennt sie wie «Lage» über `regionen.ts`). */
 export interface RechnerWert {
@@ -307,6 +319,9 @@ export interface RechnerWert {
   name: string | null
   satz: string | null
   status: string
+  /** Schritt A6: mit den übrigen gewählten Merkmalen gibt es eine Anlage mit Daten im Zeitraum (bei «Gesamt»: eine
+   *  Anlage); der gewählte Wert ist immer wählbar. Sonst ist der Knopf grau. */
+  waehlbar: boolean
 }
 
 export interface RechnerAntwort {
@@ -346,15 +361,116 @@ export interface RechnerAntwort {
     mit_daten: Wert | null
   }
   /** «Was diese Anlagen leisten»: dieselben Werte wie «Photovoltaik», «Lage» und die Kurzkarten; ein Block, den die
-   *  wirksame Auswahl ausschließt (Speicher «ohne», Wärmepumpe «nein»), ist `null`. */
+   *  wirksame Auswahl ausschließt (Speicher «ohne», Wärmepumpe «nein»), ist `null`. Ist ein Merkmal gewählt und wirksam,
+   *  fehlt seine Anteil-Zeile (Schritt A6): Speicher gewählt → ohne `speicher.anteil`, Wärmepumpe «ja» → ohne
+   *  `waermepumpe.anteil`, E-Auto gewählt → ohne `emobilitaet.anteil_eauto`. */
   leistung: {
     jahresertrag: JahresertragLage
     ertrag_je_kwp: Wert | null
     autarkie_prozent: Wert | null
     eigenverbrauch_prozent: Wert | null
-    speicher: Kurzkarten['speicher'] | null
-    waermepumpe: Kurzkarten['waermepumpe'] | null
-    emobilitaet: Kurzkarten['emobilitaet'] | null
+    speicher: OhneAnteil<Kurzkarten['speicher'], 'anteil'> | null
+    waermepumpe: OhneAnteil<Kurzkarten['waermepumpe'], 'anteil'> | null
+    emobilitaet: OhneAnteil<Kurzkarten['emobilitaet'], 'anteil_eauto'> | null
   }
   jahresgang: { jahr: number; ertrag_je_kwp: MonatsWert[]; autarkie_prozent: MonatsWert[] } | null
+}
+
+// ── Öffentliche Reihe des Deutschen Wetterdienstes und Seite «Prognose und Wetter» (backend/dz/wetterdienst.py,
+//    backend/api/dz_wetter.py; Schritt A6) ──────────────────────────────────────────────────────────────────────
+// Werte der Reihe stehen unter eigenen Schlüsseln und tragen nie `n` oder `status` der Antwortform; sie werden nie mit
+// Werten aus Anlagen verrechnet. `null`: die Reihe führt keinen Wert (oder die Quelle fehlt).
+
+export interface Quelle {
+  name: string
+  lizenz: string
+  adresse: string
+  /** Stand der Quelle (JJJJ-MM-TT); `null`, solange nichts gespeichert ist. */
+  stand: string | null
+  abgerufen: string | null
+  status: 'ok' | 'fehlt'
+}
+
+/** Sonnenschein eines Monats: Stunden, Mittel 1991–2020 in Stunden, Prozent des Mittels. */
+export interface Sonne {
+  stunden: number
+  mittel: number
+  prozent: number
+}
+
+/** Sonnenschein über mehrere Monate: nur Monate mit Wert der Reihe zählen; welche, steht dabei. */
+export interface SonneUeber extends Sonne {
+  monate_gezaehlt: number
+  von: string
+  bis: string
+}
+
+/** Temperatur eines Monats: Grad, Mittel 1991–2020, Abweichung vom Mittel. */
+export interface Temperatur {
+  grad: number
+  mittel: number
+  abweichung: number
+}
+
+/** Welche Reihe eine Region hat: Name der Spalte der Quelle (`null` ohne Reihe), gemeinsame Reihe, keine Reihe. */
+export interface ReihenAngabe {
+  reihe: string | null
+  gemeinsam: boolean
+  ohne_reihe: boolean
+}
+
+/** «Lage»: jede Region mit Reihe (auch ohne Anlage); ein Kürzel, das fehlt, hat keine Reihe. */
+export interface SonnenscheinLage {
+  regionen: { region: string; reihe: string; gemeinsam: boolean; sonnenschein: SonneUeber | null }[]
+  deutschland: SonneUeber | null
+}
+
+export interface WetterMonat {
+  monat: string
+  ertrag_gegen_soll: Wert
+  sonnenschein: Sonne | null
+  temperatur: Temperatur | null
+}
+
+export interface LandZeile {
+  /** `null`: Deutschland. */
+  region: string | null
+  reihe: string
+  gemeinsam: boolean
+  gewaehlt: boolean
+  sonnenschein: Sonne | null
+  temperatur: Temperatur | null
+  ertrag_gegen_soll: Wert
+}
+
+export interface WetterJahr {
+  jahr: number
+  von: string
+  bis: string
+  /** Anlagen der Gruppe mit Ertrag und Soll in jedem Monat von Januar bis zum Ende (Regel 11). */
+  anlagen: Wert
+  aufgelaufen: { monat: string; ertrag_je_kwp: Wert; soll_je_kwp: Wert }[]
+  ertrag_gegen_soll: Wert
+  soll_jahr_je_kwp: Wert
+  /** Nur im laufenden Jahr: Ertrag bis zum Ende plus Soll der fehlenden Monate, je kWp (abgeleitet). */
+  hochrechnung: { abgeleitet: true; lage: Wert } | null
+  sonnenschein: SonneUeber | null
+}
+
+export interface WetterAntwort {
+  kopf: Kopf
+  filter: {
+    z: string
+    r: string | null
+    anlagen: Wert
+    zeitraum: Zeitraum
+    /** Nur Regionen des Bestands mit Reihe. */
+    optionen: { regionen: string[]; monate: string[]; jahre: string[] }
+  }
+  quelle: Quelle
+  sonne_und_ertrag: ReihenAngabe & { jahr: number; monate: WetterMonat[] }
+  laender: { monat: string | null; zeilen: LandZeile[] }
+  /** `null`, wenn das Jahr der Seite noch keinen abgeschlossenen Monat hat. */
+  jahr: WetterJahr | null
+  monate: (WetterMonat & { ertrag_je_kwp: Wert })[]
 }

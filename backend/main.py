@@ -16,6 +16,7 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from core import settings, init_db
 from api import submit_router, stats_router, benchmark_router, statistics_router, components_router, trends_router
 from dz.vorschau import richte_vorschau_ein
+from dz import wetterdienst
 
 
 @asynccontextmanager
@@ -24,7 +25,8 @@ async def lifespan(app: FastAPI):
     # Startup: Datenbank initialisieren
     await init_db()
     print("✓ Datenbank initialisiert")
-    yield
+    async with wetterdienst.hintergrund():  # täglicher Abruf der Reihen des Deutschen Wetterdienstes (DZ_WETTERDIENST_ABRUF)
+        yield
     # Shutdown
     print("Server wird beendet...")
 

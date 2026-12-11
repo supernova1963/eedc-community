@@ -40,6 +40,8 @@ if str(_BACKEND) not in sys.path:
 # ⛔ VOR dem ersten Import von `core.database`: dort entsteht die Engine auf
 # Modulebene, und die Default-URL zieht `asyncpg`.
 os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite:///:memory:")
+# Schritt A6: Tests laufen ohne den täglichen Abruf des Deutschen Wetterdienstes und ohne Netz.
+os.environ["DZ_WETTERDIENST_ABRUF"] = "aus"
 
 from sqlalchemy.ext.asyncio import (  # noqa: E402
     AsyncSession,
@@ -50,6 +52,25 @@ from sqlalchemy.pool import StaticPool  # noqa: E402
 
 from core.database import Base  # noqa: E402,F401
 import models  # noqa: E402,F401 — registriert die Tabellen an `Base`
+from dz import wetterdienst  # noqa: E402 — registriert die zwei Tabellen der öffentlichen Reihen (Schritt A6)
+
+
+class VorgabeLaderErreicht(AssertionError):
+    """Ein Test hat den Vorgabe-Lader des Wetterdienstes erreicht (er ginge ins Netz)."""
+
+
+async def _lader_wirft(adresse: str) -> bytes:
+    raise VorgabeLaderErreicht(adresse)
+
+
+@pytest.fixture(autouse=True)
+def _kein_netz_zum_wetterdienst(monkeypatch):
+    """Kein Test erreicht den Vorgabe-Lader von ``dz/wetterdienst.py``: er ist durch einen ersetzt, der wirft. Dazu wird
+    der gehaltene Stand der Reihen je Test verworfen (die Datenbank ist je Test neu)."""
+    monkeypatch.setattr(wetterdienst, "_vorgabe_lader", _lader_wirft)
+    wetterdienst.verwerfen()
+    yield
+    wetterdienst.verwerfen()
 
 
 @pytest_asyncio.fixture

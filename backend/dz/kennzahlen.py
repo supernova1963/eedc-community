@@ -73,3 +73,34 @@ def energie_je_ladevorgang(ladung_kwh: float, ladevorgaenge: float) -> float:
 def mittel_je_monat(werte: Sequence[float]) -> float:
     """Durchschnitt einer Monatsmenge über die Monate, die sie tragen (Fahrleistung je Monat einer Anlage)."""
     return statistics.fmean(werte)
+
+
+# ── Schritt A6: öffentliche Reihen (Deutscher Wetterdienst) und die Hochrechnung des laufenden Jahres ─────────────
+
+
+def mittel_der_jahre(werte: Sequence[float]) -> float:
+    """Mittel einer Reihe über die Jahre des Bezugszeitraums (je Region, Kalendermonat und Reihe; der Aufrufer wählt die
+    Jahre — ``wetterdienst.BEZUG``)."""
+    return statistics.fmean(werte)
+
+
+def abweichung(wert: float, mittel: float) -> float:
+    """Abweichung eines Monatswerts vom Mittel des Bezugszeitraums (Temperatur, je Monat): Wert − Mittel."""
+    return wert - mittel
+
+
+def hochrechnung_je_kwp(ertrag_bisher_kwh: float, soll_bisher_kwh: float, soll_jahr_kwh: float | None,
+                        kwp: float) -> float | None:
+    """Hochrechnung des laufenden Jahres je kWp (Gernot 11.12.2026: «Ertrag plus Soll der fehlenden Monate»):
+    (Σ Ertrag + Jahres-Soll − Σ Soll bis zum Ende) ÷ kWp.
+
+    ``None`` ohne Jahres-Soll (``None`` oder nicht über null) und bei negativem Rest (Jahres-Soll kleiner als das Soll bis
+    zum Ende) — eine solche Anlage zählt in der Hochrechnung nicht; nichts wird auf null gesetzt. kWp über null wählt der
+    Aufrufer.
+    """
+    if soll_jahr_kwh is None or soll_jahr_kwh <= 0:
+        return None
+    rest = soll_jahr_kwh - soll_bisher_kwh
+    if rest < 0:
+        return None
+    return je_kwp(ertrag_bisher_kwh + rest, kwp)

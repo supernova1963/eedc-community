@@ -67,6 +67,7 @@ def _zugang_setzen(vorschau: bool) -> str:
     if _KOPIE_ADRESSE not in url:
         raise KopieFehlt("DATABASE_URL des Zugangs zeigt nicht auf die lokale Kopie (127.0.0.1:55432).")
     os.environ["DATABASE_URL"] = url
+    os.environ["DZ_WETTERDIENST_ABRUF"] = "aus"   # Schritt A6: die Nachmessung ruft nie den Wetterdienst
     if vorschau:
         os.environ["DZ_VORSCHAU_PFAD"] = VORSCHAU_PFAD_MESSUNG
     else:
@@ -1156,6 +1157,7 @@ async def _dz() -> int:
     fehler: list[str] = []
     from tools import (
         dz_nachmessung_bkw, dz_nachmessung_jaz, dz_nachmessung_komponenten, dz_nachmessung_pv, dz_nachmessung_rechner,
+        dz_nachmessung_wetter,
     )
 
     zeiten: list[str] = []
@@ -1179,7 +1181,9 @@ async def _dz() -> int:
                                                            jaz_monat)
         ab = zeit("komponenten", ab)
         fehler += await dz_nachmessung_rechner.pruefen(client, engine, zaehlung, erwartung, VORSCHAU_PFAD_MESSUNG)
-        zeit("rechner", ab)
+        ab = zeit("rechner", ab)
+        fehler += await dz_nachmessung_wetter.pruefen(client, engine, zaehlung, erwartung, VORSCHAU_PFAD_MESSUNG)
+        zeit("wetter", ab)
     await engine.dispose()
     print(f"dz: {len(fehler)} Fehler; {time.monotonic() - beginn:.1f} s (Sekunden je Teil: {' · '.join(zeiten)})")
     for f in fehler[:40]:

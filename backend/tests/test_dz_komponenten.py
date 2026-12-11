@@ -17,6 +17,7 @@ from __future__ import annotations
 import pytest
 
 from dz import bestand as bestand_modul
+from dz import gruppen
 from dz import komponenten as kp
 from models import Anlage, Monatswert
 import test_dz_lage
@@ -170,17 +171,34 @@ async def test_speicher_traegt_zeitraum_band_und_route(db, rufe):
     assert k["geladen_kwh"]["monate_gezaehlt"] == 1 and k["geladen_kwh"]["n"] == 8
     zwei = (await rufe(f"?z={_t(m[1])}", "speicher")).json()["kennzahlen"]["wirkungsgrad"]
     assert zwei["zeitraum"]["n"] == 6 and zwei["ausserhalb"] == {"status": "unter_mindestgruppe"}   # 1 außerhalb
-    # Klassen der Kapazität: bis 5 (1) · über 5 bis 8 (4) · über 10 bis 15 (3) → «bis 8» und «über 8», zusammengelegt.
+    # Klassen der Kapazität: bis 5 (1) · über 5 bis 8 (4) · über 10 bis 15 (3). Die Filterzeile legt zusammen («bis 8» und
+    # «über 8»); die Säulen zeigen die feste Reihe mit sechs Plätzen, leere Plätze und die Klasse unter der Schwelle
+    # ohne Zahl (Gernot 11.12.2026: «Nicht mehr zusammenlegen»).
     klassen = [x["k"] for x in a["filter"]["optionen"]["klassen"]]
     assert klassen == ["bis-8", "ueber-8"]
-    assert a["kapazitaet_verteilung"]["klassen"][1] == {"klasse": "ueber-8", "name": "über 8 kWh", "wert": 3, "n": 3,
-                                                        "status": "zusammengelegt"}
+    saeulen = [(x["klasse"], x.get("n"), x["status"]) for x in a["kapazitaet_verteilung"]["klassen"]]
+    assert saeulen == [("bis-5", None, "unter_mindestgruppe"), ("5-8", 4, "ok"), ("8-10", None, "unter_mindestgruppe"),
+                       ("10-15", 3, "ok"), ("15-20", None, "unter_mindestgruppe"),
+                       ("ueber-20", None, "unter_mindestgruppe")]
+    # Gegenprobe: zusammengelegt an derselben Menge gäbe es zwei Säulen — die feste Reihe legt nichts zusammen.
+    assert len(gruppen.zusammengelegte_reihe(gruppen.SPEICHER_KAPAZITAET, (4.0, 6.0, 6.0, 6.0, 6.0, 12.0, 12.0, 12.0))) == 2
+    # Zeilen-Liste: nur Klassen mit Anlage, jede mit eigenem Namen — keine leere Zeile.
+    zeilen = a["nach_kapazitaet"]["klassen"]
+    assert [(x["klasse"], x["name"]) for x in zeilen] == [("bis-5", "bis 5 kWh"), ("5-8", "über 5 bis 8 kWh"),
+                                                          ("10-15", "über 10 bis 15 kWh")]
+    assert zeilen[0]["anlagen"] == {"status": "unter_mindestgruppe"}   # eine Anlage, Schwelle drei
     mit_k = (await rufe("?k=bis-8", "speicher")).json()
-    assert mit_k["filter"]["anlagen"]["n"] == 5 and mit_k["nach_kapazitaet"]["markiert"] == "bis-8"
+    assert mit_k["filter"]["anlagen"]["n"] == 5 and mit_k["nach_kapazitaet"]["markiert"] == ["bis-5", "5-8"]
+    assert mit_k["kapazitaet_verteilung"]["markiert"] == ["bis-5", "5-8"]
+    assert a["kapazitaet_verteilung"]["markiert"] == [] and a["nach_kapazitaet"]["markiert"] == []
     assert mit_k["kennzahlen"]["anteil"] == k["anteil"]   # ohne k
-    # Autarkie nach Speichergröße: auch die Anlage ohne Speicher (Klasse «ohne» — eine Anlage, also zusammengelegt).
+    # Autarkie nach Speichergröße: auch die Anlage ohne Speicher (Klasse «ohne», eine Anlage — eine eigene Linie ohne
+    # Wert unter der Schwelle, nicht mehr mit dem Nachbarn zusammengelegt).
     linien = a["autarkie_nach_speicher"]["linien"]
-    assert sum(x["monate"][-1].get("n", 0) for x in linien) == 9
+    assert [x["klasse"] for x in linien] == ["ohne", "0-0.7", "0.7-1.3"]   # «über 1,3» ohne Anlage: keine Linie
+    ohne_linie = next(x for x in linien if x["klasse"] == "ohne")
+    assert ohne_linie["monate"][-1] == {"monat": _t(m[2]), "status": "unter_mindestgruppe"}
+    assert sum(x["monate"][-1].get("n", 0) for x in linien) == 8
     # «Gesamt»: kein Wert je Anlage, Summen bleiben; unbekanntes k: 422.
     gesamt = (await rufe("?z=gesamt", "speicher")).json()
     assert gesamt["kennzahlen"]["wirkungsgrad"] is None and gesamt["kennzahlen"]["zyklen"] is None
@@ -290,11 +308,12 @@ async def test_emobilitaet_regel_v_pv_teil_verbrauch_und_fahrleistung(db, rufe):
     assert k["ladung_wallbox_kwh"] == {"wert": 600.0, "n": 3, "status": "ok", "monate_gezaehlt": 1,
                                        "erster_monat": _t(m[1])}
     assert k["energie_je_ladevorgang_kwh"]["zeitraum"]["wert"] == 20.0
-    # Fahrleistung: bis 500 km (3) · über 500 bis 1 000 (0) · über 1 000 (4) → die leere innere Klasse geht mit dem
-    # kleineren Nachbarn auf.
+    # Fahrleistung: bis 500 km (3) · über 500 bis 1 000 (0) · über 1 000 (4) → Zeilen-Liste der festen Reihe: die leere
+    # Klasse fehlt, keine Zusammenlegung (Gegenprobe: zusammengelegt hieße die erste Zeile «bis 1 000 km»).
     fl = a["nach_fahrleistung"]["klassen"]
-    assert [x["klasse"] for x in fl] == ["bis-1000", "ueber-1000"]
-    assert fl[0]["anlagen"] == {"wert": 3, "n": 3, "status": "zusammengelegt"} and fl[1]["anlagen"]["n"] == 4
+    assert [(x["klasse"], x["name"]) for x in fl] == [("bis-500", "bis 500 km"), ("ueber-1000", "über 1 000 km")]
+    assert [k.schluessel for k in gruppen.zusammengelegte_reihe(gruppen.FAHRLEISTUNG, (300,) * 3 + (1200,) * 4)][0] == "bis-1000"
+    assert fl[0]["anlagen"] == {"wert": 3, "n": 3, "status": "ok"} and fl[1]["anlagen"]["n"] == 4
     assert fl[0]["verbrauch_je_100km"]["n"] == 3 and fl[1]["verbrauch_je_100km"]["n"] == 3   # ohne Regel V
     gesamt = (await rufe("?z=gesamt", "emobilitaet")).json()
     assert gesamt["kennzahlen"]["verbrauch_je_100km"] is None and gesamt["nach_fahrleistung"]["klassen"][0]["verbrauch_je_100km"] is None

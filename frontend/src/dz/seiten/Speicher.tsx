@@ -86,7 +86,7 @@ function NachKapazitaet({ a, zu12 }: { a: SpeicherAntwort; zu12: () => void }) {
           </thead>
           <tbody>
             {n.klassen.map((k) => (
-              <tr key={k.klasse} className={k.klasse === n.markiert ? 'hervor' : undefined}>
+              <tr key={k.klasse} className={n.markiert.includes(k.klasse) ? 'hervor' : undefined}>
                 <td>{k.name}</td>
                 <td className="num"><WertZahl w={k.anlagen} format={(x) => zahl(x)} /></td>
                 <td className="num">{k.wirkungsgrad ? <LageZelle w={k.wirkungsgrad} format={proz} /> : '—'}</td>
@@ -112,14 +112,13 @@ function Kapazitaet({ a }: { a: SpeicherAntwort }) {
   return (
     <Flaeche klasse="p w1" titel="Kapazität" unter="Zahl der Anlagen je Klasse, kWh">
       <Saeulen
-        saeulen={v.klassen.map((k) => ({ schluessel: k.klasse, name: k.name.replace(' kWh', ''), w: k, markiert: k.klasse === v.markiert }))}
+        saeulen={v.klassen.map((k) => ({ schluessel: k.klasse, name: k.name.replace(' kWh', ''), w: k, markiert: v.markiert.includes(k.klasse) }))}
         format={(x) => anlagen(x)}
         anzahl
         beschreibung="Verteilung der Speicherkapazität"
       />
       <p className="fn">
-        Die Säulen zeigen alle Anlagen mit Speicher{v.markiert ? '; die gewählte Klasse ist hervorgehoben' : ''}. Eine Klasse
-        {' '}{ohneAnlage(a.kopf.mindestgruppe)} ist mit ihrem Nachbarn zusammengelegt.
+        Die Säulen zeigen alle Anlagen mit Speicher{v.markiert.length ? '; die gewählte Klasse ist hervorgehoben' : ''}.
       </p>
     </Flaeche>
   )
@@ -145,8 +144,8 @@ function AutarkieNachSpeicher({ a }: { a: SpeicherAntwort }) {
       </div>
       <Linie punkte={punkte} reihen={reihen} format={(x) => prozent(x, 1)} beschreibung={`Autarkie je Monat ${an.jahr} nach Speicher je kWp`} />
       <p className="fn">
-        Alle Anlagen, auch ohne Speicher; die Autarkie ist der Wert, den eedc je Monat sendet. Eine Klasse {ohneAnlage(m)} ist
-        mit ihrem Nachbarn zusammengelegt; ein Monat {ohneAnlage(m)} bleibt eine Lücke.
+        Alle Anlagen, auch ohne Speicher; die Autarkie ist der Wert, den eedc je Monat sendet. Eine Linie je Klasse mit
+        Anlagen; ein Monat {ohneAnlage(m)} bleibt eine Lücke.
       </p>
     </Flaeche>
   )

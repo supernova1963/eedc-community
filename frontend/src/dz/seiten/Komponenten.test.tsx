@@ -63,7 +63,13 @@ describe('Seite «Speicher»', () => {
     expect(text()).not.toMatch(VERBOTEN)
     expect(screen.getByRole('combobox', { name: 'Kapazität' })).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Region' })).toBeNull()
-    expect(flaeche('Autarkie im Jahresgang nach Speichergröße').textContent).toContain('ohne oder bis 0,7 kWh je kWp')
+    expect(flaeche('Autarkie im Jahresgang nach Speichergröße').textContent).toContain('über 0 bis 0,7 kWh je kWp')
+    // Feste Reihe der Kapazität (Schritt A6): sechs Plätze, zwei leer; die Tabelle nur mit Klassen mit Anlage.
+    expect(flaeche('Kapazität').querySelectorAll('.col')).toHaveLength(6)
+    expect(flaeche('Kapazität').querySelectorAll('.col.luecke')).toHaveLength(2)
+    expect(Array.from(flaeche('Wirkungsgrad und Zyklen nach Größe').querySelectorAll('tbody tr td:first-child'))
+      .map((x) => x.textContent)).toEqual(['bis 5 kWh', 'über 5 bis 8 kWh', 'über 8 bis 10 kWh', 'über 10 bis 15 kWh'])
+    expect(text()).not.toContain('zusammengelegt')
     expect(abrufe).toEqual(['/api/dz/speicher'])
   })
 
@@ -71,8 +77,9 @@ describe('Seite «Speicher»', () => {
     oeffnen('/speicher?z=12m&k=alle&w=luft_wasser', () => spKlasse)
     expect(await screen.findByText('Anlagen mit Speicher')).toBeInTheDocument()
     expect(abrufe).toEqual(['/api/dz/speicher?z=12m&k=alle'])
-    expect(flaeche('Wirkungsgrad und Zyklen nach Größe').querySelector('tr.hervor td')?.textContent).toBe('alle')
-    expect(document.querySelectorAll('[data-markiert="ja"]')).toHaveLength(1)
+    // Die Klasse «alle» der Filterzeile deckt jede Rohklasse: alle Zeilen und alle Säulen markiert.
+    expect(flaeche('Wirkungsgrad und Zyklen nach Größe').querySelectorAll('tr.hervor')).toHaveLength(4)
+    expect(document.querySelectorAll('[data-markiert="ja"]')).toHaveLength(6)
     expect(text()).toContain('Median der Anlagen mit jedem Monat des Zeitraums')
     expect(text()).toContain('Speicher · Kapazität alle')
   })

@@ -142,17 +142,17 @@
  "nach_kapazitaet": {
   "klassen": [
    {
-    "klasse": "alle",
-    "name": "alle",
+    "klasse": "bis-5",
+    "name": "bis 5 kWh",
     "anlagen": {
-     "wert": 14,
-     "n": 14,
-     "status": "zusammengelegt"
+     "wert": 2,
+     "n": 2,
+     "status": "ok"
     },
     "wirkungsgrad": {
      "wert": 86.5,
      "mittelwert": 86.5,
-     "n": 14,
+     "n": 2,
      "status": "ok",
      "q1": 83.2,
      "q3": 89.8
@@ -160,33 +160,153 @@
     "zyklen": {
      "wert": 103.8,
      "mittelwert": 103.8,
-     "n": 14,
+     "n": 2,
+     "status": "ok",
+     "q1": 99.9,
+     "q3": 107.7
+    }
+   },
+   {
+    "klasse": "5-8",
+    "name": "über 5 bis 8 kWh",
+    "anlagen": {
+     "wert": 3,
+     "n": 3,
+     "status": "ok"
+    },
+    "wirkungsgrad": {
+     "wert": 86.5,
+     "mittelwert": 86.5,
+     "n": 2,
+     "status": "ok",
+     "q1": 83.2,
+     "q3": 89.8
+    },
+    "zyklen": {
+     "wert": 103.8,
+     "mittelwert": 103.8,
+     "n": 3,
+     "status": "ok",
+     "q1": 99.9,
+     "q3": 107.7
+    }
+   },
+   {
+    "klasse": "8-10",
+    "name": "über 8 bis 10 kWh",
+    "anlagen": {
+     "wert": 5,
+     "n": 5,
+     "status": "ok"
+    },
+    "wirkungsgrad": {
+     "wert": 86.5,
+     "mittelwert": 86.5,
+     "n": 4,
+     "status": "ok",
+     "q1": 83.2,
+     "q3": 89.8
+    },
+    "zyklen": {
+     "wert": 103.8,
+     "mittelwert": 103.8,
+     "n": 5,
+     "status": "ok",
+     "q1": 99.9,
+     "q3": 107.7
+    }
+   },
+   {
+    "klasse": "10-15",
+    "name": "über 10 bis 15 kWh",
+    "anlagen": {
+     "wert": 4,
+     "n": 4,
+     "status": "ok"
+    },
+    "wirkungsgrad": {
+     "wert": 86.5,
+     "mittelwert": 86.5,
+     "n": 3,
+     "status": "ok",
+     "q1": 83.2,
+     "q3": 89.8
+    },
+    "zyklen": {
+     "wert": 103.8,
+     "mittelwert": 103.8,
+     "n": 4,
      "status": "ok",
      "q1": 99.9,
      "q3": 107.7
     }
    }
   ],
-  "markiert": "alle"
+  "markiert": [
+   "bis-5",
+   "5-8",
+   "8-10",
+   "10-15",
+   "15-20",
+   "ueber-20"
+  ]
  },
  "kapazitaet_verteilung": {
   "klassen": [
    {
-    "klasse": "alle",
-    "name": "alle",
-    "wert": 14,
-    "n": 14,
-    "status": "zusammengelegt"
+    "klasse": "bis-5",
+    "name": "bis 5 kWh",
+    "wert": 2,
+    "n": 2,
+    "status": "ok"
+   },
+   {
+    "klasse": "5-8",
+    "name": "über 5 bis 8 kWh",
+    "wert": 3,
+    "n": 3,
+    "status": "ok"
+   },
+   {
+    "klasse": "8-10",
+    "name": "über 8 bis 10 kWh",
+    "wert": 5,
+    "n": 5,
+    "status": "ok"
+   },
+   {
+    "klasse": "10-15",
+    "name": "über 10 bis 15 kWh",
+    "wert": 4,
+    "n": 4,
+    "status": "ok"
+   },
+   {
+    "klasse": "15-20",
+    "name": "über 15 bis 20 kWh",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "klasse": "ueber-20",
+    "name": "über 20 kWh",
+    "status": "unter_mindestgruppe"
    }
   ],
-  "markiert": "alle"
+  "markiert": [
+   "bis-5",
+   "5-8",
+   "8-10",
+   "10-15",
+   "15-20",
+   "ueber-20"
+  ]
  },
  "autarkie_nach_speicher": {
   "jahr": 2030,
   "linien": [
    {
-    "klasse": "ohne-0.7",
-    "name": "ohne oder bis 0,7 kWh je kWp",
+    "klasse": "0-0.7",
+    "name": "über 0 bis 0,7 kWh je kWp",
     "monate": [
      {
       "monat": "2030-01",
@@ -285,8 +405,8 @@
     ]
    },
    {
-    "klasse": "ueber-0.7",
-    "name": "über 0,7 kWh je kWp",
+    "klasse": "0.7-1.3",
+    "name": "über 0,7 bis 1,3 kWh je kWp",
     "monate": [
      {
       "monat": "2030-01",

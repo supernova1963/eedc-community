@@ -175,6 +175,8 @@ class Zaehler:
     stichprobe_jahresertrag: int = 0
     stichprobe_ertrag: int = 0
     optionen: int = 0
+    waehlbar: int = 0
+    waehlbar_aufrufe: int = 0
     #: Auswahlen je Zeitraum: Zahl der weggelassenen Merkmale bzw. «verbreitert» → Anzahl
     verteilung: dict = field(default_factory=dict)
 
@@ -237,17 +239,73 @@ def gruppe_pruefen(antwort: dict, auswahl: dict, d: Daten, e: Eigen, zaehlt: set
 
 
 def bloecke_pruefen(antwort: dict, auswahl: dict, lage: dict | None, fehler: list[str], c: Zaehler) -> None:
-    """Block ``null`` genau bei ausgeschlossenem Bauteil; gleich ``kurzkarten`` von «Lage», wenn es eine Lage-Auswahl ist."""
+    """Block ``null`` genau bei ausgeschlossenem Bauteil; die Anteil-Zeile eines gewählten und wirksamen Merkmals fehlt
+    (Schritt A6: Speicher gewählt, Wärmepumpe «ja», E-Auto gewählt), jede andere steht da; der Block gleich ``kurzkarten``
+    von «Lage» ohne die entfallene Zeile, wenn es eine Lage-Auswahl ist."""
     weg = {w["merkmal"] for w in antwort["gruppe"]["weggelassen"]}
     ls = antwort["leistung"]
-    soll_null = {"speicher": auswahl.get("sp") == "ohne" and "sp" not in weg,
-                 "waermepumpe": auswahl.get("wp") == "nein" and "wp" not in weg, "emobilitaet": False}
+    wirksam = {p: auswahl.get(p) for p in REIHENFOLGE if auswahl.get(p) is not None and p not in weg}
+    soll_null = {"speicher": wirksam.get("sp") == "ohne", "waermepumpe": wirksam.get("wp") == "nein",
+                 "emobilitaet": False}
+    entfaellt = {"speicher": ("anteil", "sp" in wirksam), "waermepumpe": ("anteil", wirksam.get("wp") == "ja"),
+                 "emobilitaet": ("anteil_eauto", "ea" in wirksam)}
     for block, null in soll_null.items():
         c.bloecke += 1
         if (ls[block] is None) != null:
             fehler.append(f"leistung.{block}: null={ls[block] is None}, erwartet null={null}")
-        elif lage is not None and ls[block] != lage["kurzkarten"][block]:
+            continue
+        if ls[block] is None:
+            continue
+        feld, soll_weg = entfaellt[block]
+        if (feld not in ls[block]) != soll_weg:
+            fehler.append(f"leistung.{block}.{feld}: entfallen={feld not in ls[block]}, erwartet {soll_weg}")
+        elif lage is not None and ls[block] != {k: v for k, v in lage["kurzkarten"][block].items()
+                                                if not (soll_weg and k == feld)}:
             fehler.append(f"leistung.{block}: nicht gleich kurzkarten von «Lage»")
+
+
+def _waehlbar_soll(param: str, wert: str, auswahl: dict, d: Daten, e: Eigen, zaehlt: set | None) -> bool:
+    """Eigene Zählung: mit den übrigen gewählten Merkmalen (wie gewählt) und diesem Wert in der gewählten Größenklasse
+    mindestens die Mindestgruppe zählender Anlagen — oder der gewählte Wert selbst."""
+    from dz import gruppen
+
+    g = auswahl.get("g") or e.vorgabe
+    if (param == "g" and wert == g) or (param != "g" and auswahl.get(param) == wert):
+        return True
+    merkmale = {p: auswahl[p] for p in REIHENFOLGE if auswahl.get(p) is not None}
+    klasse = next(k for k in e.groessen if k.schluessel == (wert if param == "g" else g))
+    if param != "g":
+        merkmale[param] = wert
+    return _n(_ids(d, merkmale, klasse.von, klasse.bis), zaehlt) >= gruppen.MINDESTGRUPPE
+
+
+def waehlbar_pruefen(antwort: dict, auswahl: dict, d: Daten, e: Eigen, zaehlt: set | None, fehler: list[str],
+                     c: Zaehler) -> None:
+    """Jeder Wert der Optionen: ``waehlbar`` gegen die eigene Zählung."""
+    for m in antwort["filter"]["optionen"]["merkmale"]:
+        for w in m["werte"]:
+            c.waehlbar += 1
+            if w.get("waehlbar") is not _waehlbar_soll(m["merkmal"], w["schluessel"], auswahl, d, e, zaehlt):
+                fehler.append(f"{m['merkmal']}={w['schluessel']}: waehlbar={w.get('waehlbar')} gegen eigene Zählung")
+
+
+async def waehlbar_aufrufen(client, basis: str, z: str | None, antwort: dict, auswahl: dict, param: str,
+                            fehler: list[str], c: Zaehler) -> None:
+    """Am Aufruf: ein als wählbar gemeldeter Wert ergibt eine Gruppe ohne Erweiterung, ein nicht wählbarer eine mit
+    Erweiterung (weggelassen oder verbreitert) — je ein Wert jeder Art des Merkmals ``param``, der nicht gewählt ist."""
+    m = next(x for x in antwort["filter"]["optionen"]["merkmale"] if x["merkmal"] == param)
+    gewaehlt = auswahl.get(param) or (antwort["filter"]["optionen"]["groesse_vorgabe"] if param == "g" else None)
+    for art in (True, False):
+        w = next((x for x in m["werte"] if x["waehlbar"] is art and x["schluessel"] != gewaehlt), None)
+        if w is None:
+            continue
+        params = {**({"z": z} if z else {}), **{k: v for k, v in auswahl.items() if v is not None},
+                  param: w["schluessel"]}
+        g = (await client.get(f"{basis}/rechner", params=params)).json()["gruppe"]
+        erweitert = bool(g["weggelassen"]) or g["groessenklasse"]["verbreitert"]
+        c.waehlbar_aufrufe += 1
+        if erweitert is art:
+            fehler.append(f"{param}={w['schluessel']}: waehlbar={art}, Aufruf erweitert={erweitert}")
 
 
 async def ertrag_sql(engine, ids: set, zr: dict) -> tuple[float | None, float | None, int]:
@@ -383,10 +441,13 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str) -> list[str]:
                     lage_cache[schluessel] = (await client.get(f"{basis}/lage", params=lp)).json()
                 lage = lage_cache[schluessel]
             bloecke_pruefen(antwort, auswahl, lage, fehler, c)
+            waehlbar_pruefen(antwort, auswahl, d, e, zaehlt, fehler, c)
             if i == 0:
                 optionen_pruefen(antwort, e, fehler, c)
             if i % STICHPROBE_JEDE == 0:
                 await stichprobe(antwort, ids, d, engine, fehler, c)
+                param = ("g", *REIHENFOLGE)[(i // STICHPROBE_JEDE) % 6]
+                await waehlbar_aufrufen(client, basis, z, antwort, auswahl, param, fehler, c)
             schluessel = "verbreitert" if antwort["gruppe"]["groessenklasse"]["verbreitert"] else len(weg)
             verteilung[schluessel] = verteilung.get(schluessel, 0) + 1
             art = "verbreitert" if antwort["gruppe"]["groessenklasse"]["verbreitert"] else ("weg" if weg else "")
@@ -405,7 +466,7 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str) -> list[str]:
     for x in nicht:
         if (await client.get(f"{basis}/rechner", params={"a": x})).status_code != 422:
             fehler.append(f"rechner a={x}: nicht wählbar, aber kein 422")
-    gegen = await _gegenproben(proben, d, e, engine)
+    gegen = await _gegenproben(proben, d, e, engine, client, basis)
     gesamt_fehler = [f"Gegenprobe Rechner «{n}»: der gestellte Fehler wird nicht erkannt" for n, an in gegen if not an]
     print(f"dz rechner: {c.antworten} Aufrufe ({len(voll)} Auswahlen mit Paaren für "
           f"{[z or 'Vorgabe' for z in zeitraeume if z in mit_paaren]}, {len(einzeln)} ohne Paare für "
@@ -413,7 +474,9 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str) -> list[str]:
           f"Zählung, {c.anlagenzahlen} Anlagenzahlen der Gruppe, {c.stufen} Stufen der Erweiterung, {c.verbreitert} "
           f"Verbreiterungen gegen die eigene Nachbildung, {c.bloecke} Blöcke ({len(lage_cache)} Aufrufe «Lage»), "
           f"Stichprobe {c.stichprobe_jahresertrag} Jahresertrag und {c.stichprobe_ertrag} Ertrag je kWp gegen den "
-          f"eigenen Weg, {len(nicht)} nicht wählbare Ausrichtungen 422; {time.monotonic() - beginn:.1f} s")
+          f"eigenen Weg, {c.waehlbar} Werte «wählbar» gegen die eigene Zählung, {c.waehlbar_aufrufe} davon am Aufruf "
+          f"(Stichprobe jede {STICHPROBE_JEDE}. Auswahl, je ein wählbarer und ein nicht wählbarer Wert eines Merkmals im "
+          f"Wechsel), {len(nicht)} nicht wählbare Ausrichtungen 422; {time.monotonic() - beginn:.1f} s")
     for z, v in c.verteilung.items():
         teile = " · ".join(f"{k} weggelassen {v[k]}" for k in range(6) if k in v)
         print(f"  Auswahlen {z}: {teile} · verbreitert {v.get('verbreitert', 0)}")
@@ -422,7 +485,7 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str) -> list[str]:
     return fehler + gesamt_fehler
 
 
-async def _gegenproben(proben: list, d: Daten, e: Eigen, engine) -> list[tuple[str, bool]]:
+async def _gegenproben(proben: list, d: Daten, e: Eigen, engine, client, basis: str) -> list[tuple[str, bool]]:
     from dz import gruppen
     from tools.dz_nachmessung import _form_pruefen, _nackt_pruefen
 
@@ -499,6 +562,30 @@ async def _gegenproben(proben: list, d: Daten, e: Eigen, engine) -> list[tuple[s
     s2 = copy.deepcopy(ant7)
     s2["leistung"]["ertrag_je_kwp"]["mittelwert"] += 0.1
     await probe("Stichprobe Ertrag je kWp", lambda f: stichprobe(s2, ids7, d, engine, f, Zaehler()))
+    # Schritt A6: Anteil-Zeile eines gewählten Merkmals, «wählbar» gegen die eigene Zählung und am Aufruf.
+    ant8, aw8, _, lg8 = erste(lambda a, w, z, l: w.get("sp") not in (None, "ohne") and a["leistung"]["speicher"]
+                              and "sp" not in {x["merkmal"] for x in a["gruppe"]["weggelassen"]})
+    b3 = copy.deepcopy(ant8)
+    b3["leistung"]["speicher"]["anteil"] = {"wert": 100.0, "n": 1, "status": "ok", "von": 1}
+    await probe("Anteil-Zeile entfällt bei gewähltem Speicher",
+                lambda f: nur(f, lambda f_: bloecke_pruefen(b3, aw8, None, f_, Zaehler())))
+    ant9, aw9, zt9, _ = erste(lambda a, w, z, l: any(not x["waehlbar"] for m in a["filter"]["optionen"]["merkmale"]
+                                                      for x in m["werte"]))
+    w9 = copy.deepcopy(ant9)
+    m9, x9 = next((m, x) for m in w9["filter"]["optionen"]["merkmale"] for x in m["werte"] if not x["waehlbar"])
+    x9["waehlbar"] = True
+    await probe("«wählbar» gegen die eigene Zählung",
+                lambda f: nur(f, lambda f_: waehlbar_pruefen(w9, aw9, d, e, zt9, f_, Zaehler())))
+    a9 = copy.deepcopy(ant9)
+    m9a = next(m for m in a9["filter"]["optionen"]["merkmale"] if m["merkmal"] == m9["merkmal"])
+    gewaehlt9 = aw9.get(m9["merkmal"]) or (a9["filter"]["optionen"]["groesse_vorgabe"] if m9["merkmal"] == "g" else None)
+    for x in m9a["werte"]:
+        if x["schluessel"] != gewaehlt9:
+            x["waehlbar"] = x["schluessel"] == x9["schluessel"]   # der nicht wählbare als wählbar, die übrigen als nicht
+    z9 = a9["filter"]["z"]
+    w9 = a9
+    await probe("«wählbar» am Aufruf", lambda f: waehlbar_aufrufen(client, basis, z9, w9, aw9, m9["merkmal"], f,
+                                                                   Zaehler()))
     o = copy.deepcopy(ant)
     o["filter"]["optionen"]["merkmale"][2]["werte"].pop()
     await probe("Optionen gegen eigene Zählung", lambda f: nur(f, lambda f_: optionen_pruefen(o, e, f_, Zaehler())))

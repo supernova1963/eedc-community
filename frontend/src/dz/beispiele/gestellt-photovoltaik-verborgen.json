@@ -107,6 +107,14 @@
    ]
   }
  },
+ "quelle": {
+  "name": "Deutscher Wetterdienst",
+  "lizenz": "CC BY 4.0",
+  "adresse": "https://opendata.dwd.de/climate_environment/CDC/regional_averages_DE/monthly/",
+  "stand": "2030-04-02",
+  "abgerufen": "2030-04-02T03:00:00+00:00",
+  "status": "ok"
+ },
  "kennzahlen": {
   "jahresertrag": {
    "lage": {
@@ -131,8 +139,53 @@
  "verteilung_jahresertrag": {
   "klassen": [
    {
-    "klasse": "alle",
-    "name": "alle",
+    "klasse": "bis-500",
+    "name": "bis 500 kWh/kWp",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "klasse": "500-600",
+    "name": "über 500 bis 600 kWh/kWp",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "klasse": "600-700",
+    "name": "über 600 bis 700 kWh/kWp",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "klasse": "700-800",
+    "name": "über 700 bis 800 kWh/kWp",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "klasse": "800-900",
+    "name": "über 800 bis 900 kWh/kWp",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "klasse": "900-1000",
+    "name": "über 900 bis 1 000 kWh/kWp",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "klasse": "1000-1100",
+    "name": "über 1 000 bis 1 100 kWh/kWp",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "klasse": "1100-1200",
+    "name": "über 1 100 bis 1 200 kWh/kWp",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "klasse": "1200-1300",
+    "name": "über 1 200 bis 1 300 kWh/kWp",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "klasse": "ueber-1300",
+    "name": "über 1 300 kWh/kWp",
     "status": "unter_mindestgruppe"
    }
   ]
@@ -371,34 +424,69 @@
  "anlagengroesse": {
   "klassen": [
    {
-    "klasse": "bis-7",
-    "name": "bis 7 kWp",
-    "wert": 1,
-    "n": 1,
-    "status": "zusammengelegt"
+    "klasse": "bis-2",
+    "name": "bis 2 kWp",
+    "status": "unter_mindestgruppe"
    },
    {
-    "klasse": "ueber-7",
-    "name": "über 7 kWp",
+    "klasse": "2-7",
+    "name": "über 2 bis 7 kWp",
     "wert": 1,
     "n": 1,
-    "status": "zusammengelegt"
+    "status": "ok"
+   },
+   {
+    "klasse": "7-10",
+    "name": "über 7 bis 10 kWp",
+    "wert": 1,
+    "n": 1,
+    "status": "ok"
+   },
+   {
+    "klasse": "10-15",
+    "name": "über 10 bis 15 kWp",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "klasse": "15-25",
+    "name": "über 15 bis 25 kWp",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "klasse": "25-30",
+    "name": "über 25 bis 30 kWp",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "klasse": "30-40",
+    "name": "über 30 bis 40 kWp",
+    "status": "unter_mindestgruppe"
+   },
+   {
+    "klasse": "ueber-40",
+    "name": "über 40 kWp",
+    "status": "unter_mindestgruppe"
    }
   ],
   "markiert": [
-   "ueber-7"
+   "25-30",
+   "30-40",
+   "ueber-40"
   ]
  },
- "nach_inbetriebnahme": [
-  {
-   "klasse": "alle",
-   "name": "alle",
-   "lage": {
-    "status": "unter_mindestgruppe"
-   },
-   "davon_hochgerechnet": {
-    "status": "unter_mindestgruppe"
-   }
+ "nach_inbetriebnahme": [],
+ "sonnenschein": {
+  "reihe": "Saarland",
+  "gemeinsam": false,
+  "ohne_reihe": false,
+  "jahr": 2030,
+  "sonnenjahr": {
+   "stunden": 144.5,
+   "mittel": 128,
+   "prozent": 113,
+   "monate_gezaehlt": 2,
+   "von": "2030-01",
+   "bis": "2030-02"
   }
- ]
+ }
 }

@@ -9,7 +9,7 @@ import { mitEinheit, zahl } from './format'
 import { Statusleiste } from './teile/Statusleiste'
 import type { Kopf, Wert } from './typen'
 import {
-  BALKONKRAFTWERK, GruppennameKontext, MindestgruppeKontext, WertText, WertZahl, abAnlagen, auswahlOhneWert, erweitertSatz, fussSatz,
+  BALKONKRAFTWERK, GruppennameKontext, MindestgruppeKontext, WertText, WertZahl, abAnlagen, auswahlOhneWert, fussSatz, grauSatz, nichtWaehlbarSatz, restfallZahl,
   meldeSatz, mindestensAnlagen, ohneAnlage, ohneDatenImZeitraum, wenigerAls,
 } from './wert'
 import beispiel from './beispiele/gestellt-lage-vorgabe.json'
@@ -102,11 +102,17 @@ describe('wert.tsx — die Sätze an einer Stelle (Schritt A5b): bei Mindestgrup
     expect(`Ausrichtungen ${ohneAnlage(1)} fehlen.`).toBe('Ausrichtungen ohne Anlage fehlen.')
     expect(fussSatz(1)).toBe('Jede Zahl nennt, auf wie vielen Anlagen sie beruht — manchmal ist es eine einzige. ')
     expect(auswahlOhneWert(1)).toBe('Keine Anlage mit dieser Auswahl')
-    expect(erweitertSatz(1)).toBe('Keine Anlage')
-    expect(erweitertSatz(1, false)).toBe('keine Anlage')
     expect(mindestensAnlagen(1)).toBe('mindestens einer Anlage')
     expect(abAnlagen(1)).toBe('ab einer Anlage')
     expect(meldeSatz(null, 1, 'November 2030')).toBe('Keine Anlage hat den November 2030 gemeldet')
+    // Rechner, Schritt A6: die Null im Restfall und die Sätze an grauen Knöpfen — bei eins «0», bei drei «weniger als 3».
+    expect(restfallZahl(1)).toBe('0')
+    expect(restfallZahl(3)).toBe('weniger als 3')
+    expect(nichtWaehlbarSatz(1, false)).toBe('Keine Anlage mit dieser Auswahl und Daten im Zeitraum')
+    expect(nichtWaehlbarSatz(1, true)).toBe('Keine Anlage mit dieser Auswahl')
+    expect(nichtWaehlbarSatz(3, false)).toBe('Weniger als 3 Anlagen mit dieser Auswahl und Daten im Zeitraum')
+    expect(grauSatz(1, false)).toBe('Grau ist, wozu es mit der übrigen Auswahl keine Anlage mit Daten im Zeitraum gibt.')
+    expect(grauSatz(3, true)).toBe('Grau ist, wozu es mit der übrigen Auswahl weniger als 3 Anlagen gibt.')
     expect(ohneDatenImZeitraum(1, 'im November 2030')).toBe('Keine Anlage dieser Auswahl hat Daten im November 2030.')
     expect(ohneDatenImZeitraum(3, 'im November 2030')).toBe('Weniger als 3 Anlagen dieser Auswahl haben Daten im November 2030.')
     const { probe } = mit(1, <Flaechen w={UNTER} />)
@@ -122,7 +128,6 @@ describe('wert.tsx — die Sätze an einer Stelle (Schritt A5b): bei Mindestgrup
     expect(fussSatz(3)).toBe('Jede gezeigte Zahl beruht auf mindestens 3 Anlagen. ')
     expect(fussSatz(null)).toBe('')
     expect(auswahlOhneWert(3)).toBe('Weniger als 3 Anlagen mit dieser Auswahl')
-    expect(erweitertSatz(3)).toBe('Zu wenige Anlagen')
     expect(mindestensAnlagen(3)).toBe('mindestens 3 Anlagen')
     expect(abAnlagen(2)).toBe('ab 2 Anlagen')
     expect(meldeSatz(null, 3, 'Mai 2030')).toBe('weniger als 3 Anlagen haben den Mai 2030 gemeldet')

@@ -83,3 +83,10 @@ export function anlagenWort(n: number): string {
 export function anlagen(n: number): string {
   return `${zahl(n)}${VOR_EINHEIT}${anlagenWort(n)}`
 }
+
+/** Zahl mit typografischem Minus («−1,2»); mit `plus` auch «+0,9» (Abweichung). «0,0» ohne Vorzeichen. */
+export function mitVorzeichen(x: number, stellen = 1, plus = true): string {
+  const t = zahl(Math.abs(x), stellen)
+  if (t === zahl(0, stellen)) return t
+  return x > 0 ? `${plus ? '+' : ''}${t}` : `−${t}`
+}

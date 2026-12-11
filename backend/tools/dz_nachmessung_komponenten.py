@@ -23,6 +23,8 @@ import copy
 import statistics
 from dataclasses import dataclass, field
 
+from tools.dz_nachmessung_seiten import ohne_zusammenlegung, rohklasse
+
 #: Stellen der Antwort je Kennzahl (Toleranz der Rundung).
 STELLEN = {"wg": 1, "zyklen": 1, "kap": 1, "sjk": 2, "az": 2, "strom": 0, "waerme": 0, "km": 0, "le": 0, "lw": 0,
            "pve": 1, "pvw": 1, "vb": 1, "lv": 0, "ej": 1, "autarkie": 1}
@@ -318,12 +320,20 @@ def speicher(antwort: dict, d: Daten, k_param, fehler: list[str], c: Zaehler) ->
     zeitlage(kz["zyklen"], d, "zyklen", ids, zr, "zyklen", fehler, c)
     summe(kz["geladen_kwh"], d, "ladung", ids, monate, "geladen_kwh", fehler, c)
     summe(kz["entladen_kwh"], d, "entladung", ids, monate, "entladen_kwh", fehler, c)
+    # Feste Reihe (Schritt A6): Säulen je Rohklasse, die Zeilen-Liste nur Rohklassen mit Anlage; eigene Einordnung.
+    roh = [reihe.spanne(i, i) for i in range(reihe.anzahl)]
+    je_roh = {i: [a.id for a in mit if rohklasse(reihe, a.speicher_kwh) == i] for i in range(reihe.anzahl)}
+    mit_anlage = [k for k in roh if je_roh[k.von]]
+    markiert = [] if gewaehlt is None else [roh[i].schluessel for i in range(gewaehlt.von, gewaehlt.bis + 1)]
     nk = antwort["nach_kapazitaet"]
-    if [x["klasse"] for x in nk["klassen"]] != [x.schluessel for x in klassen] or nk["markiert"] != k_param:
+    ohne_zusammenlegung(nk["klassen"], "nach_kapazitaet", fehler)
+    ohne_zusammenlegung(antwort["kapazitaet_verteilung"]["klassen"], "kapazitaet_verteilung", fehler)
+    if [x["klasse"] for x in nk["klassen"]] != [x.schluessel for x in mit_anlage] or nk["markiert"] != markiert \
+            or antwort["kapazitaet_verteilung"]["markiert"] != markiert:
         fehler.append("nach_kapazitaet: Klassen oder Markierung")
     else:
-        for zeile, kl in zip(nk["klassen"], klassen):
-            kids = [a.id for a in mit if in_k(a, kl)]
+        for zeile, kl in zip(nk["klassen"], mit_anlage):
+            kids = je_roh[kl.von]
             anzahl(zeile["anlagen"], len(kids), f"nach_kapazitaet.{kl.schluessel}", fehler, c)
             if zr["art"] == "gesamt":
                 if zeile["wirkungsgrad"] is not None or zeile["zyklen"] is not None:
@@ -332,18 +342,21 @@ def speicher(antwort: dict, d: Daten, k_param, fehler: list[str], c: Zaehler) ->
             lage(zeile["wirkungsgrad"], list(werte(d, "wg", kids, monate).values()), 1, f"nach_kapazitaet.{kl.schluessel}.wg", fehler, c)
             band_pruefen(zeile["wirkungsgrad"], f"nach_kapazitaet.{kl.schluessel}.wg", fehler, c)
             lage(zeile["zyklen"], list(werte(d, "zyklen", kids, monate).values()), 1, f"nach_kapazitaet.{kl.schluessel}.zyklen", fehler, c)
-    for zeile, kl in zip(antwort["kapazitaet_verteilung"]["klassen"], klassen):
-        anzahl(zeile, sum(1 for a in mit if in_k(a, kl)), f"kapazitaet_verteilung.{kl.schluessel}", fehler, c)
+    if [x["klasse"] for x in antwort["kapazitaet_verteilung"]["klassen"]] != [k.schluessel for k in roh]:
+        fehler.append("kapazitaet_verteilung: Plätze gegen die eigene feste Reihe")
+    for zeile, kl in zip(antwort["kapazitaet_verteilung"]["klassen"], roh):
+        anzahl(zeile, len(je_roh[kl.von]), f"kapazitaet_verteilung.{kl.schluessel}", fehler, c)
     an = antwort["autarkie_nach_speicher"]
     if an is not None:
         sjk = gruppen.SPEICHER_JE_KWP
         merkmal = {a.id: (a.speicher_kwh / a.kwp if a.speicher and a.kwp and a.kwp > 0 else 0.0) for a in d.anlagen.values()}
-        lk = gruppen.zusammengelegte_reihe(sjk, merkmal.values())
+        lk = [sjk.spanne(i, i) for i in range(sjk.anzahl) if any(rohklasse(sjk, w) == i for w in merkmal.values())]
+        ohne_zusammenlegung(an["linien"], "autarkie_nach_speicher", fehler)
         if [x["klasse"] for x in an["linien"]] != [x.schluessel for x in lk]:
-            fehler.append("autarkie_nach_speicher: Linien gegen eigene Zusammenlegung")
+            fehler.append("autarkie_nach_speicher: Linien gegen die eigene feste Reihe")
         else:
             for linie, kl in zip(an["linien"], lk):
-                kids = {aid for aid, w in merkmal.items() if kl.enthaelt(sjk.index(w))}
+                kids = {aid for aid, w in merkmal.items() if rohklasse(sjk, w) == kl.von}
                 for e in linie["monate"]:
                     m = _m(e["monat"])
                     eigene = [d.z[(aid, m)]["autarkie"] for aid in d.je_monat.get(m, [])
@@ -438,13 +451,15 @@ def emobilitaet(antwort: dict, d: Daten, fehler: list[str], c: Zaehler, alle_mon
         km = [d.z[(aid, m)]["km"] for m in alle_monate if (aid, m) in d.z and _pos(d.z[(aid, m)]["km"])]
         if km:
             merkmal[aid] = statistics.fmean(km)
-    klassen = gruppen.zusammengelegte_reihe(reihe, merkmal.values())
+    klassen = [reihe.spanne(i, i) for i in range(reihe.anzahl)
+               if any(rohklasse(reihe, w) == i for w in merkmal.values())]   # Zeilen-Liste der festen Reihe (A6)
     nf = antwort["nach_fahrleistung"]["klassen"]
+    ohne_zusammenlegung(nf, "nach_fahrleistung", fehler)
     if [x["klasse"] for x in nf] != [x.schluessel for x in klassen]:
-        fehler.append("nach_fahrleistung: Klassen gegen eigene Zusammenlegung")
+        fehler.append("nach_fahrleistung: Klassen gegen die eigene feste Reihe")
     else:
         for zeile, kl in zip(nf, klassen):
-            kids = [aid for aid, w in merkmal.items() if kl.enthaelt(reihe.index(w))]
+            kids = [aid for aid, w in merkmal.items() if rohklasse(reihe, w) == kl.von]
             anzahl(zeile["anlagen"], len(kids), f"nach_fahrleistung.{kl.schluessel}", fehler, c)
             if zr["art"] == "gesamt":
                 continue
@@ -725,6 +740,17 @@ def _gegenproben(antworten: dict, d: Daten, e, lage0: dict, regionen_reihe) -> l
     x["nach_kapazitaet"]["klassen"][0]["anlagen"]["n"] += 1
     probe("Anlagenzahl Speicher", lambda f: speicher(x, d, None, f, Zaehler()))
     x = copy.deepcopy(sp)
+    leer = [i for i, z_ in enumerate(x["kapazitaet_verteilung"]["klassen"]) if "n" not in z_]
+    del x["kapazitaet_verteilung"]["klassen"][leer[0] if leer else -1]
+    probe("feste Reihe Kapazität: Platz fehlt", lambda f: speicher(x, d, None, f, Zaehler()))
+    x = copy.deepcopy(sp)
+    x["nach_kapazitaet"]["klassen"].append({"klasse": "alle", "name": "alle", "anlagen": {"status": "unter_mindestgruppe"},
+                                            "wirkungsgrad": None, "zyklen": None})
+    probe("Zeilen-Liste Kapazität: Zeile «alle»", lambda f: speicher(x, d, None, f, Zaehler()))
+    x = copy.deepcopy(sp)
+    x["nach_kapazitaet"]["markiert"] = ["bis-5"]
+    probe("Markierung Kapazität", lambda f: speicher(x, d, None, f, Zaehler()))
+    x = copy.deepcopy(sp)
     x["kennzahlen"]["wirkungsgrad"]["zeitraum"]["wert"] += 1.0
     probe("Median Wirkungsgrad gegen eigene Rechnung", lambda f: speicher(x, d, None, f, Zaehler()))
     x = copy.deepcopy(sp)
@@ -760,6 +786,12 @@ def _gegenproben(antworten: dict, d: Daten, e, lage0: dict, regionen_reihe) -> l
     x = copy.deepcopy(em)
     x["nach_fahrleistung"]["klassen"][-1]["anlagen"]["n"] += 1
     probe("Anlagenzahl Fahrleistung", lambda f: emobilitaet(x, d, f, Zaehler(), sorted(d.je_monat)))
+    x = copy.deepcopy(em)
+    vorhanden = {z_["klasse"] for z_ in x["nach_fahrleistung"]["klassen"]}
+    leer = next((k for k in ("bis-500", "500-1000", "ueber-1000") if k not in vorhanden), "alle")
+    x["nach_fahrleistung"]["klassen"].append({"klasse": leer, "name": leer, "anlagen": {"status": "unter_mindestgruppe"},
+                                              "pv_anteil_eauto": None, "verbrauch_je_100km": None})
+    probe("Zeilen-Liste Fahrleistung: leere Zeile", lambda f: emobilitaet(x, d, f, Zaehler(), sorted(d.je_monat)))
     x = copy.deepcopy(lage0)
     x["kurzkarten"]["speicher"]["anteil"]["n"] += 1
     probe("Anlagenzahl Kurzkarte", lambda f: kurzkarten(x, d, None, regionen_reihe, f, Zaehler()))

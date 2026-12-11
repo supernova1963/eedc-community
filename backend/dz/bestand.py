@@ -60,6 +60,8 @@ class AnlageZeile:
     wp_art: str | None = None
     #: ``keine`` · ``aktiv`` · ``passiv``; ``None`` Altbestand (zählt nicht als passiv).
     kuehlung_art: str | None = None
+    #: Jahres-Soll der Anlage (PVGIS, von eedc gesendet; ``None`` ohne Angabe) — Schritt A6, Hochrechnung des Jahres.
+    soll_jahr_kwh: float | None = None
 
 
 @dataclass(frozen=True)
@@ -141,7 +143,7 @@ async def _laden(db: AsyncSession) -> Bestand:
             hat_speicher=a.speicher_kwh is not None and a.speicher_kwh > 0,
             hat_waermepumpe=bool(a.hat_waermepumpe), hat_eauto=bool(a.hat_eauto),
             hat_wallbox=bool(a.hat_wallbox), hat_balkonkraftwerk=bool(a.hat_balkonkraftwerk),
-            wp_art=a.wp_art, kuehlung_art=a.kuehlung_art,
+            wp_art=a.wp_art, kuehlung_art=a.kuehlung_art, soll_jahr_kwh=a.soll_jahr_kwh,
         )
         for a in anlagen_orm
     }

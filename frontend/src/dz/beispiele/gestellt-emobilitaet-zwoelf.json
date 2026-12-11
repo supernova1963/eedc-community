@@ -194,17 +194,17 @@
  "nach_fahrleistung": {
   "klassen": [
    {
-    "klasse": "alle",
-    "name": "alle",
+    "klasse": "bis-500",
+    "name": "bis 500 km",
     "anlagen": {
-     "wert": 5,
-     "n": 5,
-     "status": "zusammengelegt"
+     "wert": 3,
+     "n": 3,
+     "status": "ok"
     },
     "pv_anteil_eauto": {
      "wert": 20.8,
      "mittelwert": 21.1,
-     "n": 5,
+     "n": 3,
      "status": "ok",
      "q1": 19.2,
      "q3": 22.7
@@ -212,7 +212,32 @@
     "verbrauch_je_100km": {
      "wert": 24.0,
      "mittelwert": 24.0,
-     "n": 5,
+     "n": 3,
+     "status": "ok",
+     "q1": 22.0,
+     "q3": 26.0
+    }
+   },
+   {
+    "klasse": "500-1000",
+    "name": "über 500 bis 1 000 km",
+    "anlagen": {
+     "wert": 2,
+     "n": 2,
+     "status": "ok"
+    },
+    "pv_anteil_eauto": {
+     "wert": 20.8,
+     "mittelwert": 21.1,
+     "n": 2,
+     "status": "ok",
+     "q1": 19.2,
+     "q3": 22.7
+    },
+    "verbrauch_je_100km": {
+     "wert": 24.0,
+     "mittelwert": 24.0,
+     "n": 2,
      "status": "ok",
      "q1": 22.0,
      "q3": 26.0

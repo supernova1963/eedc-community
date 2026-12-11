@@ -6,6 +6,10 @@ Seit Schritt A5 stehen hier auch die Lagen, die «Lage» bzw. «Photovoltaik» u
 zeigen (aus den Routen-Dateien gehoben, nicht abgeschrieben): die Monatszahl (:func:`monatszahl`), der Ertrag je kWp
 je Monat eines Jahres (:func:`ertrag_je_kwp_je_monat`) und der Jahresertrag mit der Zahl der hochgerechneten Anlagen
 (:func:`jahresertrag_je_anlage`, :func:`lage_mit_hochrechnung`).
+
+Seit Schritt A6 auch «Ertrag gegen Soll» je Anlage (:func:`quote_je_anlage`) und die Monate eines Jahres bis zum Ende
+(:func:`monate_bis`) — «Photovoltaik» und «Prognose und Wetter im Rückblick» rufen dieselben (aus
+``api/dz_photovoltaik.py`` gehoben, nicht abgeschrieben).
 """
 
 from __future__ import annotations
@@ -16,7 +20,7 @@ from typing import Iterable
 from dz import antwort, gruppen
 from dz.bestand import Bestand, Monat
 from dz.filter import ART_GESAMT, ART_MONAT, Filter, Optionen, Zeitraum, waehlbare_werte
-from dz.kennzahlen import je_kwp
+from dz.kennzahlen import je_kwp, quote_gegen_soll
 from schemas import AnlageSubmitInput
 
 #: Werteliste der Ausrichtung in der Reihenfolge aus ``schemas.py`` (Gleichstand der häufigsten: die erste).
@@ -159,3 +163,23 @@ def lage_mit_hochrechnung(werte: list[tuple[float, bool]], status: str = gruppen
     """Lage des Jahresertrags und die Zahl der hochgerechneten Anlagen darunter."""
     return {"lage": antwort.verteilung([w for w, _ in werte], status, stellen=0),
             "davon_hochgerechnet": antwort.anzahl(sum(1 for _, h in werte if h))}
+
+
+# ── Gehoben in Schritt A6 (vorher in ``api/dz_photovoltaik.py``) ──────────────────────────────────────────────
+
+
+def monate_bis(jahr: int | None, ende: Monat | None) -> list[Monat]:
+    """Die Monate des Jahres bis zum Ende (§2 Regel 11)."""
+    if jahr is None or ende is None:
+        return []
+    return [(jahr, m) for m in range(1, 13) if (jahr, m) <= ende]
+
+
+def quote_je_anlage(bestand: Bestand, aid: int, monate: list[Monat]) -> float | None:
+    """Quote über die Monate: Σ Ertrag ÷ Σ Soll — nur mit Ertrag und Soll über null in jedem Monat (§2 Regel 11)."""
+    zeilen = bestand.je_anlage.get(aid, {})
+    teile = [zeilen.get(m) for m in monate]
+    if not monate or any(z is None or z.ertrag_kwh is None or not z.soll_ertrag_kwh or z.soll_ertrag_kwh <= 0
+                         for z in teile):
+        return None
+    return quote_gegen_soll(sum(z.ertrag_kwh for z in teile), sum(z.soll_ertrag_kwh for z in teile))

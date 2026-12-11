@@ -147,13 +147,16 @@ def _verbreitung_nach_region(bestand: Bestand, opt: Optionen) -> dict:
     return {"regionen": zeilen, "uebrige": uebrige, "regionen_ohne_wert": ohne_wert}
 
 
-def _nach_groesse(bestand: Bestand, klassen: list[gruppen.Klasse], gewaehlt: gruppen.Klasse | None) -> dict:
+def _nach_groesse(bestand: Bestand, gewaehlt: gruppen.Klasse | None) -> dict:
+    """Geräte je Klasse der festen Reihe ``gruppen.BALKONKRAFTWERK`` (eine Klasse ohne Gerät ist ein leerer Platz);
+    ``markiert`` nennt die Rohklassen der gewählten Klasse ``b``."""
     mit = [a for a in bestand.anlagen.values() if a.hat_balkonkraftwerk]
+    reihe = gruppen.BALKONKRAFTWERK
     return {
-        "klassen": [{"klasse": k.schluessel, "name": k.name,
-                     **antwort.anzahl(sum(1 for a in mit if _in_klasse(a, k)), k.status)} for k in klassen],
+        "klassen": [{"klasse": k.schluessel, "name": k.name, **antwort.anzahl(len(ids), k.status)}
+                    for k, ids in gruppen.feste_reihe(reihe, {a.id: a.bkw_wp for a in mit if _modul_kwp(a) is not None})],
         "ohne_angabe": antwort.anzahl(sum(1 for a in mit if _modul_kwp(a) is None)),
-        "markiert": gewaehlt.schluessel if gewaehlt else None,
+        "markiert": [] if gewaehlt is None else gruppen.rohschluessel(reihe, gewaehlt),
     }
 
 
@@ -193,6 +196,6 @@ async def get_balkonkraftwerk(
         "erzeugung_je_monat": _erzeugung_je_monat(bestand, zr, gruppe_ids),
         "balkon_gegen_dach": _balkon_gegen_dach(bestand, zr, gruppe_ids),
         "verbreitung_nach_region": _verbreitung_nach_region(bestand, opt),
-        "nach_groesse": _nach_groesse(bestand, klassen, klasse),
+        "nach_groesse": _nach_groesse(bestand, klasse),
         "allein_oder_zusaetzlich": _allein_oder_zusaetzlich(bestand, gruppe_ids),
     }

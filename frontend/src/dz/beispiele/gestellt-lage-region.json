@@ -123,6 +123,14 @@
    ]
   }
  },
+ "quelle": {
+  "name": "Deutscher Wetterdienst",
+  "lizenz": "CC BY 4.0",
+  "adresse": "https://opendata.dwd.de/climate_environment/CDC/regional_averages_DE/monthly/",
+  "stand": "2030-04-02",
+  "abgerufen": "2030-04-02T03:00:00+00:00",
+  "status": "ok"
+ },
  "monatszahl": {
   "ertrag_je_kwp": {
    "zeitraum": {
@@ -725,6 +733,226 @@
    "verbrauch_je_100km": {
     "status": "unter_mindestgruppe"
    }
+  }
+ },
+ "sonnenschein": {
+  "regionen": [
+   {
+    "region": "BB",
+    "reihe": "Brandenburg",
+    "gemeinsam": false,
+    "sonnenschein": {
+     "stunden": 1649.0,
+     "mittel": 1637,
+     "prozent": 101,
+     "monate_gezaehlt": 12,
+     "von": "2029-03",
+     "bis": "2030-02"
+    }
+   },
+   {
+    "region": "BE",
+    "reihe": "Brandenburg/Berlin",
+    "gemeinsam": true,
+    "sonnenschein": {
+     "stunden": 1679.5,
+     "mittel": 1673,
+     "prozent": 100,
+     "monate_gezaehlt": 12,
+     "von": "2029-03",
+     "bis": "2030-02"
+    }
+   },
+   {
+    "region": "BW",
+    "reihe": "Baden-Wuerttemberg",
+    "gemeinsam": false,
+    "sonnenschein": {
+     "stunden": 1565.0,
+     "mittel": 1565,
+     "prozent": 100,
+     "monate_gezaehlt": 12,
+     "von": "2029-03",
+     "bis": "2030-02"
+    }
+   },
+   {
+    "region": "BY",
+    "reihe": "Bayern",
+    "gemeinsam": false,
+    "sonnenschein": {
+     "stunden": 1605.0,
+     "mittel": 1601,
+     "prozent": 100,
+     "monate_gezaehlt": 12,
+     "von": "2029-03",
+     "bis": "2030-02"
+    }
+   },
+   {
+    "region": "HB",
+    "reihe": "Niedersachsen/Hamburg/Bremen",
+    "gemeinsam": true,
+    "sonnenschein": {
+     "stunden": 1676.5,
+     "mittel": 1673,
+     "prozent": 100,
+     "monate_gezaehlt": 12,
+     "von": "2029-03",
+     "bis": "2030-02"
+    }
+   },
+   {
+    "region": "HE",
+    "reihe": "Hessen",
+    "gemeinsam": false,
+    "sonnenschein": {
+     "stunden": 1549.0,
+     "mittel": 1565,
+     "prozent": 99,
+     "monate_gezaehlt": 12,
+     "von": "2029-03",
+     "bis": "2030-02"
+    }
+   },
+   {
+    "region": "HH",
+    "reihe": "Niedersachsen/Hamburg/Bremen",
+    "gemeinsam": true,
+    "sonnenschein": {
+     "stunden": 1676.5,
+     "mittel": 1673,
+     "prozent": 100,
+     "monate_gezaehlt": 12,
+     "von": "2029-03",
+     "bis": "2030-02"
+    }
+   },
+   {
+    "region": "MV",
+    "reihe": "Mecklenburg-Vorpommern",
+    "gemeinsam": false,
+    "sonnenschein": {
+     "stunden": 1591.5,
+     "mittel": 1601,
+     "prozent": 99,
+     "monate_gezaehlt": 12,
+     "von": "2029-03",
+     "bis": "2030-02"
+    }
+   },
+   {
+    "region": "NI",
+    "reihe": "Niedersachsen",
+    "gemeinsam": false,
+    "sonnenschein": {
+     "stunden": 1636.0,
+     "mittel": 1637,
+     "prozent": 100,
+     "monate_gezaehlt": 12,
+     "von": "2029-03",
+     "bis": "2030-02"
+    }
+   },
+   {
+    "region": "NW",
+    "reihe": "Nordrhein-Westfalen",
+    "gemeinsam": false,
+    "sonnenschein": {
+     "stunden": 1723.0,
+     "mittel": 1709,
+     "prozent": 101,
+     "monate_gezaehlt": 12,
+     "von": "2029-03",
+     "bis": "2030-02"
+    }
+   },
+   {
+    "region": "RP",
+    "reihe": "Rheinland-Pfalz",
+    "gemeinsam": false,
+    "sonnenschein": {
+     "stunden": 1569.5,
+     "mittel": 1565,
+     "prozent": 100,
+     "monate_gezaehlt": 12,
+     "von": "2029-03",
+     "bis": "2030-02"
+    }
+   },
+   {
+    "region": "SH",
+    "reihe": "Schleswig-Holstein",
+    "gemeinsam": false,
+    "sonnenschein": {
+     "stunden": 1707.5,
+     "mittel": 1709,
+     "prozent": 100,
+     "monate_gezaehlt": 12,
+     "von": "2029-03",
+     "bis": "2030-02"
+    }
+   },
+   {
+    "region": "SL",
+    "reihe": "Saarland",
+    "gemeinsam": false,
+    "sonnenschein": {
+     "stunden": 1608.5,
+     "mittel": 1601,
+     "prozent": 100,
+     "monate_gezaehlt": 12,
+     "von": "2029-03",
+     "bis": "2030-02"
+    }
+   },
+   {
+    "region": "SN",
+    "reihe": "Sachsen",
+    "gemeinsam": false,
+    "sonnenschein": {
+     "stunden": 1619.0,
+     "mittel": 1637,
+     "prozent": 99,
+     "monate_gezaehlt": 12,
+     "von": "2029-03",
+     "bis": "2030-02"
+    }
+   },
+   {
+    "region": "ST",
+    "reihe": "Sachsen-Anhalt",
+    "gemeinsam": false,
+    "sonnenschein": {
+     "stunden": 1661.5,
+     "mittel": 1673,
+     "prozent": 99,
+     "monate_gezaehlt": 12,
+     "von": "2029-03",
+     "bis": "2030-02"
+    }
+   },
+   {
+    "region": "TH",
+    "reihe": "Thueringen",
+    "gemeinsam": false,
+    "sonnenschein": {
+     "stunden": 1568.0,
+     "mittel": 1565,
+     "prozent": 100,
+     "monate_gezaehlt": 12,
+     "von": "2029-03",
+     "bis": "2030-02"
+    }
+   }
+  ],
+  "deutschland": {
+   "stunden": 1717.5,
+   "mittel": 1709,
+   "prozent": 100,
+   "monate_gezaehlt": 12,
+   "von": "2029-03",
+   "bis": "2030-02"
   }
  }
 }

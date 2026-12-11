@@ -29,7 +29,7 @@ import pytest_asyncio
 from fastapi import FastAPI
 
 from core.database import get_db
-from dz import bestand
+from dz import bestand, gruppen
 from dz.vorschau import richte_vorschau_ein
 from models import Anlage, Monatswert
 
@@ -524,8 +524,9 @@ def _t(m: tuple[int, int]) -> str:
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("schwellen_drei_fuenf")
 async def test_photovoltaik_flaechen(db, rufe):
-    """Photovoltaik: Säulen folgen dem Filter und werden zusammengelegt · Ausrichtung bei zwei und drei Anlagen · Quote
-    nur mit Soll über null · Jahres-Quote nur mit jedem Monat · Inbetriebnahme-Jahre zusammengelegt · kein «max»/«min».
+    """Photovoltaik: Säulen folgen dem Filter und zeigen die feste Reihe mit leeren Plätzen · Ausrichtung bei zwei und
+    drei Anlagen · Quote nur mit Soll über null · Jahres-Quote nur mit jedem Monat · Inbetriebnahme je Jahr mit Anlage ·
+    kein «max»/«min».
 
     Jahresertrag = 12 Monate Ertrag ÷ kWp (``core/spez_ertrag``, gemessen). Welt: NW 4 × 960 (süd, 2021, Quote 100) und
     1 × 1 200 (ost, 2022, Quote 125); HE 2 × 660 (süd-west, 2025, Quote 110) und 1 × 660 (ost, 2025, Soll 0 im jüngsten
@@ -557,11 +558,21 @@ async def test_photovoltaik_flaechen(db, rufe):
     assert kz["jahresertrag"]["davon_hochgerechnet"] == {"status": "unter_mindestgruppe"}   # null hochgerechnet
     assert kz["haeufigste_ausrichtung"] == {"wert": 4, "n": 4, "status": "ok", "ausrichtung": "süd"}
     assert kz["bester_monat"]["monat"][:4] == str(m12[-1][0]) and kz["bester_monat"]["n"] == 9
-    # Säulen ohne Filter: «bis 900» (3) und «über 900» (6); mit r=NW eine Säule «alle» (5) — sie folgen dem Filter.
-    saeulen = [(k["klasse"], k["n"], k["status"]) for k in pv["verteilung_jahresertrag"]["klassen"]]
-    assert saeulen == [("bis-900", 3, "zusammengelegt"), ("ueber-900", 6, "zusammengelegt")]
+    # Säulen: die feste Reihe mit zehn Plätzen (Gernot 11.12.2026: «Nicht mehr zusammenlegen») — 660 (3), 960 (5),
+    # 1 200 (1, unter der Schwelle drei ohne Zahl), die übrigen Plätze leer; sie folgen dem Filter (r=NW: 4 × 960 und
+    # 1 × 1 200), nichts heißt «alle».
+    def saeulen(antwort: dict) -> list:
+        return [(k["klasse"], k.get("n")) for k in antwort["verteilung_jahresertrag"]["klassen"]]
+
+    leer = ["bis-500", "500-600", "700-800", "800-900", "1000-1100", "1200-1300", "ueber-1300"]
+    assert [k for k, _ in saeulen(pv)] == ["bis-500", "500-600", "600-700", "700-800", "800-900", "900-1000",
+                                           "1000-1100", "1100-1200", "1200-1300", "ueber-1300"]
+    assert dict(saeulen(pv)) == {**dict.fromkeys(leer), "600-700": 3, "900-1000": 5, "1100-1200": None}
+    assert {k["status"] for k in pv["verteilung_jahresertrag"]["klassen"]} == {"ok", "unter_mindestgruppe"}
     nw = (await rufe("?r=NW", "photovoltaik")).json()
-    assert [(k["klasse"], k["n"]) for k in nw["verteilung_jahresertrag"]["klassen"]] == [("alle", 5)]
+    assert dict(saeulen(nw)) == {**dict.fromkeys(leer), "600-700": None, "900-1000": 4, "1100-1200": None}
+    # Gegenprobe: an derselben Menge zusammengelegt hieße die einzige Säule «alle».
+    assert [k.schluessel for k in gruppen.zusammengelegte_reihe(gruppen.JAHRESERTRAG, (960,) * 4 + (1200,))] == ["alle"]
     # Ausrichtung: «ost» hat zwei Anlagen — die Zeile ist verborgen; mit der dritten erscheint sie.
     zeilen = {z["ausrichtung"]: z for z in pv["nach_ausrichtung"]}
     assert list(zeilen)[:3] == ["süd", "süd-ost", "süd-west"] and len(zeilen) == 11   # Reihenfolge aus schemas.py
@@ -577,14 +588,21 @@ async def test_photovoltaik_flaechen(db, rufe):
     jahr = next(j for j in soll["jahre"] if j["jahr"] == m12[-1][0])
     assert (jahr["bis"], jahr["n"], jahr["wert"]) == (_t(m12[-1]), 7, 100.0)
     assert soll["bester_monat"]["monat"][:4] == str(m12[-1][0])
-    # Inbetriebnahme: 2010 … 2025, zusammengelegt an den neun Anlagen — «bis 2021» (5) und «ab 2022» (4).
-    assert [(z["klasse"], z["name"], z["lage"]["n"]) for z in pv["nach_inbetriebnahme"]] == [
-        ("bis-2021", "bis 2021", 5), ("ab-2022", "ab 2022", 4)]
-    # Anlagengröße: ohne g keine Markierung; mit g die Säulen der gewählten Klasse.
+    # Inbetriebnahme: Zeilen-Liste — je Jahr mit Anlage eine Zeile mit dem Jahr als Namen, kein leeres Jahr
+    # (2011 … 2020, 2023, 2024 fehlen), nichts zusammengelegt; 2010 und 2022 mit je einer Anlage ohne Zahl.
+    assert [(z["klasse"], z["name"], z["lage"].get("n")) for z in pv["nach_inbetriebnahme"]] == [
+        ("2010", "2010", None), ("2021", "2021", 4), ("2022", "2022", None), ("2025", "2025", 3)]
+    # Anlagengröße: feste Reihe mit acht Plätzen; ohne g keine Markierung; mit g die Plätze der gewählten Klasse
+    # (die Filterzeile legt zusammen: «bis 10 kWp» deckt drei Rohklassen).
+    groessen = [(k["klasse"], k.get("n")) for k in pv["anlagengroesse"]["klassen"]]
+    assert groessen == [("bis-2", None), ("2-7", None), ("7-10", 5), ("10-15", None), ("15-25", 3), ("25-30", None),
+                        ("30-40", None), ("ueber-40", None)]
     assert pv["anlagengroesse"]["markiert"] == []
     klasse = pv["filter"]["optionen"]["groessen"][0]["g"]
+    assert klasse == "bis-10"
     mit_g = (await rufe(f"?g={klasse}", "photovoltaik")).json()
-    assert mit_g["anlagengroesse"]["markiert"] and mit_g["anlagengroesse"]["klassen"] == pv["anlagengroesse"]["klassen"]
+    assert mit_g["anlagengroesse"]["markiert"] == ["bis-2", "2-7", "7-10"]
+    assert mit_g["anlagengroesse"]["klassen"] == pv["anlagengroesse"]["klassen"]
     # Gegenprobe Ausrichtung: mit der dritten «ost»-Anlage ist die Zeile gezeigt.
     await _anlage(db, region="NW", kwp=10.0, ausrichtung="ost", installation_jahr=2022, monate=monate(1000.0, 800.0))
     ost = {z["ausrichtung"]: z for z in (await rufe("", "photovoltaik")).json()["nach_ausrichtung"]}["ost"]
@@ -656,7 +674,10 @@ async def test_balkonkraftwerk_flaechen(db, rufe):
     # Teil 1 von A4: die Zahl der Regionen ohne Wert (eine Region, nicht ihre zwei Geräte); «übrige» gibt es hier nicht.
     assert a["verbreitung_nach_region"]["regionen_ohne_wert"] == 1 and a["verbreitung_nach_region"]["uebrige"] is None
     # Nach Größe und «nur Balkonkraftwerk» am Grenzfall (0,9 kWp bei 850 Wp ist zusätzlich).
-    assert [(k["klasse"], k["n"]) for k in a["nach_groesse"]["klassen"]] == [("bis-800", 7), ("ueber-800", 4)]
+    # Feste Reihe mit drei Plätzen (bis 800 · über 800 bis 2 000 · über 2 000); leer bleibt leer, nichts zusammengelegt.
+    assert [(k["klasse"], k.get("n")) for k in a["nach_groesse"]["klassen"]] == [
+        ("bis-800", 7), ("800-2000", 3), ("ueber-2000", None)]   # über 2 000: ein Gerät, Schwelle drei
+    assert a["nach_groesse"]["markiert"] == []
     assert a["nach_groesse"]["ohne_angabe"] == {"status": "unter_mindestgruppe"}
     aoz = a["allein_oder_zusaetzlich"]
     assert (aoz["nur_balkonkraftwerk"]["n"], aoz["zusaetzlich"]["n"]) == (6, 5)
@@ -665,7 +686,7 @@ async def test_balkonkraftwerk_flaechen(db, rufe):
     assert nur_balkonkraftwerk(0.8, 750) and not nur_balkonkraftwerk(0.9, 850) and nur_balkonkraftwerk(0.9, 900)
     # Mit b: Gruppe der Klasse; markiert; Dach unverändert.
     gross = (await rufe("?b=ueber-800", "balkonkraftwerk")).json()
-    assert gross["filter"]["anlagen"]["n"] == 4 and gross["nach_groesse"]["markiert"] == "ueber-800"
+    assert gross["filter"]["anlagen"]["n"] == 4 and gross["nach_groesse"]["markiert"] == ["800-2000", "ueber-2000"]
     assert {z["monat"]: z for z in gross["balkon_gegen_dach"]["monate"]}[_t(m12[-1])]["dach"]["n"] == 5
     # Unbekannte Klasse und r/g: 422 bzw. nicht gelesen.
     assert (await rufe("?b=bis-2000", "balkonkraftwerk")).status_code == 422
@@ -702,7 +723,8 @@ def _gestalt(obj):
 
 
 async def welt_beispiele(db) -> list[tuple[int, int]]:
-    """Die Testwelt der gestellten Beispieldateien (erfundene Zahlen): 14 Anlagen über die 14 jüngsten Monate; gibt die
+    """Die Testwelt der gestellten Beispieldateien (erfundene Zahlen): 14 Anlagen über die 14 jüngsten Monate und eine in
+    Österreich ohne Monatswerte (Schritt A6; die Reihen des Wetterdienstes legt der Test gestellt dazu); gibt die
     Monate zurück. Den jüngsten Monat melden nur die fünf aus NW: er ist «vorläufig» (5 von 14), «12 Monate» lässt ihn
     aus. Die fünf aus NW haben ein Balkonkraftwerk, ein E-Auto und eine Wallbox; die aus NW und BY eine Luft-Wasser-, die
     aus HE eine Sole-Wasser-Wärmepumpe; jede Anlage einen Speicher. Entladung, Wärme und Ladung steigen mit der Nummer der
@@ -715,6 +737,7 @@ async def welt_beispiele(db) -> list[tuple[int, int]]:
                   wp_stromverbrauch_kwh=10.0, wp_heizwaerme_kwh=30.0, netzbezug_kwh=200.0, soll_ertrag_kwh=90.0,
                   speicher_ladung_kwh=100.0, speicher_entladung_kwh=90.0)
     wp_art = {"NW": "luft_wasser", "BY": "luft_wasser", "HE": "sole_wasser"}
+    soll_jahr = {"NW": 1100.0, "BY": 1000.0, "HE": 1200.0}   # Schritt A6: Hochrechnung; BE ohne Jahres-Soll
     nr = iter(range(14))
     for region, kwp, anzahl in (("NW", 10.0, 5), ("BY", 20.0, 5), ("HE", 10.0, 3), ("BE", 10.0, 1)):
         for _ in range(anzahl):
@@ -727,7 +750,10 @@ async def welt_beispiele(db) -> list[tuple[int, int]]:
             await _anlage(db, region=region, kwp=kwp, speicher_kwh=10.0, monate={m: mit for m in monate},
                           hat_balkonkraftwerk=region == "NW", bkw_wp=800.0 if region == "NW" else None,
                           hat_eauto=region == "NW", hat_wallbox=region == "NW",
-                          hat_waermepumpe=region in wp_art, wp_art=wp_art.get(region))
+                          hat_waermepumpe=region in wp_art, wp_art=wp_art.get(region),
+                          soll_jahr_kwh=soll_jahr.get(region))
+    # Schritt A6: eine Anlage in Österreich (keine Reihe des Wetterdienstes), ohne Monatswerte.
+    await _anlage(db, region="AT", kwp=10.0, speicher_kwh=10.0)
     return letzte
 
 
@@ -746,7 +772,15 @@ def beispiel_faelle(letzte: list[tuple[int, int]]) -> dict[str, dict[str, str]]:
         # seit A5b «12 Monate» mit einer Anlage in der Gruppe (BE) und das Weglassen ohne «übrige».
         "rechner": {"vorgabe": "", "erweitert": "?g=bis-10&r=HE&wp=nein", "verbreitert": "?g=ueber-10",
                     "zwoelf": "?z=12m&g=bis-10&r=BE"},
+        # Schritt A6: Vorgabe · früheres Jahr ohne Hochrechnung · gemeinsame Reihe · Region ohne Reihe · Quelle fehlt (vor
+        # dem Speichern der Reihen gerufen, :data:`OHNE_REIHEN`).
+        "wetter": {"vorgabe": "", "jahr": f"?z={letzte[0][0]}", "gemeinsam": "?r=BE", "ohne-reihe": "?r=AT",
+                   "fehlt": ""},
     }
+
+
+#: Fälle, die ohne gespeicherte Reihen des Wetterdienstes gerufen werden (Quelle fehlt).
+OHNE_REIHEN = {("wetter", "fehlt")}
 
 
 @pytest.mark.asyncio
@@ -759,19 +793,28 @@ async def test_gestellte_beispiele_haben_die_form_der_antwort(db, rufe):
     hält jede gestellte Datei die Antwortform selbst ein (``_pruefe_form``: Wert ab drei, Quartile ab fünf, Durchschnitt
     in jeder Lage, kein Höchst- oder Kleinstwert).
     """
+    import wetter_gestellt
+
     faelle = beispiel_faelle(await welt_beispiele(db))
     assert sorted(p.name for p in _BEISPIELE.iterdir()) == sorted(
         f"gestellt-{route}-{n}.json" for route, je in faelle.items() for n in je)
+    ohne_reihen = {fall: await rufe(faelle[fall[0]][fall[1]], fall[0]) for fall in sorted(OHNE_REIHEN)}
+    assert all(e.json()["quelle"]["status"] == "fehlt" for e in ohne_reihen.values())
+    await wetter_gestellt.speichern(db)
     gefunden = {"eine Anlage": 0, "Band aus zwei": 0, "ohne Anlage": 0}
     for route, je in faelle.items():
         for name, query in je.items():
-            echt = await rufe(query, route)
+            echt = ohne_reihen.get((route, name)) or await rufe(query, route)
             assert echt.status_code == 200, (route, name, echt.text)
             gestellt = json.loads((_BEISPIELE / f"gestellt-{route}-{name}.json").read_text())
             assert _gestalt(gestellt) == _gestalt(echt.json()), (route, name)
             ohne_anlage = gestellt["filter"].get("anlagen") == {"status": "unter_mindestgruppe"}
             assert _pruefe_form(gestellt) > (0 if ohne_anlage else 10), (route, name)
             assert gestellt["kopf"]["stand"].startswith("2030"), (route, name)   # erkennbar erfundener Stand
+            if "quelle" in gestellt:   # Schritt A6: auch der Stand des Wetterdienstes erkennbar erfunden (oder «fehlt»)
+                q = gestellt["quelle"]
+                assert (q["status"], q["stand"], q["abgerufen"]) == ("fehlt", None, None) or (
+                    q["stand"].startswith("2030") and q["abgerufen"].startswith("2030")), (route, name)
             assert (gestellt["kopf"]["mindestgruppe"], gestellt["kopf"]["quartile_ab"]) == (1, 2), (route, name)
             text = json.dumps(gestellt)
             gefunden["eine Anlage"] += '"n": 1, "status": "ok"' in text

@@ -18,18 +18,21 @@ import { Filterzeile } from '../teile/Filterzeile'
 import { Flaeche } from '../teile/Flaeche'
 import { Seitenrahmen } from '../teile/Seitenrahmen'
 import { zeitraumText } from '../teile/Zeitraum'
-import type { MonatsWert, RechnerAntwort, RechnerMerkmal, Wert } from '../typen'
+import type { MonatsWert, RechnerAntwort, RechnerMerkmal, Wert, Zeitraum } from '../typen'
 import { EIGENE_FILTER, useFilter, type Filter, type FilterWechsel } from '../useFilter'
 import {
-  EINZELNE_ANLAGE, GENUG_ANLAGEN, WertAnzahl, abAnlagen, WertN, WertZahl, durchschnitt, erweitertSatz, ohneAnlage, useMindestgruppe, wenigerAls,
-  zahlOderLuecke,
+  EINZELNE_ANLAGE, GENUG_ANLAGEN, WertAnzahl, abAnlagen, WertN, WertZahl, durchschnitt, grauSatz, nichtWaehlbarSatz, ohneAnlage,
+  restfallZahl, useMindestgruppe, wenigerAls, zahlOderLuecke,
 } from '../wert'
 
 /** Feste, runde Grenzen der Skalen je Kennzahl (Mockup); kein Wert der Antwort dient als Rand. Mengen im Zeitraum haben
- *  eine Spanne für einen Monat und eine für mehrere Monate. */
-const SKALA = {
+ *  eine Spanne für einen Monat und eine für mehrere Monate. Der Ertrag je kWp eines Monats hat drei Stufen nach der
+ *  Jahreszeit (Gernot 11.12.2026). */
+export const SKALA = {
   jahresertrag: [500, 1300],
-  ertrag_monat: [0, 200],
+  ertrag_winter: [0, 75],
+  ertrag_uebergang: [0, 150],
+  ertrag_sommer: [0, 200],
   ertrag_mehrere: [0, 1300],
   prozent: [0, 100],
   wirkungsgrad: [50, 100],
@@ -41,6 +44,18 @@ const SKALA = {
   wallbox_mehrere: [0, 6000],
   verbrauch: [10, 30],
 } as const satisfies Record<string, readonly [number, number]>
+
+/** Skala der Zeile «Ertrag je kWp …» nach dem Zeitraum (Gernot 11.12.2026): ein Monat nach seinem Kalendermonat —
+ *  November bis Februar 0 bis 75, März, September und Oktober 0 bis 150, April bis August 0 bis 200 kWh/kWp; zwölf Monate
+ *  («12 Monate» oder ein volles Jahr) die Skala des Jahresertrags; weniger Monate 0 bis 1 300. */
+export function ertragSkala(zr: Zeitraum): readonly [number, number] {
+  if (zr.art === 'monat' && zr.von) {
+    const monat = Number(zr.von.slice(5, 7))
+    if (monat >= 11 || monat <= 2) return SKALA.ertrag_winter
+    return monat >= 4 && monat <= 8 ? SKALA.ertrag_sommer : SKALA.ertrag_uebergang
+  }
+  return zr.monate === 12 ? SKALA.jahresertrag : SKALA.ertrag_mehrere
+}
 
 /** Die gemerkte Gruppe aus der Adresse (`m`) als Filter mit dem aktuellen Zeitraum. */
 function gemerkterFilter(filter: Filter): Filter | null {
@@ -66,39 +81,51 @@ export function satzDerGruppe(g: RechnerAntwort['gruppe']): string {
   return teile.join(' · ')
 }
 
-/** Hinweis zur Gruppe: erweitert (mit den weggelassenen Merkmalen), eine einzelne Anlage mit Daten (Schritt A5b; die Zahl
- *  kommt aus der Antwort, `gruppe.mit_daten` bzw. bei «Gesamt» `gruppe.anlagen`) oder genug Anlagen. Die Sätze stehen in
- *  `wert.tsx`. */
+/** Restfall: die Antwort hat Merkmale weggelassen oder die Größenklasse verbreitert (alter Link, Wechsel des Zeitraums). */
+function istRestfall(a: RechnerAntwort): boolean {
+  return a.gruppe.weggelassen.length > 0 || a.gruppe.groessenklasse.verbreitert
+}
+
+/** Wann eine Anlage «mit Daten» zählt: im Monat bzw. in jedem Monat des Zeitraums. */
+function wannMitDaten(zr: Zeitraum): string {
+  return zr.art === 'monat' || !zr.von || !zr.bis
+    ? zeitraumText(zr) : `in jedem Monat, ${monatsname(zr.von)} bis ${monatsname(zr.bis)}`
+}
+
+/** Hinweis zur Gruppe: eine einzelne Anlage mit Daten (Schritt A5b; die Zahl kommt aus der Antwort, `gruppe.mit_daten`
+ *  bzw. bei «Gesamt» `gruppe.anlagen`) oder genug Anlagen; im Restfall, für welche Gruppe die Werte unten gelten. Die
+ *  Sätze, die die Mindestgruppe nennen, stehen in `wert.tsx`. */
 function Hinweis({ a }: { a: RechnerAntwort }) {
   const g = a.gruppe
-  const weg = g.weggelassen.map((w) => w.name)
-  if (!weg.length && !g.groessenklasse.verbreitert) {
+  if (!istRestfall(a)) {
     const zaehlend = g.mit_daten ?? g.anlagen
     const einzeln = zaehlend.status !== 'unter_mindestgruppe' && zaehlend.n === 1
     return <p className="fn">{einzeln ? EINZELNE_ANLAGE : GENUG_ANLAGEN}</p>
   }
-  const daten = g.mit_daten !== null ? ' und Daten im Zeitraum' : ''
+  const weg = g.weggelassen.map((w) => w.name)
   return (
     <p className="fn hinweis-erweitert" role="note">
-      {erweitertSatz(a.kopf.mindestgruppe)} mit genau diesen Merkmalen{daten}.
-      {weg.length ? <> Nicht berücksichtigt: {weg.join(', ')}.</> : null}
-      {g.groessenklasse.verbreitert ? <> Die Größe umfasst deshalb «{g.groessenklasse.name}».</> : null}
+      Die Werte unten gelten für: <b>{satzDerGruppe(g)}</b>
+      {weg.length ? <> (ohne {weg.join(', ')})</> : null}
+      {' — '}<WertZahl w={g.anlagen} format={(x) => anlagen(x)} />
+      {g.mit_daten !== null
+        ? <>, davon <WertZahl w={g.mit_daten} format={(x) => zahl(x)} /> mit Daten {wannMitDaten(a.filter.zeitraum)}</>
+        : null}
+      .
     </p>
   )
 }
 
 function MitDaten({ a }: { a: RechnerAntwort }) {
-  const zr = a.filter.zeitraum
   const w = a.gruppe.mit_daten
   if (w === null) return <p className="fn">Über die ganze Zeit zählt jede Anlage der Gruppe.</p>
-  const wann = zr.art === 'monat' || !zr.von || !zr.bis
-    ? zeitraumText(zr) : `in jedem Monat, ${monatsname(zr.von)} bis ${monatsname(zr.bis)}`
-  return <p className="fn mit-daten">davon <WertZahl w={w} format={(x) => zahl(x)} /> mit Daten {wann}</p>
+  return <p className="fn mit-daten">davon <WertZahl w={w} format={(x) => zahl(x)} /> mit Daten {wannMitDaten(a.filter.zeitraum)}</p>
 }
 
 function Merkmale({ a, filter, setze }: { a: RechnerAntwort; filter: Filter; setze: (w: FilterWechsel) => void }) {
   const m = useMindestgruppe()
   const g = a.gruppe
+  const gesamt = a.filter.zeitraum.art === 'gesamt'
   return (
     <Flaeche klasse="p w1 merkmale" titel="Merkmale" unter="Jede Auswahl verengt die Vergleichsgruppe">
       {a.filter.optionen.merkmale.map((mk) => {
@@ -107,8 +134,10 @@ function Merkmale({ a, filter, setze }: { a: RechnerAntwort; filter: Filter; set
         const weg = !!eintrag?.weggelassen
         const verbreitert = mk.merkmal === 'g' && g.groessenklasse.verbreitert
         const knoepfe = [
-          ...(mk.merkmal === 'g' ? [] : [{ schluessel: null as string | null, name: 'egal' }]),
-          ...mk.werte.map((w) => ({ schluessel: w.schluessel as string | null, name: w.name ?? regionsname(w.schluessel) })),
+          ...(mk.merkmal === 'g' ? [] : [{ schluessel: null as string | null, name: 'egal', waehlbar: true }]),
+          ...mk.werte.map((w) => ({
+            schluessel: w.schluessel as string | null, name: w.name ?? regionsname(w.schluessel), waehlbar: w.waehlbar,
+          })),
         ]
         return (
           <div className={`fld${weg ? ' weg' : ''}`} key={mk.merkmal} data-merkmal={mk.merkmal}>
@@ -120,10 +149,15 @@ function Merkmale({ a, filter, setze }: { a: RechnerAntwort; filter: Filter; set
             <div className="seg" role="group" aria-label={mk.name}>
               {knoepfe.map((k) => {
                 const an = (k.schluessel ?? null) === (gewaehlt ?? null)
+                const name = mk.merkmal === 'g' ? k.name.replace(' kWp', '') : k.name
+                // Grau und nicht klickbar, wozu es keine Anlage mit Daten gibt; der gewählte Wert und «egal» nie.
+                const grau = !k.waehlbar && !an
+                const satz = grau ? nichtWaehlbarSatz(m, gesamt) : undefined
                 return (
-                  <button key={k.schluessel ?? 'egal'} type="button" className={an ? 'on' : undefined} aria-pressed={an}
+                  <button key={k.schluessel ?? 'egal'} type="button" className={an ? 'on' : grau ? 'grau' : undefined}
+                    aria-pressed={an} disabled={grau} title={satz} aria-label={satz ? `${name}: ${satz}` : undefined}
                     onClick={() => setze({ [mk.merkmal]: k.schluessel } as FilterWechsel)}>
-                    {mk.merkmal === 'g' ? k.name.replace(' kWp', '') : k.name}
+                    {name}
                   </button>
                 )
               })}
@@ -132,9 +166,7 @@ function Merkmale({ a, filter, setze }: { a: RechnerAntwort; filter: Filter; set
         )
       })}
       <p className="fn">
-        Die Größenklassen folgen den Grenzen bei 2, 7, 10, 15, 25, 30 und 40 kWp; eine Klasse {ohneAnlage(m)} ist mit ihrem
-        Nachbarn zusammengelegt. Gibt es zu einer Auswahl {erweitertSatz(m, false)} mit Daten im Zeitraum, lässt die
-        Seite Merkmale weg — zuerst die Region, dann Ausrichtung, E-Auto, Wärmepumpe und Speicher — und sagt, welche.
+        Die Größenklassen folgen den Grenzen bei 2, 7, 10, 15, 25, 30 und 40 kWp. {grauSatz(m, gesamt)}
       </p>
     </Flaeche>
   )
@@ -143,13 +175,23 @@ function Merkmale({ a, filter, setze }: { a: RechnerAntwort; filter: Filter; set
 function Vergleichsgruppe({ a, gemerkt, merken, loesen }: {
   a: RechnerAntwort; gemerkt: boolean; merken: () => void; loesen: () => void
 }) {
+  const zr = a.filter.zeitraum
   return (
     <Flaeche titel="Vergleichsgruppe" unter={satzDerGruppe(a.gruppe)}>
       <div className="vg">
-        <div>
-          <div className="hero"><WertZahl w={a.gruppe.anlagen} format={(x) => <>{zahl(x)}<small>{anlagenWort(x)}</small></>} /></div>
-          <MitDaten a={a} />
-        </div>
+        {istRestfall(a) ? (
+          <div className="restfall">
+            <div className="hero"><span className="zahl">{restfallZahl(a.kopf.mindestgruppe)}</span></div>
+            <p className="fn">
+              Anlagen mit genau diesen Merkmalen{zr.art === 'gesamt' ? '' : ` und Daten ${wannMitDaten(zr)}`}
+            </p>
+          </div>
+        ) : (
+          <div>
+            <div className="hero"><WertZahl w={a.gruppe.anlagen} format={(x) => <>{zahl(x)}<small>{anlagenWort(x)}</small></>} /></div>
+            <MitDaten a={a} />
+          </div>
+        )}
         <Hinweis a={a} />
       </div>
       <div className="vg-merken">
@@ -239,7 +281,7 @@ function zeilen(a: RechnerAntwort, b: RechnerAntwort | null): Zeile[] {
       w: l.jahresertrag.lage, gemerkt: gm((x) => x.jahresertrag.lage), skala: SKALA.jahresertrag, stellen: 0, einheit: 'kWh/kWp' },
     { schluessel: 'ertrag', name: `Ertrag je kWp ${zeitraumText(zr)}`,
       unter: monat ? 'kWh je kWp im Monat' : 'kWh je kWp, Anlagen mit jedem Monat des Zeitraums',
-      w: l.ertrag_je_kwp, gemerkt: gm((x) => x.ertrag_je_kwp), skala: monat ? SKALA.ertrag_monat : SKALA.ertrag_mehrere,
+      w: l.ertrag_je_kwp, gemerkt: gm((x) => x.ertrag_je_kwp), skala: ertragSkala(zr),
       stellen: monat ? 1 : 0, einheit: 'kWh/kWp', ohne: 'über die ganze Zeit kein Wert je Anlage' },
     { schluessel: 'autarkie', name: 'Autarkie', unter: 'Anteil des Verbrauchs aus eigener Erzeugung',
       w: l.autarkie_prozent, gemerkt: gm((x) => x.autarkie_prozent), skala: SKALA.prozent, stellen: 1, einheit: '%', ohne: ohneMehr },
@@ -250,9 +292,13 @@ function zeilen(a: RechnerAntwort, b: RechnerAntwort | null): Zeile[] {
   const bauteile: Zeile[] = []
   if (l.speicher) {
     const s = l.speicher
+    // Die Anteil-Zeile eines gewählten Merkmals steht nicht in der Antwort (Gernot 11.12.2026: «Zeile weglassen»); was
+    // die jetzige Antwort nicht trägt, entfällt auch für die gemerkte Gruppe.
+    if (s.anteil) {
+      bauteile.push({ schluessel: 'speicher-anteil', name: 'Anlagen mit Speicher', unter: 'Anteil der Gruppe', w: s.anteil,
+        gemerkt: gm((x) => x.speicher?.anteil ?? null), skala: SKALA.prozent, stellen: 1, einheit: '%', seite: '/speicher', anteil: true })
+    }
     bauteile.push(
-      { schluessel: 'speicher-anteil', name: 'Anlagen mit Speicher', unter: 'Anteil der Gruppe', w: s.anteil,
-        gemerkt: gm((x) => x.speicher?.anteil ?? null), skala: SKALA.prozent, stellen: 1, einheit: '%', seite: '/speicher', anteil: true },
       { schluessel: 'speicher-kapazitaet', name: 'Kapazität des Speichers', unter: 'kWh, Anlagen mit Speicher', w: s.kapazitaet_kwh,
         gemerkt: gm((x) => x.speicher?.kapazitaet_kwh ?? null), skala: SKALA.kapazitaet, stellen: 1, einheit: 'kWh', seite: '/speicher' },
       { schluessel: 'speicher-wirkungsgrad', name: 'Wirkungsgrad des Speichers', unter: 'Entladen geteilt durch geladen',
@@ -262,9 +308,11 @@ function zeilen(a: RechnerAntwort, b: RechnerAntwort | null): Zeile[] {
   }
   if (l.waermepumpe) {
     const w = l.waermepumpe
+    if (w.anteil) {
+      bauteile.push({ schluessel: 'wp-anteil', name: 'Anlagen mit Wärmepumpe', unter: 'Anteil der Gruppe', w: w.anteil,
+        gemerkt: gm((x) => x.waermepumpe?.anteil ?? null), skala: SKALA.prozent, stellen: 1, einheit: '%', seite: '/waermepumpe', anteil: true })
+    }
     bauteile.push(
-      { schluessel: 'wp-anteil', name: 'Anlagen mit Wärmepumpe', unter: 'Anteil der Gruppe', w: w.anteil,
-        gemerkt: gm((x) => x.waermepumpe?.anteil ?? null), skala: SKALA.prozent, stellen: 1, einheit: '%', seite: '/waermepumpe', anteil: true },
       { schluessel: 'wp-arbeitszahl', name: 'Arbeitszahl der Wärmepumpe', unter: 'Wärme je kWh Strom, je Anlage', w: w.arbeitszahl,
         gemerkt: gm((x) => x.waermepumpe?.arbeitszahl ?? null), skala: SKALA.arbeitszahl, stellen: 2, einheit: '', seite: '/waermepumpe' },
       { schluessel: 'wp-strom', name: 'Strom der Wärmepumpe', unter: `kWh ${zeitraumText(zr)}`, w: w.strom_kwh,
@@ -274,9 +322,11 @@ function zeilen(a: RechnerAntwort, b: RechnerAntwort | null): Zeile[] {
   }
   if (l.emobilitaet) {
     const e = l.emobilitaet
+    if (e.anteil_eauto) {
+      bauteile.push({ schluessel: 'eauto-anteil', name: 'Anlagen mit E-Auto', unter: 'Anteil der Gruppe', w: e.anteil_eauto,
+        gemerkt: gm((x) => x.emobilitaet?.anteil_eauto ?? null), skala: SKALA.prozent, stellen: 1, einheit: '%', seite: '/e-mobilitaet', anteil: true })
+    }
     bauteile.push(
-      { schluessel: 'eauto-anteil', name: 'Anlagen mit E-Auto', unter: 'Anteil der Gruppe', w: e.anteil_eauto,
-        gemerkt: gm((x) => x.emobilitaet?.anteil_eauto ?? null), skala: SKALA.prozent, stellen: 1, einheit: '%', seite: '/e-mobilitaet', anteil: true },
       { schluessel: 'wallbox-anteil', name: 'Anlagen mit Wallbox', unter: 'Anteil der Gruppe', w: e.anteil_wallbox,
         gemerkt: gm((x) => x.emobilitaet?.anteil_wallbox ?? null), skala: SKALA.prozent, stellen: 1, einheit: '%', seite: '/e-mobilitaet', anteil: true },
       { schluessel: 'wallbox-ladung', name: 'Ladung an der Wallbox', unter: `kWh ${zeitraumText(zr)}`, w: e.ladung_wallbox_kwh,

@@ -20,6 +20,7 @@ export const EIGENE_FILTER = {
   waermepumpe: ['z', 'w'],
   emobilitaet: ['z'],
   rechner: ['z', 'g', 'r', 'a', 'sp', 'wp', 'ea'],
+  wetter: ['z', 'r'],
 } as const satisfies Record<string, readonly FilterSchluessel[]>
 
 export interface Filter {

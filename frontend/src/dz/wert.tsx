@@ -120,11 +120,37 @@ export function ohneDatenImZeitraum(mindestgruppe: number | null, zeitraum: stri
   return `${mindestgruppe === null ? 'Zu wenige' : `Weniger als ${mindestgruppe}`} Anlagen dieser Auswahl haben Daten ${zeitraum}.`
 }
 
-/** Rechner: wann die Gruppe erweitert wird — «Keine Anlage» bzw. «Zu wenige Anlagen» (am Satzanfang, sonst klein). */
-export function erweitertSatz(mindestgruppe: number | null, satzanfang = true): string {
-  const satz = mindestgruppe !== null && mindestgruppe <= 1 ? 'keine Anlage' : 'zu wenige Anlagen'
-  return satzanfang ? satz.charAt(0).toUpperCase() + satz.slice(1) : satz
+/** Rechner, nicht wählbarer Wert (Schritt A6, Gernot 11.12.2026: «Ausgrauen»): Titel und Satz für Vorlesegeräte — «Keine
+ *  Anlage mit dieser Auswahl und Daten im Zeitraum»; bei «Gesamt» (gezählt an den Stammdaten) ohne «und Daten im
+ *  Zeitraum». */
+export function nichtWaehlbarSatz(mindestgruppe: number | null, gesamt: boolean): string {
+  return `${auswahlOhneWert(mindestgruppe)}${gesamt ? '' : ' und Daten im Zeitraum'}`
 }
+
+/** Rechner, Erklärtext unter den Merkmalen: was grau ist. */
+export function grauSatz(mindestgruppe: number | null, gesamt: boolean): string {
+  const wer = mindestgruppe !== null && mindestgruppe <= 1 ? 'keine Anlage' : wenigerAls(mindestgruppe)
+  return `Grau ist, wozu es mit der übrigen Auswahl ${wer}${gesamt ? '' : ' mit Daten im Zeitraum'} gibt.`
+}
+
+/** Rechner, Restfall (die Antwort hat Merkmale weggelassen oder die Klasse verbreitert): die große Zahl der Anlagen mit
+ *  genau diesen Merkmalen — «0» bei Mindestgruppe eins, sonst «weniger als 3». Keine gezählte Zahl der Oberfläche: sie
+ *  folgt allein aus `kopf.mindestgruppe` (der Server erweitert erst unter der Mindestgruppe). */
+export function restfallZahl(mindestgruppe: number | null): string {
+  if (mindestgruppe === null) return '—'
+  return mindestgruppe <= 1 ? '0' : `weniger als ${mindestgruppe}`
+}
+
+/** Öffentliche Reihe (Schritt A6): Satz an jeder Fläche der Reihe, solange die Quelle nichts gespeichert hat. */
+export const REIHE_FEHLT = 'Die Reihe des Deutschen Wetterdienstes liegt noch nicht vor.'
+
+/** Öffentliche Reihe: Satz für eine Region ohne Reihe (Österreich, Schweiz, ohne Zuordnung). */
+export function ohneReiheSatz(name: string): string {
+  return `Für ${name} führt der Deutsche Wetterdienst keine Reihe.`
+}
+
+/** Öffentliche Reihe: Fußnote zu den gemeinsamen Reihen und zu den Regionen ohne Reihe. */
+export const GEMEINSAME_REIHEN = 'Berlin führt der Wetterdienst mit Brandenburg, Hamburg und Bremen mit Niedersachsen; für Österreich und die Schweiz gibt es diese Reihe nicht.'
 
 /** Rechner: Satz für eine Vergleichsgruppe aus einer Anlage (die Zahl kommt aus der Antwort). */
 export const EINZELNE_ANLAGE = 'Die Vergleichsgruppe ist eine einzelne Anlage.'

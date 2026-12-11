@@ -151,7 +151,7 @@ function AlleinOderZusaetzlich({ a }: { a: BalkonkraftwerkAntwort }) {
 
 function NachGroesse({ a }: { a: BalkonkraftwerkAntwort }) {
   const g = a.nach_groesse
-  const zeilen: RangZeile[] = g.klassen.map((k) => ({ schluessel: k.klasse, name: k.name, w: k, hervor: k.klasse === g.markiert }))
+  const zeilen: RangZeile[] = g.klassen.map((k) => ({ schluessel: k.klasse, name: k.name, w: k, hervor: g.markiert.includes(k.klasse) }))
   zeilen.push({ schluessel: 'ohne', name: 'ohne Angabe', w: g.ohne_angabe, gedaempft: true })
   return (
     <Flaeche titel="Nach Größe" unter="Zahl der Geräte je Klasse der Modulleistung">

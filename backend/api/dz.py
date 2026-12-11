@@ -1,7 +1,8 @@
 """Router ``dz`` der neuen Seite — eine Route je Seite (Bau-Konzept §3): «Lage» hier, «Photovoltaik»,
-«Balkonkraftwerk», «Speicher», «Wärmepumpe», «E-Mobilität» und «Anlage wie meine» in eigenen Dateien
-(``api/dz_photovoltaik.py``, ``api/dz_balkonkraftwerk.py``, ``api/dz_speicher.py``, ``api/dz_waermepumpe.py``,
-``api/dz_emobilitaet.py``, ``api/dz_rechner.py``), alle an diesem einen Router. Die drei Kurzkarten auf «Lage» (Schritt
+«Balkonkraftwerk», «Speicher», «Wärmepumpe», «E-Mobilität», «Anlage wie meine» und «Prognose und Wetter im Rückblick»
+in eigenen Dateien (``api/dz_photovoltaik.py``, ``api/dz_balkonkraftwerk.py``, ``api/dz_speicher.py``,
+``api/dz_waermepumpe.py``, ``api/dz_emobilitaet.py``, ``api/dz_rechner.py``, ``api/dz_wetter.py``), alle an diesem
+einen Router. Der Sonnenschein-Block auf «Lage» (Schritt A6) kommt aus ``api/dz_wetter.py``. Die drei Kurzkarten auf «Lage» (Schritt
 A4) kommen aus denselben Funktionen wie die drei Seiten (``dz/komponenten.kurzkarten``); Monatszahl und Jahresgang aus
 ``dz/seite.py`` (Schritt A5 gehoben, der Rechner ruft dieselben).
 
@@ -30,8 +31,9 @@ from api.dz_photovoltaik import get_photovoltaik
 from api.dz_rechner import get_rechner
 from api.dz_speicher import get_speicher
 from api.dz_waermepumpe import get_waermepumpe
+from api.dz_wetter import get_wetter, sonnenschein_lage
 from core.database import get_db
-from dz import antwort, gruppen, komponenten
+from dz import antwort, gruppen, komponenten, wetterdienst
 from dz.bestand import AnlageZeile, Bestand, Monat, lade_bestand
 from dz.filter import Filter, Optionen, pruefen
 from dz.seite import ertrag_je_kwp_je_monat, filter_ausgabe, kopf, monat_str, monatszahl, naechster
@@ -216,11 +218,13 @@ async def get_lage(
 ):
     """Seite «Lage»: alle Flächen in einer Antwort."""
     bestand = await lade_bestand(db)
+    reihen = await wetterdienst.lade_reihen(db)
     filt, opt = pruefen(bestand, z, r, g)
     gruppe_ids = [a.id for a in bestand.anlagen.values() if filt.enthaelt(a)]
     return {
         "kopf": kopf(bestand, opt),
         "filter": filter_ausgabe(bestand, filt, opt, gruppe_ids),
+        "quelle": reihen.quelle(),
         "monatszahl": monatszahl(bestand, filt.zeitraum, gruppe_ids),
         "summen": _summen(bestand, filt, gruppe_ids),
         "jahresgang": _jahresgang(bestand, filt, gruppe_ids),
@@ -228,6 +232,7 @@ async def get_lage(
         "anlagen_mit_daten": _anlagen_mit_daten(bestand, opt, gruppe_ids),
         "ausstattung": _ausstattung(bestand, gruppe_ids),
         "kurzkarten": komponenten.kurzkarten(bestand, filt.zeitraum, gruppe_ids),
+        "sonnenschein": sonnenschein_lage(reihen, filt.zeitraum),
     }
 
 
@@ -237,3 +242,4 @@ router.add_api_route("/speicher", get_speicher, methods=["GET"])
 router.add_api_route("/waermepumpe", get_waermepumpe, methods=["GET"])
 router.add_api_route("/emobilitaet", get_emobilitaet, methods=["GET"])
 router.add_api_route("/rechner", get_rechner, methods=["GET"])
+router.add_api_route("/wetter", get_wetter, methods=["GET"])

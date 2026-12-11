@@ -10,6 +10,7 @@ Stichproben rechnet PostgreSQL (``percentile_cont``, ``avg``).
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 
 
@@ -89,19 +90,31 @@ def vergleich(erwartet: int, ist: dict | None, pfad: str, fehler: list[str]) -> 
     return 1
 
 
-def saeulen(reihe, werte: list[float]) -> list[tuple[str, int]]:
-    """Säulen einer Klassenreihe nach ``gruppen.zusammenlegen`` auf den eigenen Zählungen: (Schlüssel, Anlagen)."""
-    from dz import gruppen
+def rohklasse(reihe, w: float) -> int:
+    """Eigene Einordnung in die Rohklasse: Zahl der Grenzen, über denen der Wert liegt (obere Grenze gehört nach unten)."""
+    return sum(1 for g in reihe.grenzen if w > g)
 
+
+def saeulen(reihe, werte: list[float], nur_mit_anlage: bool = False) -> list[tuple[str, int]]:
+    """Die feste Reihe auf den eigenen Zählungen (Schritt A6, «Nicht mehr zusammenlegen»): je Rohklasse (Schlüssel,
+    Anlagen); mit ``nur_mit_anlage`` die Zeilen-Liste ohne leere Klasse."""
     roh = [0] * reihe.anzahl
     for w in werte:
-        roh[reihe.index(w)] += 1
-    return [(k.schluessel, sum(roh[k.von:k.bis + 1])) for k in gruppen.zusammenlegen(reihe, roh)]
+        roh[rohklasse(reihe, w)] += 1
+    return [(reihe.spanne(i, i).schluessel, n) for i, n in enumerate(roh) if n or not nur_mit_anlage]
+
+
+def ohne_zusammenlegung(ist: list[dict], pfad: str, fehler: list[str]) -> None:
+    """Keine Klasse «alle», keine zusammengelegte Klasse in einer festen Reihe."""
+    for s in ist:
+        if s.get("klasse") == "alle" or "zusammengelegt" in json.dumps(s):
+            fehler.append(f"{pfad}: Klasse «{s.get('klasse')}» zusammengelegt oder «alle»")
 
 
 def saeulen_pruefen(erwartet: list[tuple[str, int]], ist: list[dict], pfad: str, fehler: list[str]) -> int:
+    ohne_zusammenlegung(ist, pfad, fehler)
     if [k for k, _ in erwartet] != [s.get("klasse") for s in ist]:
-        fehler.append(f"{pfad}: Klassen {[s.get('klasse') for s in ist]} gegen eigene Zusammenlegung "
+        fehler.append(f"{pfad}: Klassen {[s.get('klasse') for s in ist]} gegen die eigene feste Reihe "
                       f"{[k for k, _ in erwartet]}")
         return 1
     return sum(vergleich(n, s, f"{pfad}.{k}", fehler) for (k, n), s in zip(erwartet, ist))

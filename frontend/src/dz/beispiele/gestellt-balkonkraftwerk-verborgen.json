@@ -337,7 +337,9 @@
    "n": 3,
    "status": "ok"
   },
-  "markiert": "ueber-2000"
+  "markiert": [
+   "ueber-2000"
+  ]
  },
  "allein_oder_zusaetzlich": {
   "nur_balkonkraftwerk": {

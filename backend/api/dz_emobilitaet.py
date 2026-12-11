@@ -41,15 +41,13 @@ def _kennzahlen(bestand: Bestand, zr: Zeitraum, eauto: list[int], wallbox: list[
 
 
 def _nach_fahrleistung(bestand: Bestand, zr: Zeitraum, eauto: list[int]) -> dict:
-    """Klassen der Fahrleistung (``gruppen.FAHRLEISTUNG``), zusammengelegt an den Anlagen mit E-Auto und Monaten mit
-    Kilometern; je Klasse die Anlagenzahl und im Zeitraum die Lage von PV-Anteil und Verbrauch je 100 km."""
-    reihe = gruppen.FAHRLEISTUNG
+    """Klassen der Fahrleistung (feste Reihe ``gruppen.FAHRLEISTUNG``, Zeilen-Liste: nur Klassen mit einer Anlage mit
+    E-Auto und Monaten mit Kilometern); je Klasse die Anlagenzahl und im Zeitraum die Lage von PV-Anteil und Verbrauch
+    je 100 km."""
     merkmal = {aid: w for aid in eauto if (w := kp.fahrleistung_je_monat(bestand, aid)) is not None}
-    klassen = gruppen.zusammengelegte_reihe(reihe, merkmal.values())
     ohne = zr.art == ART_GESAMT or not zr.monate
     zeilen = []
-    for k in klassen:
-        ids = [aid for aid, w in merkmal.items() if k.enthaelt(reihe.index(w))]
+    for k, ids in gruppen.feste_reihe(gruppen.FAHRLEISTUNG, merkmal, nur_mit_anlage=True):
         zeilen.append({
             "klasse": k.schluessel, "name": k.name, "anlagen": antwort.anzahl(len(ids), k.status),
             "pv_anteil_eauto": None if ohne else kp.verteilung(bestand, kp.PV_ANTEIL_EAUTO, ids, zr.monate),

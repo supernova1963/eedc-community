@@ -26,3 +26,16 @@ const NAMEN: Record<string, string> = {
 export function regionsname(kuerzel: string): string {
   return NAMEN[kuerzel] ?? kuerzel
 }
+
+/** Name einer Reihe des Deutschen Wetterdienstes zur Spalte der Quelle (Beschriftung): Umlaute statt der Schreibweise der
+ *  Datei, gemeinsame Reihen mit «mit» («Brandenburg mit Berlin»). */
+const REIHEN: Record<string, string> = {
+  'Baden-Wuerttemberg': 'Baden-Württemberg',
+  Thueringen: 'Thüringen',
+  'Brandenburg/Berlin': 'Brandenburg mit Berlin',
+  'Niedersachsen/Hamburg/Bremen': 'Niedersachsen mit Hamburg und Bremen',
+}
+
+export function reihenname(spalte: string): string {
+  return REIHEN[spalte] ?? spalte
+}

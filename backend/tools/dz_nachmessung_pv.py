@@ -16,7 +16,9 @@ from __future__ import annotations
 
 import copy
 
-from tools.dz_nachmessung_seiten import Daten, laden, monat_aus, saeulen, saeulen_pruefen, text, vergleich, wert_pruefen
+from tools.dz_nachmessung_seiten import (
+    Daten, laden, monat_aus, ohne_zusammenlegung, saeulen, saeulen_pruefen, text, vergleich, wert_pruefen,
+)
 
 
 def _ausrichtungen() -> tuple[str, ...]:
@@ -110,25 +112,21 @@ def _anlagenzahlen(d: dict, r, g, pv: _Pv, e, fehler: list[str]) -> int:
     nur_region = [a.kwp for a in _gruppe(pv.d, regionen, None) if a.kwp > 0]
     erwartet = saeulen(gruppen.GROESSE, nur_region)
     n += saeulen_pruefen(erwartet, d["anlagengroesse"]["klassen"], "anlagengroesse", fehler)
-    markiert = []
-    if klassen is not None:
-        reihe = {k.schluessel: k for k in gruppen.zusammengelegte_reihe(gruppen.GROESSE, nur_region)}
-        markiert = [k for k, _ in erwartet if reihe[k].von <= klassen[1] and klassen[0] <= reihe[k].bis]
+    markiert = [] if klassen is None else [k for i, (k, _) in enumerate(erwartet) if klassen[0] <= i <= klassen[1]]
     if d["anlagengroesse"]["markiert"] != markiert:
         fehler.append(f"anlagengroesse.markiert {d['anlagengroesse']['markiert']} gegen {markiert}")
     jahre = [a.installation_jahr for a in pv.d.anlagen.values() if a.installation_jahr is not None]
     reihe_j = gruppen.jahresreihe(min(jahre), max(jahre))
     mit_jahr = {aid: w for aid, w in je.items() if pv.d.anlagen[aid].installation_jahr is not None}
-    erwartet_j = saeulen(reihe_j, [pv.d.anlagen[aid].installation_jahr for aid in mit_jahr])
+    erwartet_j = saeulen(reihe_j, [pv.d.anlagen[aid].installation_jahr for aid in mit_jahr], nur_mit_anlage=True)
     zeilen = d["nach_inbetriebnahme"]
-    if [k for k, _ in erwartet_j] != [z_["klasse"] for z_ in zeilen]:
-        fehler.append("nach_inbetriebnahme: andere Klassen als die eigene Zusammenlegung")
+    ohne_zusammenlegung(zeilen, "nach_inbetriebnahme", fehler)
+    if [k for k, _ in erwartet_j] != [z_["klasse"] for z_ in zeilen] or any(
+            z_["name"] != z_["klasse"] for z_ in zeilen):
+        fehler.append("nach_inbetriebnahme: andere Zeilen als die eigene Liste je Jahr mit Anlage")
     else:
-        klassen_j = {k.schluessel: k for k in gruppen.zusammengelegte_reihe(
-            reihe_j, [pv.d.anlagen[aid].installation_jahr for aid in mit_jahr])}
         for (k, anzahl), zeile in zip(erwartet_j, zeilen):
-            drin = [h for aid, (_, h) in mit_jahr.items()
-                    if klassen_j[k].enthaelt(reihe_j.index(pv.d.anlagen[aid].installation_jahr))]
+            drin = [h for aid, (_, h) in mit_jahr.items() if str(pv.d.anlagen[aid].installation_jahr) == k]
             n += vergleich(anzahl, zeile["lage"], f"nach_inbetriebnahme.{k}", fehler)
             n += vergleich(sum(drin), zeile["davon_hochgerechnet"], f"nach_inbetriebnahme.{k}.hochgerechnet", fehler)
     return n
@@ -257,7 +255,8 @@ async def _gegenproben(antworten: dict, pv: _Pv, e, engine, zaehlung) -> list[tu
     nk = copy.deepcopy(d)
     nk["filter"]["anlagen"] = 2
     probe("nackte Anlagenzahl", lambda f: _nackt_pruefen(nk, f))
-    for name, pfad in (("Anlagenzahl Verteilung", ("verteilung_jahresertrag", "klassen", 0)),
+    gezeigt = next(i for i, s_ in enumerate(d["verteilung_jahresertrag"]["klassen"]) if "n" in s_)
+    for name, pfad in (("Anlagenzahl Verteilung", ("verteilung_jahresertrag", "klassen", gezeigt)),
                        ("Anlagenzahl Ausrichtung", ("nach_ausrichtung", 0)),
                        ("Anlagenzahl Soll je Jahr", ("ertrag_gegen_soll", "jahre", -1)),
                        ("Anlagenzahl Inbetriebnahme", ("nach_inbetriebnahme", -1, "lage"))):
@@ -267,6 +266,21 @@ async def _gegenproben(antworten: dict, pv: _Pv, e, engine, zaehlung) -> list[tu
             ziel = ziel[teil]
         ziel["n"] += 1
         probe(name, lambda f, x=x: _anlagenzahlen(x, None, None, pv, e, f))
+    # Feste Reihe (Schritt A6): ein leerer Platz fehlt bzw. zwei Plätze sind zur Spanne zusammengelegt; eine leere Zeile
+    # in der Liste je Jahr.
+    kl, dl = next((k_, v) for k_, v in antworten.items()
+                  if any("n" not in s_ for s_ in v["verteilung_jahresertrag"]["klassen"]))
+    fl = copy.deepcopy(dl)
+    fl["verteilung_jahresertrag"]["klassen"] = [s_ for s_ in fl["verteilung_jahresertrag"]["klassen"] if "n" in s_]
+    probe("feste Reihe: leerer Platz fehlt", lambda f: _anlagenzahlen(fl, kl[1], kl[2], pv, e, f))
+    zl = copy.deepcopy(d)
+    zl["anlagengroesse"]["klassen"][0:2] = [{"klasse": "bis-7", "name": "bis 7 kWp", "status": "zusammengelegt",
+                                             "wert": 1, "n": 1}]
+    probe("feste Reihe: zusammengelegt", lambda f: _anlagenzahlen(zl, None, None, pv, e, f))
+    lz = copy.deepcopy(d)
+    lz["nach_inbetriebnahme"].insert(0, {"klasse": "1990", "name": "1990", "lage": {"status": "unter_mindestgruppe"},
+                                         "davon_hochgerechnet": {"status": "unter_mindestgruppe"}})
+    probe("Zeilen-Liste: leere Zeile", lambda f: _anlagenzahlen(lz, None, None, pv, e, f))
     w = copy.deepcopy(d)
     zelle = next(z_ for z_ in w["ertrag_gegen_soll"]["monate"] if "wert" in z_)
     zelle["mittelwert"] += 1.0

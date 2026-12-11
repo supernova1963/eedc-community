@@ -6,7 +6,7 @@ alle Zahlen erfunden und rund. Geprüft wird, was ein Anwender sähe, je mit Geg
 den Anlagen mit Ertrag im Zeitraum (bei «Gesamt» an den Stammdaten), die Gruppe trägt auch die Anlagen ohne Ertrag ·
 Reihenfolge des Weglassens · Verbreiterung · fehlendes ``g`` · 422 · Block ``null`` bei ausgeschlossenem Bauteil ·
 Autarkie nur bei einem Monat · kein Schlüssel mit «max» oder «min» · die Zeilen gleich «Lage» und «Photovoltaik» bei
-gleicher Gruppe.
+gleicher Gruppe · Anteil-Zeile eines gewählten Merkmals entfällt · wählbare Werte (Schritt A6).
 """
 from __future__ import annotations
 
@@ -128,12 +128,29 @@ async def test_vorgabe_422_bauteile_und_autarkie(db, rufe):
     ohne = (await rufe("?g=bis-10&sp=ohne&wp=nein", "rechner")).json()
     assert _gruppe(ohne)[2] == [] and ohne["leistung"]["speicher"] is None and ohne["leistung"]["waermepumpe"] is None
     assert ohne["leistung"]["emobilitaet"]["anteil_eauto"]["n"] == 5
+    # Gewählt und wirksam: die Anteil-Zeile des Merkmals entfällt (Gernot 11.12.2026: «Zeile weglassen»), die übrigen
+    # Zeilen des Bauteils bleiben; bei «egal» steht der Anteil da.
     mit = (await rufe("?g=10-15&sp=bis-10&wp=ja", "rechner")).json()
-    assert mit["leistung"]["speicher"]["anteil"]["n"] == 6 and mit["leistung"]["waermepumpe"]["anteil"]["n"] == 6
-    # E-Auto «nein» schließt die Wallbox nicht aus: der Block bleibt, die Zeilen zum E-Auto ohne Wert.
+    assert _gruppe(mit)[2] == []
+    assert "anteil" not in mit["leistung"]["speicher"] and "anteil" not in mit["leistung"]["waermepumpe"]
+    assert mit["leistung"]["speicher"]["kapazitaet_kwh"]["n"] == 6 and "arbeitszahl" in mit["leistung"]["waermepumpe"]
+    assert mit["leistung"]["emobilitaet"]["anteil_eauto"] == {"status": "unter_mindestgruppe"}   # «egal»: Zeile da
+    egal = a["leistung"]
+    assert egal["speicher"]["anteil"]["n"] == 6 and egal["waermepumpe"]["anteil"]["n"] == 6
+    assert "anteil_eauto" in egal["emobilitaet"] and "anteil_wallbox" in egal["emobilitaet"]
+    # E-Auto «nein» schließt die Wallbox nicht aus: der Block bleibt ohne die Zeile «Anlagen mit E-Auto»; die Wallbox
+    # bleibt. E-Auto «mit» ebenso.
     kein_auto = (await rufe("?g=10-15&ea=nein", "rechner")).json()
     assert _gruppe(kein_auto)[2] == [] and kein_auto["leistung"]["speicher"] is not None
-    assert kein_auto["leistung"]["emobilitaet"]["anteil_eauto"] == {"status": "unter_mindestgruppe"}
+    assert "anteil_eauto" not in kein_auto["leistung"]["emobilitaet"]
+    assert "anteil_wallbox" in kein_auto["leistung"]["emobilitaet"]
+    auto = (await rufe("?g=bis-10&ea=ja", "rechner")).json()["leistung"]["emobilitaet"]
+    assert "anteil_eauto" not in auto and auto["anteil_wallbox"]["n"] == 5
+    # Gegenprobe: ein weggelassenes Merkmal ist nicht wirksam — seine Zeile bleibt. «übrige» mit E-Auto: Region und
+    # E-Auto fallen weg (wie oben), der Speicher bleibt wirksam.
+    weg = (await rufe(f"?z={_t(m[-2])}&g=10-15&r=uebrige&sp=bis-10&wp=ja&ea=ja", "rechner")).json()
+    assert _gruppe(weg)[2] == ["r", "ea"]
+    assert "anteil_eauto" in weg["leistung"]["emobilitaet"] and "anteil" not in weg["leistung"]["speicher"]
 
     # Autarkie und Eigenverbrauch nur bei einem Monat; Ertrag je kWp bei «Gesamt» ohne Wert (Regel 13, 11).
     monat = (await rufe(f"?z={_t(m[-2])}", "rechner")).json()["leistung"]
@@ -178,6 +195,41 @@ async def test_schwelle_eins_erweitert_erst_bei_null_anlagen_mit_ertrag(db, rufe
     opt = {x["merkmal"]: [w["schluessel"] for w in x["werte"]] for x in a["filter"]["optionen"]["merkmale"]}
     assert opt["r"] == ["BY", "HE", "NW", "SL"] and opt["a"] == ["süd", "west", "ost-west", "gemischt"]
     assert (await rufe("?r=uebrige", "rechner")).status_code == 422
+
+    # Wählbar (Gernot 11.12.2026: «Ausgrauen, und im Restfall klar „0"»): mit den übrigen gewählten Merkmalen und diesem
+    # Wert gibt es eine zählende Anlage. Zwei Merkmale (NW, Süd, über 10 bis 15 kWp; zählend A1, A2):
+    def waehlbar(antwort: dict) -> dict:
+        return {x["merkmal"]: {w["schluessel"]: w["waehlbar"] for w in x["werte"]}
+                for x in antwort["filter"]["optionen"]["merkmale"]}
+
+    zwei = (await rufe(f"?z={jung}&g=10-15&r=NW&a=süd", "rechner")).json()
+    assert _gruppe(zwei) == ("10-15", False, [], 3, 2)
+    w = waehlbar(zwei)
+    assert w["r"] == {"BY": False, "HE": True, "NW": True, "SL": False}
+    assert w["a"] == {"süd": True, "west": False, "ost-west": False, "gemischt": False}
+    assert w["sp"] == {"ohne": False, "bis-10": True, "ueber-10": False}
+    assert w["wp"] == {"ja": True, "nein": False} and w["ea"] == {"ja": False, "nein": True}
+    assert w["g"] == {"bis-10": False, "10-15": True, "ueber-15": False}
+    # Gegenprobe am Aufruf: der wählbare Wert ergibt eine Gruppe ohne Erweiterung, der nicht wählbare den Restfall.
+    assert _gruppe((await rufe(f"?z={jung}&g=10-15&r=NW&a=süd&sp=bis-10", "rechner")).json())[2] == []
+    rest = (await rufe(f"?z={jung}&g=10-15&r=NW&a=süd&sp=ohne", "rechner")).json()
+    assert _gruppe(rest)[2] == ["r", "a"]
+    # Der gewählte Wert bleibt wählbar, auch im Restfall (ohne Speicher gibt es mit NW und Süd keine Anlage).
+    assert waehlbar(rest)["sp"]["ohne"] is True and waehlbar(rest)["r"]["NW"] is True
+    # Ein Merkmal (nur die Vorgabe-Größe über 10 bis 15 kWp):
+    w = waehlbar((await rufe(f"?z={jung}", "rechner")).json())
+    assert w["r"] == {"BY": False, "HE": True, "NW": True, "SL": True}
+    assert w["a"] == {"süd": True, "west": False, "ost-west": False, "gemischt": True}
+    assert w["sp"] == {"ohne": True, "bis-10": True, "ueber-10": False} and w["ea"] == {"ja": False, "nein": True}
+    # «Gesamt» und mehrere Monate: eine Anlage in HE nach Norden, 9 kWp, mit Ertrag nur im ältesten Monat.
+    await _anlage(db, region="HE", kwp=9.0, ausrichtung="nord", monate={m[0]: {"ertrag_kwh": 100.0}})
+    nord = "&g=bis-10&r=HE"
+    assert waehlbar((await rufe(f"?z={jung}{nord}", "rechner")).json())["a"]["nord"] is False
+    assert waehlbar((await rufe(f"?z=12m{nord}", "rechner")).json())["a"]["nord"] is False      # nicht jeder Monat
+    assert waehlbar((await rufe(f"?z={_t(m[0])}{nord}", "rechner")).json())["a"]["nord"] is True
+    assert waehlbar((await rufe(f"?z=gesamt{nord}", "rechner")).json())["a"]["nord"] is True   # Stammdaten
+    assert _gruppe((await rufe(f"?z=gesamt{nord}&a=nord", "rechner")).json())[2] == []
+    assert _gruppe((await rufe(f"?z=12m{nord}&a=nord", "rechner")).json())[2] == ["r", "a"]
 
 
 @pytest.mark.asyncio

@@ -22,6 +22,8 @@ interface Props<T extends { kopf: Kopf; filter: { zeitraum: Zeitraum } }> {
   zuruecksetzen: () => void
   nochmal: () => void
   children: (a: T) => ReactNode
+  /** Angaben der Seite in der Statusleiste (Schritt A6: Stand des Wetterdienstes). */
+  status?: (a: T) => ReactNode
 }
 
 export function Seitenrahmen<T extends { kopf: Kopf; filter: { zeitraum: Zeitraum } }>(p: Props<T>) {
@@ -30,7 +32,7 @@ export function Seitenrahmen<T extends { kopf: Kopf; filter: { zeitraum: Zeitrau
   return (
     <MindestgruppeKontext.Provider value={a?.kopf.mindestgruppe ?? null}>
       <GruppennameKontext.Provider value={p.gruppenname}>
-        {a ? <Statusleiste kopf={a.kopf} /> : null}
+        {a ? <Statusleiste kopf={a.kopf} zusatz={p.status?.(a)} /> : null}
         <main className="wrap" aria-busy={zustand.art === 'laedt'}>
           <div className="head">
             <div>

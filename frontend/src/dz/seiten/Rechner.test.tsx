@@ -10,7 +10,9 @@ import erweitert from '../beispiele/gestellt-rechner-erweitert.json'
 import verbreitert from '../beispiele/gestellt-rechner-verbreitert.json'
 import vorgabe from '../beispiele/gestellt-rechner-vorgabe.json'
 import zwoelf from '../beispiele/gestellt-rechner-zwoelf.json'
+import type { RechnerAntwort, Zeitraum } from '../typen'
 import { wenigerAls } from '../wert'
+import { ertragSkala } from './Rechner'
 
 const abrufe: string[] = []
 let antwortJe: (url: string) => unknown = () => ({})
@@ -43,6 +45,12 @@ const merkmal = (m: string) => document.querySelector(`.fld[data-merkmal="${m}"]
 /** Der Satz unter der Mindestgruppe — aus dem Kopf der gestellten Antwort über die eine Stelle (`wert.tsx`), nicht hier
  *  festgeschrieben; bei Mindestgruppe eins «keine Anlage» (Schritt A5b). */
 const WENIGER = wenigerAls(vorgabe.kopf.mindestgruppe)
+/** Eine Kopie der gestellten Antwort, in der jeder Wert wählbar ist (für Klicks auf beliebige Knöpfe). */
+function alleWaehlbar(a: unknown): RechnerAntwort {
+  const x = JSON.parse(JSON.stringify(a)) as RechnerAntwort
+  for (const m of x.filter.optionen.merkmale) for (const w of m.werte) w.waehlbar = true
+  return x
+}
 const VERBOTEN = /Größte|größte|Höchst|höchst|kleinste|niedrigst|Jahresertrag bei|Erwarteter Ertrag|heute vorhanden/
 
 describe('Seite «Anlage wie meine»', () => {
@@ -82,8 +90,28 @@ describe('Seite «Anlage wie meine»', () => {
     oeffnen('/anlage-wie-meine?g=bis-10&r=HE&wp=nein&z=2030-11', () => erweitert)
     expect(await screen.findByText('Vergleichsgruppe')).toBeInTheDocument()
     expect(abrufe).toEqual(['/api/dz/rechner?z=2030-11&g=bis-10&r=HE&wp=nein'])
-    expect(text()).toContain('Keine Anlage mit genau diesen Merkmalen und Daten im Zeitraum. Nicht berücksichtigt: Region, Wärmepumpe.')
-    expect(text()).toContain('Gibt es zu einer Auswahl keine Anlage mit Daten im Zeitraum, lässt die Seite Merkmale weg')
+    // Restfall (Schritt A6): die große Zahl «0» (bei Mindestgruppe eins) und für wen die Werte unten gelten.
+    const gruppe = screen.getByRole('heading', { name: 'Vergleichsgruppe' }).closest('section')!
+    expect(rein(gruppe.querySelector('.hero')?.textContent)).toBe('0')
+    expect(text()).toContain('0Anlagen mit genau diesen Merkmalen und Daten im November 2030')
+    expect(text()).toContain('Die Werte unten gelten für: bis 10 kWp (ohne Region, Wärmepumpe) — 9 Anlagen, davon 5 mit Daten im '
+      + 'November 2030.')
+    expect(text()).toContain('Grau ist, wozu es mit der übrigen Auswahl keine Anlage mit Daten im Zeitraum gibt.')
+    expect(text()).not.toContain('lässt die Seite Merkmale weg')
+    expect(text()).not.toContain('zusammengelegt')
+    // Nicht wählbare Werte: grau, nicht klickbar, mit Satz; der gewählte Wert und «egal» bleiben klickbar.
+    const bayern = within(merkmal('r')).getByRole('button', { name: /^Bayern/ })
+    expect(bayern).toBeDisabled()
+    expect(bayern).toHaveClass('grau')
+    expect(bayern).toHaveAttribute('title', 'Keine Anlage mit dieser Auswahl und Daten im Zeitraum')
+    expect(bayern).toHaveAccessibleName('Bayern: Keine Anlage mit dieser Auswahl und Daten im Zeitraum')
+    expect(within(merkmal('r')).getByRole('button', { name: 'egal' })).toBeEnabled()
+    expect(within(merkmal('r')).getByRole('button', { name: 'Hessen' })).toBeEnabled()   // gewählt (auch nicht wählbar)
+    expect(within(merkmal('wp')).getByRole('button', { name: 'ohne' })).toBeEnabled()
+    expect(within(merkmal('a')).getByRole('button', { name: /^Süd/ })).toBeDisabled()
+    expect(merkmal('g').querySelectorAll('button:disabled')).toHaveLength(1)
+    // Gegenprobe: ein wählbarer Wert ist klickbar und ohne Satz.
+    expect(within(merkmal('g')).getByRole('button', { name: 'bis 10' })).not.toHaveAttribute('title')
     for (const m of ['r', 'wp']) {
       expect(merkmal(m)).toHaveClass('weg')
       expect(merkmal(m).textContent).toContain('für diese Gruppe nicht berücksichtigt')
@@ -98,7 +126,7 @@ describe('Seite «Anlage wie meine»', () => {
   it('Verbreiterte Klasse mit ihrem Namen, «weniger als … Anlagen», Bauteil-Zeilen ohne Wert fehlen', async () => {
     oeffnen('/anlage-wie-meine?g=ueber-10', () => verbreitert)
     expect(await screen.findByText('Vergleichsgruppe')).toBeInTheDocument()
-    expect(text()).toContain('Die Größe umfasst deshalb «alle».')
+    expect(text()).toContain('Die Werte unten gelten für: alle — 14 Anlagen, davon 5 mit Daten im November 2030.')
     expect(merkmal('g').textContent).toContain('verbreitert auf alle')
     expect(within(merkmal('g')).getByRole('button', { name: 'über 10' })).toHaveAttribute('aria-pressed', 'true')
     expect(rein(zeile('autarkie').textContent)).toContain(WENIGER)
@@ -132,13 +160,17 @@ describe('Seite «Anlage wie meine»', () => {
     expect(rein(gruppe.querySelector('.hero')?.textContent)).toMatch(/^\d+Anlagen$/)
   })
 
-  it('Die Sätze folgen der Mindestgruppe der Antwort: bei drei der alte Hinweis «Zu wenige Anlagen …»', async () => {
+  it('Die Sätze folgen der Mindestgruppe der Antwort: bei drei «weniger als 3» statt «0» im Restfall', async () => {
     const drei = JSON.parse(JSON.stringify(erweitert))
     drei.kopf.mindestgruppe = 3
     oeffnen('/anlage-wie-meine?g=bis-10&r=HE&wp=nein&z=2030-11', () => drei)
     expect(await screen.findByText('Vergleichsgruppe')).toBeInTheDocument()
-    expect(text()).toContain('Zu wenige Anlagen mit genau diesen Merkmalen und Daten im Zeitraum. Nicht berücksichtigt: Region, Wärmepumpe.')
-    expect(text()).toContain('eine Klasse mit weniger als 3 Anlagen ist mit ihrem Nachbarn zusammengelegt')
+    const gruppe = screen.getByRole('heading', { name: 'Vergleichsgruppe' }).closest('section')!
+    expect(rein(gruppe.querySelector('.hero')?.textContent)).toBe('weniger als 3')
+    expect(text()).toContain('weniger als 3Anlagen mit genau diesen Merkmalen und Daten im November 2030')
+    expect(text()).toContain('Grau ist, wozu es mit der übrigen Auswahl weniger als 3 Anlagen mit Daten im Zeitraum gibt.')
+    expect(within(merkmal('r')).getByRole('button', { name: /^Bayern/ }))
+      .toHaveAttribute('title', 'Weniger als 3 Anlagen mit dieser Auswahl und Daten im Zeitraum')
     expect(text()).toContain('Jede gezeigte Zahl beruht auf mindestens 3 Anlagen.')
     expect(text()).not.toContain('manchmal ist es eine einzige')
   })
@@ -154,7 +186,7 @@ describe('Seite «Anlage wie meine»', () => {
   })
 
   it('Ein Klick auf ein Merkmal schreibt die Adresse und ruft neu ab', async () => {
-    oeffnen('/anlage-wie-meine?r=NW', () => vorgabe)
+    oeffnen('/anlage-wie-meine?r=NW', () => alleWaehlbar(vorgabe))
     expect(await screen.findByText('Vergleichsgruppe')).toBeInTheDocument()
     await act(async () => fireEvent.click(within(merkmal('wp')).getByRole('button', { name: 'mit' })))
     await act(async () => fireEvent.click(within(merkmal('g')).getByRole('button', { name: 'über 10' })))
@@ -164,7 +196,7 @@ describe('Seite «Anlage wie meine»', () => {
   })
 
   it('«merken» schreibt `m`, löst die zweite Anfrage aus und zeigt die graue Marke; «lösen» entfernt `m` — keine Differenz', async () => {
-    oeffnen('/anlage-wie-meine?z=2030-11', (url) => (url.includes('g=ueber-10') ? verbreitert : vorgabe))
+    oeffnen('/anlage-wie-meine?z=2030-11', (url) => (url.includes('g=ueber-10') ? alleWaehlbar(verbreitert) : alleWaehlbar(vorgabe)))
     expect(await screen.findByText('Vergleichsgruppe')).toBeInTheDocument()
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Gruppe merken und vergleichen' })))
     // Gemerkt sind die Merkmale der Auswahl (die Größe mit ihrem Schlüssel), ohne Zeitraum; abgerufen mit dem aktuellen.
@@ -193,5 +225,54 @@ describe('Seite «Anlage wie meine»', () => {
     expect(abrufe).toEqual(['/api/dz/rechner', '/api/dz/rechner?g=ueber-10'])
     const legenden = Array.from(document.querySelectorAll('.leg')).map((l) => l.textContent)
     expect(legenden.filter((l) => l?.includes('gemerkte Gruppe'))).toHaveLength(3)
+  })
+  it('«Gesamt»: der Satz am grauen Knopf ohne «und Daten im Zeitraum», der Restfall ohne Daten-Teil', async () => {
+    const gesamt = JSON.parse(JSON.stringify(erweitert))
+    gesamt.filter.z = 'gesamt'
+    gesamt.filter.zeitraum = { ...gesamt.filter.zeitraum, wert: 'gesamt', art: 'gesamt', von: null, bis: null, monate: 0 }
+    gesamt.gruppe.mit_daten = null
+    oeffnen('/anlage-wie-meine?g=bis-10&r=HE&wp=nein&z=gesamt', () => gesamt)
+    expect(await screen.findByText('Vergleichsgruppe')).toBeInTheDocument()
+    expect(within(merkmal('r')).getByRole('button', { name: /^Bayern/ }))
+      .toHaveAttribute('title', 'Keine Anlage mit dieser Auswahl')
+    expect(text()).toContain('Grau ist, wozu es mit der übrigen Auswahl keine Anlage gibt.')
+    expect(text()).toContain('0Anlagen mit genau diesen MerkmalenDie Werte unten gelten für: bis 10 kWp (ohne Region, Wärmepumpe) — 9 Anlagen.')
+  })
+
+  it('Skala «Ertrag je kWp»: ein Monat in drei Stufen nach der Jahreszeit, zwölf Monate wie der Jahresertrag', async () => {
+    const zr = (art: Zeitraum['art'], von: string | null, monate: number): Zeitraum =>
+      ({ wert: von ?? art, art, von, bis: von, monate, ohne_vorlaeufigen_monat: null })
+    const stufe = (monat: string) => ertragSkala(zr('monat', `2030-${monat}`, 1))
+    expect(['11', '12', '01', '02'].map(stufe)).toEqual(Array(4).fill([0, 75]))
+    expect(['03', '09', '10'].map(stufe)).toEqual(Array(3).fill([0, 150]))
+    expect(['04', '05', '06', '07', '08'].map(stufe)).toEqual(Array(5).fill([0, 200]))
+    expect(ertragSkala(zr('12m', '2029-12', 12))).toEqual([500, 1300])
+    expect(ertragSkala(zr('jahr', '2029-01', 12))).toEqual([500, 1300])
+    expect(ertragSkala(zr('jahr', '2030-01', 10))).toEqual([0, 1300])   // laufendes Jahr: weniger als zwölf Monate
+    oeffnen('/anlage-wie-meine', () => vorgabe)   // November
+    expect(await screen.findByText('Vergleichsgruppe')).toBeInTheDocument()
+    expect(rein(zeile('ertrag').querySelector('.xax')?.textContent)).toBe('0 kWh/kWp75 kWh/kWp')
+  })
+
+  it('Skala bei «12 Monate»: 500 bis 1 300 wie der Jahresertrag', async () => {
+    oeffnen('/anlage-wie-meine?z=12m', () => zwoelf)
+    expect(await screen.findByText('Vergleichsgruppe')).toBeInTheDocument()
+    expect(rein(zeile('ertrag').querySelector('.xax')?.textContent)).toBe('500 kWh/kWp1 300 kWh/kWp')
+    expect(rein(zeile('jahresertrag').querySelector('.xax')?.textContent)).toBe('500 kWh/kWp1 300 kWh/kWp')
+  })
+
+  it('Anteil-Zeile eines gewählten Merkmals entfällt, wenn die Antwort sie nicht trägt — auch für die gemerkte Gruppe', async () => {
+    const gewaehlt = JSON.parse(JSON.stringify(vorgabe))
+    delete gewaehlt.leistung.speicher.anteil
+    delete gewaehlt.leistung.waermepumpe.anteil
+    delete gewaehlt.leistung.emobilitaet.anteil_eauto
+    oeffnen('/anlage-wie-meine?z=2030-11&sp=alle&wp=ja&ea=ja&m=g%3Dbis-10',
+      (url) => (url.includes('sp=alle') ? gewaehlt : vorgabe))
+    expect(await screen.findByText(/^Gemerkt:/)).toBeInTheDocument()
+    expect(zeilen()).not.toContain('speicher-anteil')
+    expect(zeilen()).not.toContain('wp-anteil')
+    expect(zeilen()).not.toContain('eauto-anteil')
+    // Gegenprobe: die übrigen Zeilen der Bauteile bleiben, auch «Anlagen mit Wallbox».
+    expect(zeilen()).toEqual(expect.arrayContaining(['speicher-kapazitaet', 'wp-arbeitszahl', 'wallbox-anteil', 'eauto-verbrauch']))
   })
 })

@@ -8,17 +8,19 @@ import { Link, useLocation } from 'react-router-dom'
 import { useRoute } from '../api'
 import { Messbalken, Rangbalken, Spanne, type RangZeile } from '../diagramme/Balken'
 import { Kennzeile, Zahlkachel } from '../diagramme/Kachel'
+import { Kachelkarte, type KartenWert } from '../diagramme/Kachelkarte'
 import { Linie, type LinienPunkt } from '../diagramme/Linie'
 import { anlagen, energie, mitEinheit, monatAllein, monatKurz, monatsKuerzel, monatsname, prozent, zahl } from '../format'
 import { regionsname } from '../regionen'
 import { Filterzeile } from '../teile/Filterzeile'
 import { Flaeche } from '../teile/Flaeche'
+import { Quellenzeile, ReiheHinweis } from '../teile/Reihe'
 import { Seitenrahmen } from '../teile/Seitenrahmen'
 import { zeitraumText } from '../teile/Zeitraum'
 import type { Groesse, LageAntwort, Summen, Wert, Zeitraum } from '../typen'
 import { EIGENE_FILTER, useFilter } from '../useFilter'
 import {
-  WertAnzahl, WertText, WertZahl, durchschnitt, gezaehlteMonate, ohneAnlage, ohneDatenImZeitraum, vonAnlagen, wenigerAls, zahlOderLuecke,
+  GEMEINSAME_REIHEN, WertAnzahl, WertText, WertZahl, durchschnitt, gezaehlteMonate, ohneAnlage, ohneDatenImZeitraum, vonAnlagen, wenigerAls, zahlOderLuecke,
 } from '../wert'
 
 /** Derselbe Zeitraum ein Jahr früher, als Beschriftung; das Vorjahr nennt der Server (`jahresgang.vorjahr`). */
@@ -234,6 +236,36 @@ function AnlagenMitDaten({ a }: { a: LageAntwort }) {
   )
 }
 
+/** Schritt A6: Sonnenschein je Land über die Monate des Zeitraums als Kachelkarte; die Antwort nennt jede Region mit
+ *  Reihe (auch ohne Anlage) — ein Kürzel, das fehlt, hat keine Reihe. Darunter Deutschland und die gezählten Monate. */
+function Sonnenschein({ a, r }: { a: LageAntwort; r: string | null }) {
+  const s = a.sonnenschein
+  const zr = a.filter.zeitraum
+  const im = zeitraumText(zr)
+  const werte = new Map<string, KartenWert | null>(s.regionen.map((z) => [z.region, z.sonnenschein]))
+  const ohne = r !== null && r !== 'uebrige' && !werte.has(r) ? r : null
+  const d = s.deutschland
+  const ok = a.quelle.status === 'ok'
+  return (
+    <Flaeche klasse="p w1 sonne-lage" titel={`Sonnenschein ${im}`} unter="Stunden je Land, Deutscher Wetterdienst; im Titel jeder Kachel auch Prozent des Mittels 1991–2020">
+      <ReiheHinweis quelle={a.quelle} ohneReihe={ok ? ohne : null} />
+      {ok ? (
+        <div className="sonne-lage-inhalt">
+          <Kachelkarte werte={werte} markiert={r} zeitraum={im} beschreibung={`Kachelkarte der Länder mit Sonnenscheindauer ${im}`} />
+          <div className="sonne-lage-text">
+            <Kennzeile name="Deutschland"
+              danach={d ? <>{d.monate_gezaehlt === 1 ? monatsname(d.von) : `${monatsname(d.von)} bis ${monatsname(d.bis)}, ${zahl(d.monate_gezaehlt)} Monate mit Wert der Reihe`}</> : undefined}>
+              {d ? `${zahl(d.stunden, 1)} Stunden · ${zahl(d.prozent)} % des Mittels` : <span className="unter">kein Wert der Reihe</span>}
+            </Kennzeile>
+            <p className="fn">{GEMEINSAME_REIHEN}</p>
+            <Quellenzeile quelle={a.quelle} abgeleitet="Prozent" />
+          </div>
+        </div>
+      ) : null}
+    </Flaeche>
+  )
+}
+
 const AUSSTATTUNG: [keyof LageAntwort['ausstattung'], string][] = [
   ['speicher', 'Speicher'], ['wallbox', 'Wallbox'], ['waermepumpe', 'Wärmepumpe'], ['eauto', 'E-Auto'], ['balkonkraftwerk', 'Balkonkraftwerk'],
 ]
@@ -329,6 +361,9 @@ function Inhalt({ a, r }: { a: LageAntwort; r: string | null }) {
       <div className="row">
         <Jahresgang a={a} />
         <JahresertragNachRegion a={a} r={r} />
+      </div>
+      <div className="row">
+        <Sonnenschein a={a} r={r} />
       </div>
       <Kurzkarten a={a} />
       <div className="row">

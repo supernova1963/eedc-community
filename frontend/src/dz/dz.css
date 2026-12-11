@@ -197,6 +197,7 @@ html,body{margin:0}
 .thema{background:none;border:1px solid var(--line2);border-radius:6px;color:var(--tx2);font:inherit;font-size:13px;padding:0 14px;min-height:44px;cursor:pointer}
 .thema:hover{color:var(--tx)}
 .seg button:disabled{opacity:.5;cursor:default}
+.seg button.grau{opacity:.38;cursor:not-allowed}
 .sel{position:relative;padding:0}
 .sel select{appearance:none;-webkit-appearance:none;background:none;border:0;color:var(--tx);font:inherit;font-size:13px;min-height:44px;padding:0 30px 0 12px;cursor:pointer;max-width:100%}
 .sel::after{content:"▾";position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--tx2);pointer-events:none}
@@ -339,3 +340,29 @@ html,body{margin:0}
   .rechner .erg-wert{text-align:left;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}
   .erg .gr{font-size:19px}
 }
+/* Schritt A6: öffentliche Reihe — Kachelkarte, Länder-Zeilen, gestrichelte Linie, Quellenzeile, Sätze */
+.kachelkarte{display:flex;flex-direction:column;align-items:center;gap:10px;margin:4px 0 12px}
+.kachelkarte .ramp{align-self:stretch}
+.tc.s0{background:var(--div0);color:var(--divt0)}.tc.s1{background:var(--div1);color:var(--divt1)}
+.tc.s2{background:var(--div2);color:var(--divt2)}.tc.s3{background:var(--div3);color:var(--divt3)}
+.tc.s4{background:var(--div4);color:var(--divt4)}.tc.s5{background:var(--div5);color:var(--divt5)}
+.tc.s6{background:var(--div6);color:var(--divt6)}
+.tc.ohne,.tc.leer{background:var(--s2);color:var(--tx2)}
+.tc.markiert{outline:2px solid var(--acc);outline-offset:1px}
+.dz .ln-strich .recharts-line-curve{stroke-dasharray:6 5}
+.key.strich{background:none;border-top:2px dashed var(--acc);height:0}
+.key.strich.mute{border-top-color:var(--mute)}
+.fn.quelle{margin-top:8px}
+.note.reihe-hinweis{margin:0 0 12px;color:var(--tx)}
+.stat .unter.satz{white-space:normal;text-align:right;font-weight:400}
+.hrow.land{grid-template-columns:minmax(92px,1.4fr) minmax(24px,1.2fr) 32px 34px minmax(74px,auto);gap:7px}
+.hrow.land .egs{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hrow.land .egs small{color:var(--tx2);font-size:11.5px}
+.hrow.land .htrack{position:relative}
+.hrow.land .htrack .mitte{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--line2)}
+.hrow.land.summe{border-top:1px solid var(--line2);padding-top:8px}
+.tb small.vorl{color:var(--acc)}
+.wetter-kacheln + .fn.quelle{margin:-8px 0 16px}
+.sonne-lage-inhalt{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:flex-start}
+.sonne-lage-inhalt .kachelkarte{flex:0 1 320px;margin:0}
+.sonne-lage-text{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:10px}

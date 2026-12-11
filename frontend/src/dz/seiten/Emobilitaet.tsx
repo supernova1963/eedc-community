@@ -89,8 +89,8 @@ function NachFahrleistung({ a, zu12 }: { a: EmobilitaetAntwort; zu12: () => void
         </table>
       </div>
       <p className="fn">
-        Die Fahrleistung einer Anlage ist der Durchschnitt ihrer Monate mit gefahrenen Kilometern. Eine Klasse
-        {' '}{ohneAnlage(a.kopf.mindestgruppe)} ist mit ihrem Nachbarn zusammengelegt.
+        Die Fahrleistung einer Anlage ist der Durchschnitt ihrer Monate mit gefahrenen Kilometern. Die Tabelle zeigt jede
+        Klasse mit Anlagen.
       </p>
     </Flaeche>
   )

@@ -63,8 +63,9 @@ class Wert:
     satz: str | None
     status: str = gruppen.STATUS_OK
 
-    def ausgabe(self) -> dict:
-        return {"schluessel": self.schluessel, "name": self.name, "satz": self.satz, "status": self.status}
+    def ausgabe(self, waehlbar: bool = True) -> dict:
+        return {"schluessel": self.schluessel, "name": self.name, "satz": self.satz, "status": self.status,
+                "waehlbar": waehlbar}
 
     def gewaehlt(self) -> dict:
         return {"schluessel": self.schluessel, "name": self.name, "satz": self.satz}
@@ -162,7 +163,8 @@ def antwort_rechner(bestand: Bestand, filt: Filter, opt: Optionen, gewaehlt: dic
     zaehlt = None
     if zr.art != ART_GESAMT and zr.monate:
         zaehlt = set(seite.ertrag_je_kwp_im_zeitraum(bestand, list(bestand.anlagen), zr.monate))
-    e = gruppen.erweitern(rechner_anlagen(bestand, opt, mw), wahl, klasse, opt.groessen, zaehlt)
+    anlagen = rechner_anlagen(bestand, opt, mw)
+    e = gruppen.erweitern(anlagen, wahl, klasse, opt.groessen, zaehlt)
     ids = e.anlage_ids
 
     merkmale = [{"merkmal": "g", "name": _NAME["g"], "weggelassen": False, "vorgabe": filt.groesse is None,
@@ -174,7 +176,7 @@ def antwort_rechner(bestand: Bestand, filt: Filter, opt: Optionen, gewaehlt: dic
     wirksam = {param: wahl_param[param] for param, _, merkmal in MERKMALE[1:] if merkmal not in e.weggelassen}
 
     mz = seite.monatszahl(bestand, zr, ids)
-    karten = komponenten.kurzkarten(bestand, zr, ids)
+    karten = _ohne_gewaehlte_anteile(komponenten.kurzkarten(bestand, zr, ids), wirksam)
     sp = wirksam.get("sp")
     leistung = {
         "jahresertrag": seite.lage_mit_hochrechnung(list(seite.jahresertrag_je_anlage(bestand, ids).values())),
@@ -192,8 +194,7 @@ def antwort_rechner(bestand: Bestand, filt: Filter, opt: Optionen, gewaehlt: dic
             **{p: gewaehlt.get(p) for p in ("a", "sp", "wp", "ea")},
             "zeitraum": zr.ausgabe(),
             "optionen": {
-                "merkmale": [{"merkmal": p, "name": n, "werte": [w.ausgabe() for w in mw.werte(p)]}
-                             for p, n, _ in MERKMALE],
+                "merkmale": _optionen(mw, anlagen, wahl, klasse, zaehlt, wahl_param),
                 "groesse_vorgabe": mw.groessen_vorgabe.schluessel,
                 **seite.zeit_optionen(opt),
             },
@@ -209,6 +210,41 @@ def antwort_rechner(bestand: Bestand, filt: Filter, opt: Optionen, gewaehlt: dic
         "leistung": leistung,
         "jahresgang": jahresgang(bestand, opt, zr, ids),
     }
+
+
+def _ohne_gewaehlte_anteile(karten: dict, wirksam: dict[str, Wert | None]) -> dict:
+    """Ist ein Merkmal gewählt und wirksam, entfällt seine Anteil-Zeile (Gernot 11.12.2026: «Zeile weglassen») — der Anteil
+    stünde bei 100 % bzw. 0 %: Speicher gewählt → ohne ``speicher.anteil``; Wärmepumpe «mit» → ohne
+    ``waermepumpe.anteil``; E-Auto «mit» oder «ohne» → ohne ``emobilitaet.anteil_eauto``. Die Wallbox bleibt."""
+    weg = {"speicher": "anteil"} if wirksam.get("sp") is not None else {}
+    if _merkmal_wert("wp", wirksam.get("wp")) is True:
+        weg["waermepumpe"] = "anteil"
+    if wirksam.get("ea") is not None:
+        weg["emobilitaet"] = "anteil_eauto"
+    return {block: {k: v for k, v in felder.items() if k != weg.get(block)} for block, felder in karten.items()}
+
+
+def _optionen(mw: Merkmalswerte, anlagen: list[gruppen.RechnerAnlage], wahl: dict[str, object],
+              klasse: gruppen.Klasse, zaehlt: set | None, wahl_param: dict[str, Wert | None]) -> list[dict]:
+    """``filter.optionen.merkmale``: je Wert, ob er wählbar ist (Gernot 11.12.2026: «Ausgrauen, und im Restfall klar
+    „0"») — mit den übrigen gewählten Merkmalen (wie gewählt, auch ein weggelassenes) und der gewählten Größenklasse
+    (nicht der verbreiterten) gibt es mindestens die Mindestgruppe zählender Anlagen (``gruppen.ist_waehlbar``, die
+    Zählung der Erweiterung). Der gewählte Wert ist immer wählbar; «egal» steht nicht in der Liste."""
+    klassen = {k.schluessel: k for k in mw.groessen}
+    aus = []
+    for param, name, merkmal in MERKMALE:
+        werte = []
+        for w in mw.werte(param):
+            if param == "g":
+                gewaehlt = w.schluessel == klasse.schluessel
+                merkmale, k = dict(wahl), klassen[w.schluessel]
+            else:
+                gewaehlt = wahl_param[param] is not None and wahl_param[param].schluessel == w.schluessel
+                merkmale, k = {**wahl, merkmal: _merkmal_wert(param, w)}, klasse
+            merkmale = {m: v for m, v in merkmale.items() if v is not None}
+            werte.append(w.ausgabe(gewaehlt or gruppen.ist_waehlbar(anlagen, merkmale, k, zaehlt)))
+        aus.append({"merkmal": param, "name": name, "werte": werte})
+    return aus
 
 
 def jahresgang(bestand: Bestand, opt: Optionen, zr: Zeitraum, ids: list[int]) -> dict | None:

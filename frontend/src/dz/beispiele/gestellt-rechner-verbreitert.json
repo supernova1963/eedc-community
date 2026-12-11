@@ -45,13 +45,15 @@
        "schluessel": "bis-10",
        "name": "bis 10 kWp",
        "satz": "bis 10 kWp",
-       "status": "zusammengelegt"
+       "status": "zusammengelegt",
+       "waehlbar": true
       },
       {
        "schluessel": "ueber-10",
        "name": "über 10 kWp",
        "satz": "über 10 kWp",
-       "status": "zusammengelegt"
+       "status": "zusammengelegt",
+       "waehlbar": true
       }
      ]
     },
@@ -63,25 +65,29 @@
        "schluessel": "BE",
        "name": null,
        "satz": null,
-       "status": "ok"
+       "status": "ok",
+       "waehlbar": false
       },
       {
        "schluessel": "BY",
        "name": null,
        "satz": null,
-       "status": "ok"
+       "status": "ok",
+       "waehlbar": false
       },
       {
        "schluessel": "HE",
        "name": null,
        "satz": null,
-       "status": "ok"
+       "status": "ok",
+       "waehlbar": false
       },
       {
        "schluessel": "NW",
        "name": null,
        "satz": null,
-       "status": "ok"
+       "status": "ok",
+       "waehlbar": false
       }
      ]
     },
@@ -93,7 +99,8 @@
        "schluessel": "süd",
        "name": "Süd",
        "satz": "Ausrichtung Süd",
-       "status": "ok"
+       "status": "ok",
+       "waehlbar": false
       }
      ]
     },
@@ -105,7 +112,8 @@
        "schluessel": "alle",
        "name": "alle",
        "satz": "Speicher alle",
-       "status": "zusammengelegt"
+       "status": "zusammengelegt",
+       "waehlbar": false
       }
      ]
     },
@@ -117,13 +125,15 @@
        "schluessel": "ja",
        "name": "mit",
        "satz": "mit Wärmepumpe",
-       "status": "ok"
+       "status": "ok",
+       "waehlbar": false
       },
       {
        "schluessel": "nein",
        "name": "ohne",
        "satz": "ohne Wärmepumpe",
-       "status": "ok"
+       "status": "ok",
+       "waehlbar": false
       }
      ]
     },
@@ -135,13 +145,15 @@
        "schluessel": "ja",
        "name": "mit",
        "satz": "mit E-Auto",
-       "status": "ok"
+       "status": "ok",
+       "waehlbar": false
       },
       {
        "schluessel": "nein",
        "name": "ohne",
        "satz": "ohne E-Auto",
-       "status": "ok"
+       "status": "ok",
+       "waehlbar": false
       }
      ]
     }

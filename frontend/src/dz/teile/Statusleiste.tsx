@@ -1,10 +1,12 @@
 // Stand, Anlagen, Monatswerte, Regionen, jüngster Monat mit Anlagenzahl — alles aus dem Kopf der Antwort; «vorläufig»
-// nur nach dem Feld `vorlaeufig` des Servers.
+// nur nach dem Feld `vorlaeufig` des Servers. Eine Seite kann Angaben anhängen (`zusatz`, etwa den Stand des Wetterdienstes).
+import type { ReactNode } from 'react'
+
 import { anlagen, datum, monatsname, zahl } from '../format'
 import type { Kopf } from '../typen'
 import { WertZahl, zahlOderLuecke } from '../wert'
 
-export function Statusleiste({ kopf }: { kopf: Kopf }) {
+export function Statusleiste({ kopf, zusatz }: { kopf: Kopf; zusatz?: ReactNode }) {
   return (
     <div className="strip">
       <div className="wrap stripin">
@@ -23,6 +25,7 @@ export function Statusleiste({ kopf }: { kopf: Kopf }) {
             </b>
           </span>
         ) : null}
+        {zusatz}
       </div>
     </div>
   )

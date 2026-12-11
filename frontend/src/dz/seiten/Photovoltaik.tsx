@@ -10,9 +10,10 @@ import { Kennzeile, Zahlkachel } from '../diagramme/Kachel'
 import { Monatsraster } from '../diagramme/Monatsraster'
 import { Saeulen } from '../diagramme/Saeulen'
 import { anlagen, anlagenWort, mitEinheit, monatAllein, monatsname, zahl } from '../format'
-import { regionsname } from '../regionen'
+import { regionsname, reihenname } from '../regionen'
 import { Filterzeile } from '../teile/Filterzeile'
 import { Flaeche } from '../teile/Flaeche'
+import { Quellenzeile, reiheSatz } from '../teile/Reihe'
 import { Seitenrahmen } from '../teile/Seitenrahmen'
 import type { MonatsWert, PhotovoltaikAntwort, Wert } from '../typen'
 import { EIGENE_FILTER, useFilter } from '../useFilter'
@@ -81,7 +82,7 @@ function Verteilung({ a }: { a: PhotovoltaikAntwort }) {
       <p className="fn">
         {median !== null ? `Die Hälfte der Anlagen liegt über ${zahl(median)} kWh je kWp. ` : ''}
         Anlagen mit weniger als zwölf Monaten sind über das langjährige Soll ihres Standorts auf ein Jahr hochgerechnet.
-        Die Klassen folgen dem Filter; eine Klasse {ohneAnlage(a.kopf.mindestgruppe)} ist mit ihrem Nachbarn zusammengelegt.
+        Die Säulen folgen dem Filter und zeigen alle Klassen von 500 bis 1 300 kWh je kWp; eine Klasse {ohneAnlage(a.kopf.mindestgruppe)} bleibt leer.
       </p>
     </Flaeche>
   )
@@ -117,6 +118,24 @@ function ErtragGegenSoll({ a }: { a: PhotovoltaikAntwort }) {
   )
 }
 
+/** Schritt A6: Sonnenschein des Jahres gegen das Mittel, Januar bis zum Ende des Jahres — die Reihe der gewählten Region,
+ *  sonst Deutschland; als eigene Zeile, nie mit dem Ertrag verrechnet. */
+function sonneMitWert(a: PhotovoltaikAntwort): boolean {
+  return reiheSatz(a.quelle, a.sonnenschein.ohne_reihe ? a.filter.r : null) === null && a.sonnenschein.sonnenjahr !== null
+}
+
+function SonnenZeile({ a }: { a: PhotovoltaikAntwort }) {
+  const s = a.sonnenschein
+  const satz = reiheSatz(a.quelle, s.ohne_reihe ? a.filter.r : null)
+  const w = s.sonnenjahr
+  return (
+    <Kennzeile name={`Sonnenschein ${s.jahr} gegen Mittel 1991–2020`}
+      zusatz={satz === null && s.reihe ? `${reihenname(s.reihe)}${w ? `, Januar bis ${monatAllein(w.bis)}` : ''}` : undefined}>
+      {satz !== null ? <span className="unter satz">{satz}</span> : w ? `${zahl(w.prozent)} %` : <span className="unter">–</span>}
+    </Kennzeile>
+  )
+}
+
 function Sonnenjahr({ a }: { a: PhotovoltaikAntwort }) {
   const s = a.ertrag_gegen_soll
   const jahr = s.jahre.find((j) => j.jahr === s.jahr) ?? null
@@ -134,7 +153,9 @@ function Sonnenjahr({ a }: { a: PhotovoltaikAntwort }) {
         {fruehere.map((j) => (
           <Kennzeile key={j.jahr} name={`Jahr ${j.jahr}`}><WertText w={j} format={prozent} /></Kennzeile>
         ))}
+        <SonnenZeile a={a} />
       </div>
+      {sonneMitWert(a) ? <Quellenzeile quelle={a.quelle} abgeleitet="Prozent" /> : null}
     </Flaeche>
   )
 }
@@ -162,8 +183,7 @@ function NachInbetriebnahme({ a }: { a: PhotovoltaikAntwort }) {
       <Rangbalken zeilen={zeilen} format={(x) => zahl(x)} formatLang={jahresertrag} einheit="kWh/kWp"
         beschreibung="Jahresertrag je kWp nach Jahr der Inbetriebnahme" />
       <p className="fn">
-        Die Jahre sind verschiedene Anlagen, die Reihe ist kein Alterungsverlauf. Jahre {ohneAnlage(a.kopf.mindestgruppe)} sind
-        mit ihren Nachbarn zusammengelegt.
+        Die Jahre sind verschiedene Anlagen, die Reihe ist kein Alterungsverlauf. Es steht jedes Jahr mit Anlagen.
       </p>
     </Flaeche>
   )

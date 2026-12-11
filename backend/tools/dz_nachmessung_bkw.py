@@ -114,7 +114,9 @@ def _anlagenzahlen(d: dict, b, bk: _Bkw, e, fehler: list[str]) -> int:
                          ng["klassen"], "nach_groesse", fehler)
     n += vergleich(sum(1 for a in bk.mit if a.bkw_wp is None or a.bkw_wp <= 0), ng["ohne_angabe"], "ohne_angabe",
                    fehler)
-    if ng["markiert"] != b:
+    markiert = [] if b is None else [bk.reihe.spanne(i, i).schluessel
+                                     for i in range(bk.klassen[b].von, bk.klassen[b].bis + 1)]
+    if ng["markiert"] != markiert:
         fehler.append("nach_groesse.markiert")
     nur = sum(1 for a in gruppe if a.id in mit_modul and a.kwp <= round(a.bkw_wp / 1000, 1))
     aoz = d["allein_oder_zusaetzlich"]
@@ -271,6 +273,13 @@ def _gegenproben(antworten: dict, bk: _Bkw, e, sql: dict) -> list[tuple[str, boo
     nk = copy.deepcopy(d)
     nk["kennzahlen"]["anteil"]["von"] = MINDESTGRUPPE - 1
     probe("nackte Anlagenzahl", lambda f: _nackt_pruefen(nk, f))
+    fr = copy.deepcopy(d)
+    fr["nach_groesse"]["klassen"][1:3] = [{"klasse": "ueber-800", "name": "über 800 Wp", "status": "zusammengelegt",
+                                           "wert": 1, "n": 1}]
+    probe("feste Reihe: zusammengelegt", lambda f: _anlagenzahlen(fr, None, bk, e, f))
+    mk = copy.deepcopy(d)
+    mk["nach_groesse"]["markiert"] = ["bis-800"]
+    probe("feste Reihe: Markierung", lambda f: _anlagenzahlen(mk, None, bk, e, f))
     ro = copy.deepcopy(d)
     ro["verbreitung_nach_region"]["regionen_ohne_wert"] += 1
     probe("Regionen ohne Wert", lambda f: _anlagenzahlen(ro, None, bk, e, f))

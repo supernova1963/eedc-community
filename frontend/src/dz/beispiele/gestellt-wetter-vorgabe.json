@@ -1,0 +1,679 @@
+{
+ "kopf": {
+  "stand": "2030-04-02T08:00:00+00:00",
+  "mindestgruppe": 1,
+  "quartile_ab": 2,
+  "anlagen": {
+   "wert": 100,
+   "n": 100,
+   "status": "ok"
+  },
+  "monatswerte": 2000,
+  "regionen": 8,
+  "juengster_monat": "2030-03",
+  "juengster_monat_anlagen": 60,
+  "vormonat_anlagen": {
+   "wert": 80,
+   "n": 80,
+   "status": "ok"
+  },
+  "vorlaeufig": true
+ },
+ "filter": {
+  "z": "2030-03",
+  "r": null,
+  "anlagen": {
+   "wert": 100,
+   "n": 100,
+   "status": "ok"
+  },
+  "zeitraum": {
+   "wert": "2030-03",
+   "art": "monat",
+   "von": "2030-03",
+   "bis": "2030-03",
+   "monate": 1,
+   "ohne_vorlaeufigen_monat": null
+  },
+  "optionen": {
+   "regionen": [
+    "BW",
+    "BY",
+    "HB",
+    "HE",
+    "MV",
+    "NI",
+    "NW",
+    "SL"
+   ],
+   "monate": [
+    "2027-01",
+    "2027-02",
+    "2027-03",
+    "2027-04",
+    "2027-05",
+    "2027-06",
+    "2027-07",
+    "2027-08",
+    "2027-09",
+    "2027-10",
+    "2027-11",
+    "2027-12",
+    "2028-01",
+    "2028-02",
+    "2028-03",
+    "2028-04",
+    "2028-05",
+    "2028-06",
+    "2028-07",
+    "2028-08",
+    "2028-09",
+    "2028-10",
+    "2028-11",
+    "2028-12",
+    "2029-01",
+    "2029-02",
+    "2029-03",
+    "2029-04",
+    "2029-05",
+    "2029-06",
+    "2029-07",
+    "2029-08",
+    "2029-09",
+    "2029-10",
+    "2029-11",
+    "2029-12",
+    "2030-01",
+    "2030-02",
+    "2030-03"
+   ],
+   "jahre": [
+    "2027",
+    "2028",
+    "2029",
+    "2030"
+   ]
+  }
+ },
+ "quelle": {
+  "name": "Deutscher Wetterdienst",
+  "lizenz": "CC BY 4.0",
+  "adresse": "https://opendata.dwd.de/climate_environment/CDC/regional_averages_DE/monthly/",
+  "stand": "2030-04-02",
+  "abgerufen": "2030-04-02T03:00:00+00:00",
+  "status": "ok"
+ },
+ "sonne_und_ertrag": {
+  "reihe": "Deutschland",
+  "gemeinsam": false,
+  "ohne_reihe": false,
+  "jahr": 2030,
+  "monate": [
+   {
+    "monat": "2030-01",
+    "ertrag_gegen_soll": {
+     "wert": 101.0,
+     "mittelwert": 99.0,
+     "n": 85,
+     "status": "ok",
+     "q1": 90.9,
+     "q3": 109.1
+    },
+    "sonnenschein": {
+     "stunden": 68.0,
+     "mittel": 62,
+     "prozent": 110
+    },
+    "temperatur": {
+     "grad": 0.2,
+     "mittel": 0.5,
+     "abweichung": -0.3
+    }
+   },
+   {
+    "monat": "2030-02",
+    "ertrag_gegen_soll": {
+     "wert": 99.5,
+     "mittelwert": 97.5,
+     "n": 82,
+     "status": "ok",
+     "q1": 89.5,
+     "q3": 107.5
+    },
+    "sonnenschein": {
+     "stunden": 96.5,
+     "mittel": 84,
+     "prozent": 115
+    },
+    "temperatur": {
+     "grad": 2.1,
+     "mittel": 1.5,
+     "abweichung": 0.6
+    }
+   },
+   {
+    "monat": "2030-03",
+    "ertrag_gegen_soll": {
+     "wert": 112.0,
+     "mittelwert": 109.8,
+     "n": 60,
+     "status": "ok",
+     "q1": 100.8,
+     "q3": 121.0
+    },
+    "sonnenschein": {
+     "stunden": 110.5,
+     "mittel": 130,
+     "prozent": 85
+    },
+    "temperatur": {
+     "grad": 3.3,
+     "mittel": 4.5,
+     "abweichung": -1.2
+    }
+   }
+  ]
+ },
+ "laender": {
+  "monat": "2030-03",
+  "zeilen": [
+   {
+    "region": "BB",
+    "reihe": "Brandenburg",
+    "gemeinsam": false,
+    "gewaehlt": false,
+    "sonnenschein": {
+     "stunden": 136.5,
+     "mittel": 124,
+     "prozent": 110
+    },
+    "temperatur": {
+     "grad": 5.8,
+     "mittel": 4.9,
+     "abweichung": 0.9
+    },
+    "ertrag_gegen_soll": {
+     "status": "unter_mindestgruppe"
+    }
+   },
+   {
+    "region": "BW",
+    "reihe": "Baden-Wuerttemberg",
+    "gemeinsam": false,
+    "gewaehlt": false,
+    "sonnenschein": {
+     "stunden": 118.0,
+     "mittel": 118,
+     "prozent": 100
+    },
+    "temperatur": {
+     "grad": 4.8,
+     "mittel": 4.5,
+     "abweichung": 0.3
+    },
+    "ertrag_gegen_soll": {
+     "wert": 101.0,
+     "mittelwert": 99.0,
+     "n": 14,
+     "status": "ok",
+     "q1": 90.9,
+     "q3": 109.1
+    }
+   },
+   {
+    "region": "BY",
+    "reihe": "Bayern",
+    "gemeinsam": false,
+    "gewaehlt": false,
+    "sonnenschein": {
+     "stunden": 127.0,
+     "mittel": 121,
+     "prozent": 105
+    },
+    "temperatur": {
+     "grad": 5.3,
+     "mittel": 4.7,
+     "abweichung": 0.6
+    },
+    "ertrag_gegen_soll": {
+     "wert": 99.5,
+     "mittelwert": 97.5,
+     "n": 22,
+     "status": "ok",
+     "q1": 89.5,
+     "q3": 107.5
+    }
+   },
+   {
+    "region": "HB",
+    "reihe": "Niedersachsen/Hamburg/Bremen",
+    "gemeinsam": true,
+    "gewaehlt": false,
+    "sonnenschein": {
+     "stunden": 133.5,
+     "mittel": 127,
+     "prozent": 105
+    },
+    "temperatur": {
+     "grad": 4.5,
+     "mittel": 4.5,
+     "abweichung": 0.0
+    },
+    "ertrag_gegen_soll": {
+     "wert": 106.5,
+     "mittelwert": 104.4,
+     "n": 2,
+     "status": "ok",
+     "q1": 95.9,
+     "q3": 115.0
+    }
+   },
+   {
+    "region": "HE",
+    "reihe": "Hessen",
+    "gemeinsam": false,
+    "gewaehlt": false,
+    "sonnenschein": {
+     "stunden": 106.0,
+     "mittel": 118,
+     "prozent": 90
+    },
+    "temperatur": {
+     "grad": 3.8,
+     "mittel": 4.7,
+     "abweichung": -0.9
+    },
+    "ertrag_gegen_soll": {
+     "wert": 101.0,
+     "mittelwert": 99.0,
+     "n": 9,
+     "status": "ok",
+     "q1": 90.9,
+     "q3": 109.1
+    }
+   },
+   {
+    "region": "MV",
+    "reihe": "Mecklenburg-Vorpommern",
+    "gemeinsam": false,
+    "gewaehlt": false,
+    "sonnenschein": {
+     "stunden": 115.0,
+     "mittel": 121,
+     "prozent": 95
+    },
+    "temperatur": {
+     "grad": 4.3,
+     "mittel": 4.9,
+     "abweichung": -0.6
+    },
+    "ertrag_gegen_soll": {
+     "wert": 99.5,
+     "mittelwert": 97.5,
+     "n": 1,
+     "status": "ok"
+    }
+   },
+   {
+    "region": "NI",
+    "reihe": "Niedersachsen",
+    "gemeinsam": false,
+    "gewaehlt": false,
+    "sonnenschein": {
+     "stunden": 124.0,
+     "mittel": 124,
+     "prozent": 100
+    },
+    "temperatur": {
+     "grad": 4.8,
+     "mittel": 5.1,
+     "abweichung": -0.3
+    },
+    "ertrag_gegen_soll": {
+     "wert": 112.0,
+     "mittelwert": 109.8,
+     "n": 12,
+     "status": "ok",
+     "q1": 100.8,
+     "q3": 121.0
+    }
+   },
+   {
+    "region": "NW",
+    "reihe": "Nordrhein-Westfalen",
+    "gemeinsam": false,
+    "gewaehlt": false,
+    "sonnenschein": {
+     "stunden": 143.0,
+     "mittel": 130,
+     "prozent": 110
+    },
+    "temperatur": {
+     "grad": 5.0,
+     "mittel": 4.7,
+     "abweichung": 0.3
+    },
+    "ertrag_gegen_soll": {
+     "wert": 103.0,
+     "mittelwert": 100.9,
+     "n": 20,
+     "status": "ok",
+     "q1": 92.7,
+     "q3": 111.2
+    }
+   },
+   {
+    "region": "RP",
+    "reihe": "Rheinland-Pfalz",
+    "gemeinsam": false,
+    "gewaehlt": false,
+    "sonnenschein": {
+     "stunden": 135.5,
+     "mittel": 118,
+     "prozent": 115
+    },
+    "temperatur": {
+     "grad": 5.5,
+     "mittel": 4.9,
+     "abweichung": 0.6
+    },
+    "ertrag_gegen_soll": {
+     "status": "unter_mindestgruppe"
+    }
+   },
+   {
+    "region": "SH",
+    "reihe": "Schleswig-Holstein",
+    "gemeinsam": false,
+    "gewaehlt": false,
+    "sonnenschein": {
+     "stunden": 130.0,
+     "mittel": 130,
+     "prozent": 100
+    },
+    "temperatur": {
+     "grad": 4.0,
+     "mittel": 4.9,
+     "abweichung": -0.9
+    },
+    "ertrag_gegen_soll": {
+     "status": "unter_mindestgruppe"
+    }
+   },
+   {
+    "region": "SL",
+    "reihe": "Saarland",
+    "gemeinsam": false,
+    "gewaehlt": false,
+    "sonnenschein": {
+     "stunden": 103.0,
+     "mittel": 121,
+     "prozent": 85
+    },
+    "temperatur": {
+     "grad": 6.0,
+     "mittel": 5.1,
+     "abweichung": 0.9
+    },
+    "ertrag_gegen_soll": {
+     "status": "unter_mindestgruppe"
+    }
+   },
+   {
+    "region": "SN",
+    "reihe": "Sachsen",
+    "gemeinsam": false,
+    "gewaehlt": false,
+    "sonnenschein": {
+     "stunden": 111.5,
+     "mittel": 124,
+     "prozent": 90
+    },
+    "temperatur": {
+     "grad": 5.7,
+     "mittel": 4.5,
+     "abweichung": 1.2
+    },
+    "ertrag_gegen_soll": {
+     "status": "unter_mindestgruppe"
+    }
+   },
+   {
+    "region": "ST",
+    "reihe": "Sachsen-Anhalt",
+    "gemeinsam": false,
+    "gewaehlt": false,
+    "sonnenschein": {
+     "stunden": 120.5,
+     "mittel": 127,
+     "prozent": 95
+    },
+    "temperatur": {
+     "grad": 3.5,
+     "mittel": 4.7,
+     "abweichung": -1.2
+    },
+    "ertrag_gegen_soll": {
+     "status": "unter_mindestgruppe"
+    }
+   },
+   {
+    "region": "TH",
+    "reihe": "Thueringen",
+    "gemeinsam": false,
+    "gewaehlt": false,
+    "sonnenschein": {
+     "stunden": 124.0,
+     "mittel": 118,
+     "prozent": 105
+    },
+    "temperatur": {
+     "grad": 4.5,
+     "mittel": 5.1,
+     "abweichung": -0.6
+    },
+    "ertrag_gegen_soll": {
+     "status": "unter_mindestgruppe"
+    }
+   },
+   {
+    "region": null,
+    "reihe": "Deutschland",
+    "gemeinsam": false,
+    "gewaehlt": true,
+    "sonnenschein": {
+     "stunden": 110.5,
+     "mittel": 130,
+     "prozent": 85
+    },
+    "temperatur": {
+     "grad": 3.3,
+     "mittel": 4.5,
+     "abweichung": -1.2
+    },
+    "ertrag_gegen_soll": {
+     "wert": 103.0,
+     "mittelwert": 100.9,
+     "n": 80,
+     "status": "ok",
+     "q1": 92.7,
+     "q3": 111.2
+    }
+   }
+  ]
+ },
+ "jahr": {
+  "jahr": 2030,
+  "von": "2030-01",
+  "bis": "2030-02",
+  "anlagen": {
+   "wert": 100,
+   "n": 100,
+   "status": "ok"
+  },
+  "aufgelaufen": [
+   {
+    "monat": "2030-01",
+    "ertrag_je_kwp": {
+     "wert": 22,
+     "mittelwert": 22,
+     "n": 100,
+     "status": "ok",
+     "q1": 20,
+     "q3": 24
+    },
+    "soll_je_kwp": {
+     "wert": 20,
+     "mittelwert": 20,
+     "n": 100,
+     "status": "ok",
+     "q1": 18,
+     "q3": 22
+    }
+   },
+   {
+    "monat": "2030-02",
+    "ertrag_je_kwp": {
+     "wert": 63,
+     "mittelwert": 62,
+     "n": 100,
+     "status": "ok",
+     "q1": 57,
+     "q3": 68
+    },
+    "soll_je_kwp": {
+     "wert": 59,
+     "mittelwert": 57,
+     "n": 100,
+     "status": "ok",
+     "q1": 53,
+     "q3": 63
+    }
+   }
+  ],
+  "ertrag_gegen_soll": {
+   "wert": 107.5,
+   "mittelwert": 105.4,
+   "n": 100,
+   "status": "ok",
+   "q1": 96.8,
+   "q3": 116.1
+  },
+  "soll_jahr_je_kwp": {
+   "wert": 960,
+   "mittelwert": 941,
+   "n": 98,
+   "status": "ok",
+   "q1": 864,
+   "q3": 1037
+  },
+  "hochrechnung": {
+   "abgeleitet": true,
+   "lage": {
+    "wert": 964,
+    "mittelwert": 945,
+    "n": 98,
+    "status": "ok",
+    "q1": 868,
+    "q3": 1042
+   }
+  },
+  "sonnenschein": {
+   "stunden": 164.5,
+   "mittel": 146,
+   "prozent": 113,
+   "monate_gezaehlt": 2,
+   "von": "2030-01",
+   "bis": "2030-02"
+  }
+ },
+ "monate": [
+  {
+   "monat": "2030-01",
+   "ertrag_je_kwp": {
+    "wert": 22,
+    "mittelwert": 21.56,
+    "n": 85,
+    "status": "ok",
+    "q1": 19.8,
+    "q3": 23.76
+   },
+   "ertrag_gegen_soll": {
+    "wert": 101.0,
+    "mittelwert": 99.0,
+    "n": 85,
+    "status": "ok",
+    "q1": 90.9,
+    "q3": 109.1
+   },
+   "sonnenschein": {
+    "stunden": 68.0,
+    "mittel": 62,
+    "prozent": 110
+   },
+   "temperatur": {
+    "grad": 0.2,
+    "mittel": 0.5,
+    "abweichung": -0.3
+   }
+  },
+  {
+   "monat": "2030-02",
+   "ertrag_je_kwp": {
+    "wert": 41,
+    "mittelwert": 40.18,
+    "n": 82,
+    "status": "ok",
+    "q1": 36.9,
+    "q3": 44.28
+   },
+   "ertrag_gegen_soll": {
+    "wert": 99.5,
+    "mittelwert": 97.5,
+    "n": 82,
+    "status": "ok",
+    "q1": 89.5,
+    "q3": 107.5
+   },
+   "sonnenschein": {
+    "stunden": 96.5,
+    "mittel": 84,
+    "prozent": 115
+   },
+   "temperatur": {
+    "grad": 2.1,
+    "mittel": 1.5,
+    "abweichung": 0.6
+   }
+  },
+  {
+   "monat": "2030-03",
+   "ertrag_je_kwp": {
+    "wert": 88,
+    "mittelwert": 86.24,
+    "n": 60,
+    "status": "ok",
+    "q1": 79.2,
+    "q3": 95.04
+   },
+   "ertrag_gegen_soll": {
+    "wert": 112.0,
+    "mittelwert": 109.8,
+    "n": 60,
+    "status": "ok",
+    "q1": 100.8,
+    "q3": 121.0
+   },
+   "sonnenschein": {
+    "stunden": 110.5,
+    "mittel": 130,
+    "prozent": 85
+   },
+   "temperatur": {
+    "grad": 3.3,
+    "mittel": 4.5,
+    "abweichung": -1.2
+   }
+  }
+ ]
+}
