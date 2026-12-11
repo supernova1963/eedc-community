@@ -1,4 +1,4 @@
-// Jede andere Adresse unter dem Pfad: ein Satz mit Verweis zur Lage — nicht still die Lage.
+// Jede andere Adresse: ein Satz mit Verweis zur Lage — nicht still die Lage.
 import { Link } from 'react-router-dom'
 
 import { Fuss } from '../teile/Fuss'

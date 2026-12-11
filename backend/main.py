@@ -15,8 +15,7 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from core import settings, init_db, ip_loeschfrist
 from api import submit_router, stats_router, benchmark_router, statistics_router, components_router, trends_router
-from dz.vorschau import richte_vorschau_ein
-from dz import wetterdienst
+from dz import wetterdienst, wurzel
 
 
 @asynccontextmanager
@@ -69,11 +68,6 @@ async def health():
     return {"status": "ok", "version": "0.1.0"}
 
 
-# «Community-Site: Neu» (bis zum Umschalten): neue Seite und Routen nur unter dem
-# Vorschau-Pfad aus DZ_VORSCHAU_PFAD — vor der Catch-all, unabhängig von static/.
-richte_vorschau_ein(app)
-
-
 # Statische Dateien (Frontend)
 static_path = (
     Path(settings.oberflaeche_ordner) if settings.oberflaeche_ordner
@@ -82,37 +76,33 @@ static_path = (
 assets_path = static_path / "assets"
 index_path = static_path / "index.html"
 
+# «Community-Site: Neu» seit dem Umschalten (Schritt A8): Routen der Seite unter /api/dz/…
+# und /sitemap.xml aus der Tabelle der Seiten — vor der Catch-all (dz/wurzel.py).
+wurzel.richte_ein(app, static_path)
+
 # Frontend nur einbinden wenn assets UND index.html existieren
 if assets_path.exists() and index_path.exists():
     app.mount("/assets", StaticFiles(directory=assets_path), name="assets")
 
     @app.get("/")
     async def serve_frontend():
-        """Liefert das Frontend."""
-        return FileResponse(index_path)
-
-    @app.get("/favicon.svg")
-    async def serve_favicon():
-        """Liefert das Favicon."""
-        return FileResponse(static_path / "favicon.svg")
-
-    @app.get("/deutschland-bundeslaender.geo.json")
-    async def serve_geojson():
-        """Liefert die Deutschland-Bundesländer GeoJSON-Karte."""
-        return FileResponse(static_path / "deutschland-bundeslaender.geo.json", media_type="application/json")
+        """Liefert die Seite (Startseite «Lage»; Kopf aus der Tabelle der Seiten)."""
+        return wurzel.seite(static_path, "/")
 
     @app.get("/{full_path:path}")
     async def serve_spa(full_path: str):
-        """Statische Dateien aus static/ direkt liefern, sonst SPA-Fallback.
+        """Statische Dateien aus static/ direkt liefern, sonst die Seite zur Adresse.
 
         Path-Traversal-Schutz (N-744, Muster Add-on #65): uvicorn dekodiert
         ``%2e%2e`` zu ``..``, Starlette normalisiert nicht — ausgeliefert wird
-        nur, was aufgelöst innerhalb von static/ liegt.
+        nur, was aufgelöst innerhalb von static/ liegt. ``index.html`` geht nie
+        roh hinaus, immer mit dem Kopf der Adresse (``dz/wurzel.py::seite``).
         """
         requested = (static_path / full_path).resolve()
-        if requested.is_relative_to(static_path.resolve()) and requested.is_file():
+        if (requested.is_relative_to(static_path.resolve()) and requested.is_file()
+                and requested != index_path.resolve()):
             return FileResponse(requested)
-        return FileResponse(index_path)
+        return wurzel.seite(static_path, full_path)
 else:
     @app.get("/")
     async def redirect_to_docs():

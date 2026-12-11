@@ -1,6 +1,7 @@
-// Seite «Impressum» der neuen Oberfläche (Schritt A7): aus dem heutigen Impressum (frontend/src/pages/Impressum.tsx,
-// unberührt), in der Gestaltung der neuen Seiten. Schritt A8 (Entwurf): Angaben und Haftung nach dem DDG statt dem TMG,
-// Schreibweise «eedc»; Name, Anschrift und Kontakt zeichengleich. Kein Abruf: der Inhalt hängt an keiner Antwort.
+// Seite «Impressum» der neuen Oberfläche (Schritt A7): aus dem Impressum der alten Oberfläche
+// (frontend/src/pages/Impressum.tsx, entfernt mit dem Umschalten in Schritt A8), in der Gestaltung der neuen Seiten.
+// Schritt A8 (Entwurf): Angaben und Haftung nach dem DDG statt dem TMG, Schreibweise «eedc»; Name, Anschrift und Kontakt
+// zeichengleich. Kein Abruf: der Inhalt hängt an keiner Antwort.
 import { Textseite } from '../teile/Textseite'
 
 export function Impressum() {

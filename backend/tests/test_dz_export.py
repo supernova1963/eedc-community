@@ -1,6 +1,6 @@
 """Offene Daten (``api/dz_export.py``) — «Community-Site: Neu», Schritt A7, Punkt 9 bis 11.
 
-Dieselbe Testwelt wie ``test_dz_lage.py`` (SQLite im Speicher, ``_anlage`` und der Vorschau-Aufruf ``rufe`` von dort).
+Dieselbe Testwelt wie ``test_dz_lage.py`` (SQLite im Speicher, ``_anlage`` und der Aufruf ``rufe`` von dort).
 Die Prüfzeile des Schritts: **keine Zeile ohne Anlage · jede Zeile trägt ihre Anlagenzahl · keine Kennung · keine Zeile
 aus Region und Größe zugleich · jeder Wert gleich dem der Seiten-Route für dieselbe Auswahl** — je mit Gegenprobe im
 selben Test. Dazu: eine Zeile aus einer Anlage ohne «mittlere Hälfte», CSV und JSON mit denselben Zeilen, Kopfzeile und

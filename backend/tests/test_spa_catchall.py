@@ -61,15 +61,13 @@ def client(oberflaeche):
     from core import settings
     import main
 
-    vorher_ordner, vorher_pfad = settings.oberflaeche_ordner, os.environ.pop("DZ_VORSCHAU_PFAD", None)
+    vorher_ordner = settings.oberflaeche_ordner
     settings.oberflaeche_ordner = str(oberflaeche)
     try:
         # Ohne Kontextmanager: kein Lifespan, keine Datenbank nötig.
         yield TestClient(importlib.reload(main).app)
     finally:
         settings.oberflaeche_ordner = vorher_ordner
-        if vorher_pfad is not None:
-            os.environ["DZ_VORSCHAU_PFAD"] = vorher_pfad
         importlib.reload(main)
 
 
@@ -118,7 +116,6 @@ def test_uvicorn_path_as_is_liefert_index(oberflaeche):
     port = _freier_port()
     env = dict(os.environ, DATABASE_URL="sqlite+aiosqlite:///:memory:", PYTHONDONTWRITEBYTECODE="1",
                OBERFLAECHE_ORDNER=str(oberflaeche))
-    env.pop("DZ_VORSCHAU_PFAD", None)
     proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", str(port)],
         cwd=_BACKEND, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

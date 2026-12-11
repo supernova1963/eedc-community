@@ -1,4 +1,4 @@
-// Einstieg der neuen Seite (dz.html). Schrift aus dem eigenen Build (IBM Plex, Lizenz OFL) — nichts von fremden Servern.
+// Einstieg der Seite (index.html). Schrift aus dem eigenen Build (IBM Plex, Lizenz OFL) — nichts von fremden Servern.
 import '@fontsource/ibm-plex-sans/latin-400.css'
 import '@fontsource/ibm-plex-sans/latin-500.css'
 import '@fontsource/ibm-plex-sans/latin-600.css'

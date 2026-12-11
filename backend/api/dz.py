@@ -7,8 +7,8 @@ einen Router; dazu seit Schritt A7 die offenen Daten (``api/dz_export.py``) und 
 Kurzkarten auf «Lage» (Schritt A4) kommen aus denselben Funktionen wie die drei Seiten (``dz/komponenten.kurzkarten``);
 Monatszahl und Jahresgang aus ``dz/seite.py`` (Schritt A5 gehoben, der Rechner ruft dieselben).
 
-Bis zum Umschalten (Schritt A8) hängt der Router **nur** unter dem Vorschau-Pfad (``dz/vorschau.py``);
-ohne ihn ist keine dieser Routen erreichbar.
+Seit dem Umschalten (Schritt A8) hängt der Router fest unter ``/api/dz/…`` (``dz/wurzel.py``, gerufen von ``main.py``);
+die Routen stehen im Schema unter ``/docs``.
 
 Jede Route liefert alle Flächen ihrer Seite in einer Antwort; die Filter wirken auf alle Flächen zugleich (E6).
 Jeder Wert hat die Form aus ``dz/antwort.py``; Mindestgruppe, Quartil-Schwelle, Zusammenlegung und Zeile «übrige»

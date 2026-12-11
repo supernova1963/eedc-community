@@ -178,10 +178,10 @@ def _werte_sql(d: dict, sql: dict, fehler: list[str]) -> int:
     return n
 
 
-async def pruefen(client, engine, zaehlung, erwartung, pfad: str) -> list[str]:
+async def pruefen(client, engine, zaehlung, erwartung, routen: str) -> list[str]:
     from tools.dz_nachmessung import _ende_pruefen, _form_pruefen, _nackt_pruefen
 
-    basis = f"/{pfad}/api/dz/balkonkraftwerk"
+    basis = f"{routen}/balkonkraftwerk"
     daten = await laden(engine, zaehlung._jetzt_index())
     bk = _Bkw(daten)
     sql = await _sql(engine, zaehlung._jetzt_index())
@@ -196,7 +196,7 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str) -> list[str]:
         for b in bs:
             params = {k: v for k, v in (("z", z), ("b", b)) if v is not None}
             antwort = await client.get(basis, params=params)
-            if antwort.status_code != 200 or antwort.headers.get("x-robots-tag") != "noindex, nofollow":
+            if antwort.status_code != 200 or "x-robots-tag" in antwort.headers:
                 fehler.append(f"balkonkraftwerk {params}: Status {antwort.status_code} oder Kopfzeile")
                 continue
             d = antwort.json()

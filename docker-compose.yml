@@ -42,7 +42,6 @@ services:
       - DATABASE_URL=postgresql+asyncpg://eedc:${POSTGRES_PASSWORD}@db:5432/eedc_community
       - SECRET_KEY=${SECRET_KEY}
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-https://energy.raunet.eu}
-      - DZ_VORSCHAU_PFAD=${DZ_VORSCHAU_PFAD:-}  # Vorschau der neuen Seite, entfällt mit dem Umschalten
       - DZ_WETTERDIENST_ABRUF=${DZ_WETTERDIENST_ABRUF:-an}  # täglicher Abruf der Reihen des Deutschen Wetterdienstes; «aus» schaltet ab
     depends_on:
       db:

@@ -1,6 +1,6 @@
 // Seite «Datenschutz» der neuen Oberfläche (Schritt A7): die Abschnitte 2, 3.1, 3.2, 4 (bis auf die berichtigte
-// Schaltfläche), 7, 9, 10 und 11 wörtlich aus der heutigen Erklärung (frontend/src/pages/Datenschutz.tsx, unberührt),
-// die Abschnitte 1 (Kasten), 3.3, 3.4, 3.5, 5, 6 und 8 nach dem Entwurf der Planungs-Sitzung (Teil B). Die zwei Sätze mit
+// Schaltfläche), 7, 9, 10 und 11 wörtlich aus der Erklärung der alten Oberfläche (frontend/src/pages/Datenschutz.tsx,
+// entfernt in Schritt A8), die Abschnitte 1 (Kasten), 3.3, 3.4, 3.5, 5, 6 und 8 nach dem Entwurf der Planungs-Sitzung (Teil B). Die zwei Sätze mit
 // einer Schwelle entstehen in `wert.tsx` aus dem Kopf der Route «Methode»; antwortet sie nicht, stehen sie ohne Zahl.
 // Schritt A8: 3.4 und die Zeile «IP-Adresse bei Lösch-Anfragen» in 6 nennen die Löschfrist aus
 // backend/core/ip_loeschfrist.py; 7 nennt den Weg zum Löschen in eedc mit den Bezeichnungen der App.

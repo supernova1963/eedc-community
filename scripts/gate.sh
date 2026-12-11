@@ -4,10 +4,10 @@
 #   1  pytest am Server (backend/venv, SQLite im Speicher)
 #   2  Nachmessung an der lokalen PostgreSQL-Kopie (backend/tools/dz_nachmessung.py):
 #        dz               Route «Lage» über das ganze Raster der Filterwerte
-#        alt-vergleichen  alte Routen bytegleich gegen die Aufnahme von heute (nur, wenn es sie gibt)
+#        alt-vergleichen  alte Routen (die Routen der App) bytegleich gegen die Aufnahme von heute (nur, wenn es sie gibt)
 #      Läuft die Kopie nicht, bricht das Gate ab — es überspringt die Nachmessung nicht.
-#   3  Oberfläche: tsc --noEmit · vitest run · npm run build (beide Oberflächen: alte nach backend/static/,
-#      neue nach backend/static-dz/) — scharf seit Schritt A2; fehlt frontend/node_modules: cd frontend && npm ci
+#   3  Oberfläche: tsc --noEmit · vitest run · npm run build (die Seite nach backend/static/; seit dem Umschalten,
+#      Schritt A8, die einzige Oberfläche) — scharf seit Schritt A2; fehlt frontend/node_modules: cd frontend && npm ci
 #
 # Umgebung: backend/venv (Anleitung im Kopf von backend/requirements-dev.txt).
 set -uo pipefail

@@ -18,7 +18,9 @@ Nummern). Verglichen wird Status, Inhaltstyp und Rumpf, bytegleich — mit einer
 schreiben die Uhrzeit des Aufrufs als ``"stand"`` in die Antwort (``api/statistics.py``); dieser eine Wert
 wird vor dem Vergleich durch ``<jetzt>`` ersetzt (die Zahl der Ersetzungen steht in der Ausgabe). Mehrere
 Routen rechnen ab «heute» (laufender Monat, Fenster); deshalb gilt eine Aufnahme nur am Tag ihres Entstehens.
-Ablage: ``~/claude/eedc-werkzeug-daten/community-kopie/alt-aufnahme-<Datum>.json`` (außerhalb des Repos).
+Seit dem Umschalten (Schritt A8) stehen nur die Routen der App in der Liste (``/api/…`` außer ``/api/dz/…``); eine
+Aufnahme von vor dem Umschalten trägt auch Seite und Dateien der alten Oberfläche — die vergleicht das Werkzeug nicht
+und nennt ihre Zahl. Ablage: ``~/claude/eedc-werkzeug-daten/community-kopie/alt-aufnahme-<Datum>.json`` (außerhalb des Repos).
 """
 
 from __future__ import annotations
@@ -39,8 +41,8 @@ _ABLAGE = Path.home() / "claude" / "eedc-werkzeug-daten" / "community-kopie"
 _KOPIE_ADRESSE = "@127.0.0.1:55432/"
 _START_HINWEIS = "bash ~/claude/eedc-werkzeug/community-kopie/kopie-ziehen.sh start"
 
-#: Fester Vorschau-Pfad nur für diese Nachmessung (im Prozess, nirgends veröffentlicht).
-VORSCHAU_PFAD_MESSUNG = "nachmessung-vorschau-a1"
+#: Anfang der Routen der Seite (seit dem Umschalten, Schritt A8, fest unter ``/api/dz/…``).
+ROUTEN = "/api/dz"
 
 _STAND_MUSTER = re.compile(rb'"stand":"\d{4}-\d{2}-\d{2}T[0-9:.]+Z"')
 _KENNUNG_MUSTER = re.compile(rb"[0-9a-f]{64}")
@@ -50,12 +52,8 @@ class KopieFehlt(RuntimeError):
     """Die Kopie läuft nicht oder der Zugang fehlt."""
 
 
-def _zugang_setzen(vorschau: bool) -> str:
-    """``DATABASE_URL`` aus dem Zugang der Kopie setzen — **vor** dem ersten Import von ``core``.
-
-    ``vorschau``: den Vorschau-Pfad der Messung setzen (``dz``) oder ausdrücklich entfernen (alte Routen —
-    dort prüft der Vergleich mit, dass ohne Pfad nichts Neues erreichbar ist).
-    """
+def _zugang_setzen() -> str:
+    """``DATABASE_URL`` aus dem Zugang der Kopie setzen — **vor** dem ersten Import von ``core``."""
     if not _ZUGANG.is_file():
         raise KopieFehlt(f"Zugang der Kopie fehlt ({_ZUGANG}).")
     werte = {}
@@ -68,10 +66,6 @@ def _zugang_setzen(vorschau: bool) -> str:
         raise KopieFehlt("DATABASE_URL des Zugangs zeigt nicht auf die lokale Kopie (127.0.0.1:55432).")
     os.environ["DATABASE_URL"] = url
     os.environ["DZ_WETTERDIENST_ABRUF"] = "aus"   # Schritt A6: die Nachmessung ruft nie den Wetterdienst
-    if vorschau:
-        os.environ["DZ_VORSCHAU_PFAD"] = VORSCHAU_PFAD_MESSUNG
-    else:
-        os.environ.pop("DZ_VORSCHAU_PFAD", None)
     if str(_BACKEND) not in sys.path:
         sys.path.insert(0, str(_BACKEND))
     return url
@@ -165,16 +159,14 @@ async def _alte_aufrufe(engine, gewaehlt: list[tuple[int, str]]) -> list[tuple[s
         dazu(f"/api/components/{pfad}")
     for periode in ("degradation", "12_monate", "24_monate", "gesamt", "unbekannt"):
         dazu(f"/api/trends/{periode}")
-    # Alte Oberfläche und Catch-all — auch «ohne Vorschau-Pfad ist nichts Neues erreichbar».
-    statisch = _BACKEND / "static"
-    for pfad in ("/", "/favicon.svg", "/deutschland-bundeslaender.geo.json", "/robots.txt",
-                 "/sitemap.xml", "/irgendwas/tief", "/?anlage=x", "/api/dz/lage", "/api/dz/lage?z=gesamt",
-                 f"/{VORSCHAU_PFAD_MESSUNG}/api/dz/lage"):
-        dazu(pfad)
-    if (statisch / "assets").is_dir():
-        for datei in sorted((statisch / "assets").iterdir()):
-            dazu(f"/assets/{datei.name}")
+    # Seit dem Umschalten (Schritt A8) gehören Seite, Dateien und Catch-all der neuen Oberfläche — sie stehen nicht mehr
+    # in der Liste (geprüft in tests/test_dz_wurzel.py und tests/test_spa_catchall.py).
     return aufrufe
+
+
+def ist_alte_route(schluessel: str) -> bool:
+    """Ein Aufruf einer Route der App (``/api/…`` außer den Routen der Seite unter ``/api/dz/…``)."""
+    return schluessel.startswith("/api/") and not schluessel.startswith(ROUTEN + "/")
 
 
 async def _rufen(app, aufrufe, zuordnung) -> tuple[list[dict], int]:
@@ -202,7 +194,7 @@ def _ablage_heute() -> Path:
 
 
 async def _alt(modus: str) -> int:
-    _zugang_setzen(vorschau=False)
+    _zugang_setzen()
     from core.database import engine
     import main
 
@@ -225,14 +217,18 @@ async def _alt(modus: str) -> int:
     if not quelle.is_file():
         print(f"keine Aufnahme von heute ({quelle.name}) — erst alt-aufnehmen am unveränderten Stand", file=sys.stderr)
         return 2
-    vorher = {e["schluessel"]: e for e in json.loads(quelle.read_text())["aufrufe"]}
+    aufgenommen = json.loads(quelle.read_text())["aufrufe"]
+    # Eine Aufnahme vor dem Umschalten trägt auch Seite und Dateien der alten Oberfläche: nicht verglichen.
+    vorher = {e["schluessel"]: e for e in aufgenommen if ist_alte_route(e["schluessel"])}
+    oberflaeche = len(aufgenommen) - len(vorher)
     nachher = {e["schluessel"]: e for e in ergebnisse}
     fehlt = sorted(set(vorher) - set(nachher))
     neu = sorted(set(nachher) - set(vorher))
     anders = [s for s in vorher if s in nachher and vorher[s] != nachher[s]]
     gleich = len(vorher) - len(fehlt) - len(anders)
     print(f"alte Routen: {len(vorher)} Aufrufe aufgenommen, {gleich} bytegleich, {len(anders)} anders, "
-          f"{len(fehlt)} fehlen, {len(neu)} neu; {staende} Stände ersetzt")
+          f"{len(fehlt)} fehlen, {len(neu)} neu; {staende} Stände ersetzt"
+          + (f"; {oberflaeche} Aufrufe der alten Oberfläche in der Aufnahme nicht verglichen" if oberflaeche else ""))
     for s in anders:
         print(f"  ANDERS {s}: {vorher[s]['status']}→{nachher[s]['status']} "
               f"{vorher[s]['laenge']}→{nachher[s]['laenge']} Bytes")
@@ -1093,7 +1089,7 @@ def raster(zs: list, rs: list, gs: list, rg_zs: list) -> list[tuple]:
 
 async def _lage(client, zaehlung: _Zaehlung, erwartung: _Erwartung) -> list[str]:
     """Route «Lage» über das Raster (:func:`raster`); gibt die Fehler zurück, druckt die Zahlen."""
-    basis = f"/{VORSCHAU_PFAD_MESSUNG}/api/dz/lage"
+    basis = f"{ROUTEN}/lage"
     fehler: list[str] = []
     antworten: dict = {}
     werte = anlagenzahlen = 0
@@ -1112,8 +1108,8 @@ async def _lage(client, zaehlung: _Zaehlung, erwartung: _Erwartung) -> list[str]
                 if antwort.status_code != 200:
                     fehler.append(f"{params}: Status {antwort.status_code}")
                     continue
-                if antwort.headers.get("x-robots-tag") != "noindex, nofollow":
-                    fehler.append(f"{params}: Kopfzeile fehlt")
+                if "x-robots-tag" in antwort.headers:
+                    fehler.append(f"{params}: Kopfzeile X-Robots-Tag steht (seit dem Umschalten nicht mehr)")
                 d = antwort.json()
                 antworten[(z, r, g)] = d
                 vorher = len(fehler)
@@ -1189,7 +1185,7 @@ async def _dz() -> int:
 
     import httpx
 
-    _zugang_setzen(vorschau=True)
+    _zugang_setzen()
     from core.database import engine
     import main
 
@@ -1215,20 +1211,20 @@ async def _dz() -> int:
         ab = zeit("laden", beginn)
         fehler += await _lage(client, zaehlung, erwartung)
         ab = zeit("lage", ab)
-        fehler += await dz_nachmessung_pv.pruefen(client, engine, zaehlung, erwartung, VORSCHAU_PFAD_MESSUNG)
+        fehler += await dz_nachmessung_pv.pruefen(client, engine, zaehlung, erwartung, ROUTEN)
         ab = zeit("photovoltaik", ab)
-        fehler += await dz_nachmessung_bkw.pruefen(client, engine, zaehlung, erwartung, VORSCHAU_PFAD_MESSUNG)
+        fehler += await dz_nachmessung_bkw.pruefen(client, engine, zaehlung, erwartung, ROUTEN)
         ab = zeit("balkonkraftwerk", ab)
         jaz_fehler, jaz_monat = await dz_nachmessung_jaz.pruefen(engine, erwartung.ende[2], zaehlung._jetzt_index())
         fehler += jaz_fehler
-        fehler += await dz_nachmessung_komponenten.pruefen(client, engine, zaehlung, erwartung, VORSCHAU_PFAD_MESSUNG,
+        fehler += await dz_nachmessung_komponenten.pruefen(client, engine, zaehlung, erwartung, ROUTEN,
                                                            jaz_monat)
         ab = zeit("komponenten", ab)
-        fehler += await dz_nachmessung_rechner.pruefen(client, engine, zaehlung, erwartung, VORSCHAU_PFAD_MESSUNG)
+        fehler += await dz_nachmessung_rechner.pruefen(client, engine, zaehlung, erwartung, ROUTEN)
         ab = zeit("rechner", ab)
-        fehler += await dz_nachmessung_wetter.pruefen(client, engine, zaehlung, erwartung, VORSCHAU_PFAD_MESSUNG)
+        fehler += await dz_nachmessung_wetter.pruefen(client, engine, zaehlung, erwartung, ROUTEN)
         ab = zeit("wetter", ab)
-        fehler += await dz_nachmessung_export.pruefen(client, engine, zaehlung, erwartung, VORSCHAU_PFAD_MESSUNG)
+        fehler += await dz_nachmessung_export.pruefen(client, engine, zaehlung, erwartung, ROUTEN)
         zeit("offene daten", ab)
     await engine.dispose()
     print(f"dz: {len(fehler)} Fehler; {time.monotonic() - beginn:.1f} s (Sekunden je Teil: {' · '.join(zeiten)})")

@@ -395,14 +395,14 @@ def auswahlen(d: Daten, e: Eigen, paare: bool = True) -> list[dict]:
     return list(aus.values())
 
 
-async def pruefen(client, engine, zaehlung, erwartung, pfad: str) -> list[str]:
+async def pruefen(client, engine, zaehlung, erwartung, routen: str) -> list[str]:
     from schemas import AnlageSubmitInput
     from tools.dz_nachmessung import _ende_pruefen, _form_pruefen, _nackt_pruefen
 
     beginn = time.monotonic()
     d = await laden(engine, zaehlung._jetzt_index())
     e = eigen_bilden(d, erwartung)
-    basis = f"/{pfad}/api/dz"
+    basis = routen
     vorgabe = (await client.get(f"{basis}/rechner")).json()
     opt = vorgabe["filter"]["optionen"]
     juengster, _, ende = erwartung.ende
@@ -424,7 +424,7 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str) -> list[str]:
         for i, auswahl in enumerate(liste):
             params = {**({"z": z} if z else {}), **{k: v for k, v in auswahl.items() if v is not None}}
             a = await client.get(f"{basis}/rechner", params=params)
-            if a.status_code != 200 or a.headers.get("x-robots-tag") != "noindex, nofollow":
+            if a.status_code != 200 or "x-robots-tag" in a.headers:
                 fehler.append(f"rechner {params}: Status {a.status_code} oder Kopfzeile")
                 continue
             antwort = a.json()

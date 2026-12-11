@@ -596,7 +596,7 @@ def _auswahl_zeitraeume(opt: dict, erwartung) -> list[str]:
     return list(dict.fromkeys([opt["monate"][-1], _text(ende), "12m", opt["jahre"][-1], "gesamt"]))
 
 
-async def pruefen(client, engine, zaehlung, erwartung, pfad: str, jaz_monat: dict) -> list[str]:
+async def pruefen(client, engine, zaehlung, erwartung, routen: str, jaz_monat: dict) -> list[str]:
     from dz import gruppen
     from tools.dz_nachmessung import _ende_pruefen, _form_pruefen, _nackt_pruefen
 
@@ -604,7 +604,7 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str, jaz_monat: dic
     alle_monate = sorted(d.je_monat)
     fehler: list[str] = []
     gesamt_fehler: list[str] = []
-    basis = f"/{pfad}/api/dz"
+    basis = routen
     antworten: dict[str, dict] = {"speicher": {}, "waermepumpe": {}, "emobilitaet": {}}
     start = {r: (await client.get(f"{basis}/{r}")).json() for r in antworten}
     opt = start["speicher"]["filter"]["optionen"]
@@ -618,7 +618,7 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str, jaz_monat: dic
             for f in (liste if z in auswahl_zs else [None]):
                 params = {"z": z, **({schluessel: f} if f is not None else {})}
                 a = await client.get(f"{basis}/{route}", params=params)
-                if a.status_code != 200 or a.headers.get("x-robots-tag") != "noindex, nofollow":
+                if a.status_code != 200 or "x-robots-tag" in a.headers:
                     fehler.append(f"{route} {params}: Status {a.status_code} oder Kopfzeile")
                     continue
                 antworten[route][(z, f)] = a.json()

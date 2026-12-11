@@ -1,5 +1,5 @@
 """Offene Daten der neuen Seite (Schritt A7) — ``GET /api/dz/export/{name}.csv`` und ``…/{name}.json`` am Router
-``api/dz.py`` (bis zum Umschalten nur unter dem Vorschau-Pfad).
+``api/dz.py`` (seit dem Umschalten, Schritt A8, fest unter ``/api/dz/…``).
 
 Drei Dateien: ``monate`` (die Monatsreihen der Seiten), ``jahresertrag`` (Jahresertrag je kWp als Verteilung) und
 ``anlagen`` (Bestand: Zahl, Leistung, Speicher, Ausstattung). **Jeder Wert kommt aus der Funktion, die die Seite ruft**

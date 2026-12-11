@@ -1,7 +1,7 @@
 """Speicher, Wärmepumpe, E-Mobilität und die Kurzkarten auf «Lage» (``dz/komponenten.py``, ``api/dz_speicher.py``,
 ``api/dz_waermepumpe.py``, ``api/dz_emobilitaet.py``) — «Community-Site: Neu», Schritt A4.
 
-Dieselbe Testwelt wie ``test_dz_lage.py`` (SQLite im Speicher, ``_anlage`` und der Vorschau-Aufruf ``rufe`` von dort);
+Dieselbe Testwelt wie ``test_dz_lage.py`` (SQLite im Speicher, ``_anlage`` und der Aufruf ``rufe`` von dort);
 alle Zahlen erfunden und rund. Geprüft wird, was ein Anwender sähe, je mit Gegenprobe im selben Test:
 
 * **Arbeitszahl nur aus ``core/wp_jaz.py``:** die Zeilen-Form ist für jede Anlage und mehrere Fenster gleich
@@ -23,7 +23,7 @@ from models import Anlage, Monatswert
 import test_dz_lage
 from test_dz_lage import _anlage, _letzte_monate, _pruefe_form, _t
 
-#: Der Vorschau-Aufruf der Testwelt (Fixture aus ``test_dz_lage.py``).
+#: Der Aufruf der Testwelt (Fixture aus ``test_dz_lage.py``).
 rufe = test_dz_lage.rufe
 
 

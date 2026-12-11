@@ -392,7 +392,7 @@ async def tabellen_pruefen(engine, tabellen=TABELLEN) -> list[str]:
     return [f"wetter: Tabelle {', '.join(fehlt)} fehlt in der Kopie — laden: {LADE_BEFEHL}"] if fehlt else []
 
 
-async def pruefen(client, engine, zaehlung, erwartung, pfad: str, ordner: Path = ORDNER) -> list[str]:
+async def pruefen(client, engine, zaehlung, erwartung, routen: str, ordner: Path = ORDNER) -> list[str]:
     from sqlalchemy import text as sql
 
     from tools.dz_nachmessung import _ende_pruefen, _form_pruefen, _nackt_pruefen
@@ -411,7 +411,7 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str, ordner: Path =
     daten = await laden(engine, zaehlung._jetzt_index())
     juengster, _, ende = erwartung.ende
     e = Eigen(daten, soll_jahr, ende, juengster, erwartung.regionen)
-    basis = f"/{pfad}/api/dz"
+    basis = routen
     start = (await client.get(f"{basis}/wetter")).json()
     opt = start["filter"]["optionen"]
     zs_alle = [*opt["monate"], "12m", *opt["jahre"], "gesamt"]

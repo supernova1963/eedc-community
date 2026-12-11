@@ -151,10 +151,10 @@ async def _quote_sql(engine, regionen, jetzt_index: int) -> dict:
         return {(j, m): (float(med), float(mit)) for j, m, med, mit in (await conn.execute(q)).all()}
 
 
-async def pruefen(client, engine, zaehlung, erwartung, pfad: str) -> list[str]:
+async def pruefen(client, engine, zaehlung, erwartung, routen: str) -> list[str]:
     from tools.dz_nachmessung import _ende_pruefen, _form_pruefen, _nackt_pruefen, auswahl_pruefen, raster
 
-    basis = f"/{pfad}/api/dz/photovoltaik"
+    basis = f"{routen}/photovoltaik"
     daten = await laden(engine, zaehlung._jetzt_index())
     start = (await client.get(basis)).json()
     opt = start["filter"]["optionen"]
@@ -171,7 +171,7 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str) -> list[str]:
             if True:
                 params = {k: v for k, v in (("z", z), ("r", r), ("g", g)) if v is not None}
                 antwort = await client.get(basis, params=params)
-                if antwort.status_code != 200 or antwort.headers.get("x-robots-tag") != "noindex, nofollow":
+                if antwort.status_code != 200 or "x-robots-tag" in antwort.headers:
                     fehler.append(f"photovoltaik {params}: Status {antwort.status_code} oder Kopfzeile")
                     continue
                 d = antwort.json()

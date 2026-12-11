@@ -7,7 +7,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import impressumHeute from '../../pages/Impressum.tsx?raw'
+import datenschutzQuelle from './Datenschutz.tsx?raw'
 import appQuelle from '../App.tsx?raw'
 import { ROUTER_ZUKUNFT, Rahmen } from '../App'
 import methodeFehlt from '../beispiele/gestellt-methode-fehlt.json'
@@ -158,7 +158,7 @@ describe('Seiten «Datenschutz» und «Impressum»', () => {
     for (const s of schwellenSaetze()) expect(s).not.toMatch(/einzelnen Anlage|einzigen Anlage|sobald eine Anlage/)
   })
 
-  it('Impressum lädt nichts; DDG statt TMG, «eedc»; Name, Anschrift und Kontakt wie im heutigen Impressum', async () => {
+  it('Impressum lädt nichts; DDG statt TMG, «eedc»; Name, Anschrift und Kontakt wie unter «Verantwortlicher» im Datenschutz', async () => {
     oeffnen('/impressum')
     expect(await screen.findByRole('heading', { level: 1, name: 'Impressum' })).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 20))
@@ -170,19 +170,22 @@ describe('Seiten «Datenschutz» und «Impressum»', () => {
       'Verbindung mit den Artikeln 4 bis 8 der Verordnung (EU) 2022/2065 bin ich als Diensteanbieter jedoch nicht verpflichtet,')
     expect(text()).not.toMatch(/TMG|EEDC/)
     expect(text()).toContain('eedc Community ist Teil des eedc-Projekts (Energie Effizienz Data Center)')
-    expect(impressumHeute).toMatch(/§ 5 TMG/)
-    // Zeichengleich zum heutigen Impressum (frontend/src/pages/Impressum.tsx): die Absätze unter «Angaben gemäß» und
-    // «Verantwortlich», die Mail-Adresse.
-    const heute = (ab: string, n: number) => Array.from(impressumHeute.slice(impressumHeute.indexOf(ab)).matchAll(
-      /<p[^>]*>([^<{]+)<\/p>/g)).slice(0, n).map((m) => m[1].trim())
+    // Zeichengleich zu Abschnitt 2 «Verantwortlicher» der Datenschutz-Seite (bis zum Umschalten verglichen mit dem
+    // damaligen Impressum, frontend/src/pages/Impressum.tsx, entfernt in Schritt A8): die Absätze unter «Angaben gemäß»
+    // und «Verantwortlich», die Mail-Adresse.
+    const abschnitt2 = datenschutzQuelle.slice(datenschutzQuelle.indexOf('2. Verantwortlicher'))
+    const verantwortlicher = (abschnitt2.match(/<b>([^<]+)<\/b>((?:<br \/>[^<]+)+)/) ?? [])
+    const heute = (n: number) => [verantwortlicher[1], ...(verantwortlicher[2] ?? '').split('<br />').slice(1)]
+      .map((z) => (z ?? '').trim()).slice(0, n)
+    expect(heute(4)).toHaveLength(4)
     const neu = (ab: string) => {
       const h2 = Array.from(document.querySelectorAll('h2')).find((h) => h.textContent?.startsWith(ab))
       return (h2?.nextElementSibling?.innerHTML ?? '').replace(/<\/?b>/g, '').split('<br>')
     }
-    expect(neu('Angaben gemäß')).toEqual(heute('Angaben gemäß', 4))
-    expect(neu('Verantwortlich')).toEqual(heute('Verantwortlich', 3))
+    expect(neu('Angaben gemäß')).toEqual(heute(4))
+    expect(neu('Verantwortlich')).toEqual(heute(3))
     expect(neu('Angaben gemäß')).toHaveLength(4)
-    expect(document.querySelector('a[href^="mailto:"]')?.getAttribute('href')).toBe(impressumHeute.match(/href="(mailto:[^"]+)"/)?.[1])
+    expect(document.querySelector('a[href^="mailto:"]')?.getAttribute('href')).toBe(abschnitt2.match(/href="(mailto:[^"]+)"/)?.[1])
   })
 })
 

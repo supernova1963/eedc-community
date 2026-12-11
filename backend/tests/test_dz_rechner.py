@@ -1,7 +1,7 @@
 """Rechner «Anlage wie meine» (``api/dz_rechner.py``, ``dz/rechner.py``, ``gruppen.erweitern``) — «Community-Site: Neu»,
 Schritt A5.
 
-Dieselbe Testwelt wie ``test_dz_lage.py`` (SQLite im Speicher, ``_anlage`` und der Vorschau-Aufruf ``rufe`` von dort);
+Dieselbe Testwelt wie ``test_dz_lage.py`` (SQLite im Speicher, ``_anlage`` und der Aufruf ``rufe`` von dort);
 alle Zahlen erfunden und rund. Geprüft wird, was ein Anwender sähe, je mit Gegenprobe im selben Test: gezählt wird an
 den Anlagen mit Ertrag im Zeitraum (bei «Gesamt» an den Stammdaten), die Gruppe trägt auch die Anlagen ohne Ertrag ·
 Reihenfolge des Weglassens · Verbreiterung · fehlendes ``g`` · 422 · Block ``null`` bei ausgeschlossenem Bauteil ·
@@ -15,7 +15,7 @@ import pytest
 import test_dz_lage
 from test_dz_lage import _anlage, _letzte_monate, _pruefe_form, _t
 
-#: Der Vorschau-Aufruf der Testwelt (Fixture aus ``test_dz_lage.py``).
+#: Der Aufruf der Testwelt (Fixture aus ``test_dz_lage.py``).
 rufe = test_dz_lage.rufe
 
 

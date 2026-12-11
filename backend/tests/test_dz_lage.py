@@ -1,8 +1,8 @@
 """Routen der neuen Seite (``api/dz.py``: «Lage», ``api/dz_photovoltaik.py``, ``api/dz_balkonkraftwerk.py``) mit Filter,
 Bestand und Antwortform — «Community-Site: Neu», A1 bis A3.
 
-Gefahren über den Vorschau-Pfad einer eigenen App (``dz/vorschau.richte_vorschau_ein``) gegen die
-SQLite-Testdatenbank. Geprüft wird, was ein Anwender sähe:
+Gefahren über eine eigene App mit dem Router der Seite unter ``/api/dz/…`` (``dz/wurzel.richte_ein``, wie
+``main.py``) gegen die SQLite-Testdatenbank. Geprüft wird, was ein Anwender sähe:
 
 * **Unter der Mindestgruppe steht nicht in der Antwort** — die rohe Antwort wird nach den Werten der einen
   kleinen Anlage durchsucht, nicht nur ein Feld (Gegenprobe: mit drei solchen Anlagen stehen sie drin).
@@ -31,10 +31,9 @@ from fastapi import FastAPI
 
 from core.database import get_db
 from dz import antwort as dz_antwort, bestand, gruppen
-from dz.vorschau import richte_vorschau_ein
+from dz import wurzel
 from models import Anlage, Monatswert
 
-PFAD = "testpfad-vorschau-0001"
 _NR = iter(range(1, 10**6))
 
 
@@ -53,7 +52,7 @@ async def _anlage(db, *, region="NW", kwp=10.0, speicher_kwh=None, monate=None, 
 @pytest_asyncio.fixture
 async def rufe(db, tmp_path):
     app = FastAPI()
-    assert richte_vorschau_ein(app, pfad=PFAD, ordner=tmp_path)
+    wurzel.richte_ein(app, tmp_path)
 
     async def _db():
         yield db
@@ -62,7 +61,7 @@ async def rufe(db, tmp_path):
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
         async def _rufe(query: str = "", route: str = "lage") -> httpx.Response:
             bestand.zuruecksetzen()  # Daten ändern sich im Test
-            return await client.get(f"/{PFAD}/api/dz/{route}{query}")
+            return await client.get(f"/api/dz/{route}{query}")
 
         yield _rufe
     bestand.zuruecksetzen()
@@ -211,7 +210,7 @@ async def test_summen_je_region_und_groesse_uebrige_und_422(db, rufe):
     for query in ("z=2023-13", "z=2030", "z=morgen", "r=BY", "r=HE", "r=ZZ", "g=7-10", "g=alle"):
         antwort = await rufe(f"?{query}")
         assert antwort.status_code == 422, query
-        assert antwort.headers["x-robots-tag"] == "noindex, nofollow", query
+        assert "x-robots-tag" not in antwort.headers, query   # Schritt A8: X-Robots-Tag entfällt mit dem Umschalten
         assert any(w in antwort.json()["detail"] for w in ("Unbekannt", "keine Daten")), query
 
 
@@ -551,7 +550,7 @@ async def test_photovoltaik_flaechen(db, rufe):
     await _anlage(db, region="BY", kwp=5.0, ausrichtung="west", installation_jahr=2010, monate=monate(400.0, None))
 
     antwort = await rufe("", "photovoltaik")
-    assert antwort.status_code == 200 and antwort.headers["x-robots-tag"] == "noindex, nofollow"
+    assert antwort.status_code == 200 and "x-robots-tag" not in antwort.headers
     pv = antwort.json()
     assert _pruefe_form(pv) > 30   # Wert ab drei, Quartile ab fünf, Durchschnitt in jeder Lage, kein «max»/«min»
     kz = pv["kennzahlen"]

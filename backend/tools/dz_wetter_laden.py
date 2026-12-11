@@ -37,7 +37,7 @@ async def _laden(ordner: Path) -> int:
     from tools.dz_nachmessung import KopieFehlt, _kopie_pruefen, _zugang_setzen
 
     try:
-        _zugang_setzen(vorschau=False)
+        _zugang_setzen()
     except KopieFehlt as fehler:
         print(fehler, file=sys.stderr)
         return 2

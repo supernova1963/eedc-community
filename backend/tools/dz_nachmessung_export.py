@@ -76,8 +76,8 @@ def _gleich(z: dict, form: dict | None, art: str) -> bool:
 class _Routen:
     """Antworten der Seiten-Routen je Abfrage (jede Abfrage einmal)."""
 
-    def __init__(self, client, pfad: str):
-        self.client, self.basis, self.antworten = client, f"/{pfad}/api/dz", {}
+    def __init__(self, client, anfang: str):
+        self.client, self.basis, self.antworten = client, anfang, {}
 
     async def __call__(self, route: str, **param) -> dict:
         params = tuple(sorted((k, v) for k, v in param.items() if v is not None))
@@ -239,12 +239,12 @@ async def _kennungen(engine) -> list[str]:
         return [k for (k,) in (await conn.execute(select(Anlage.anlage_hash))).all() if k]
 
 
-async def pruefen(client, engine, zaehlung, erwartung, pfad: str) -> list[str]:
+async def pruefen(client, engine, zaehlung, erwartung, anfang: str) -> list[str]:
     from api import dz_export
 
     fehler: list[str] = []
-    basis = f"/{pfad}/api/dz/export"
-    routen = _Routen(client, pfad)
+    basis = f"{anfang}/export"
+    routen = _Routen(client, anfang)
     start = await routen("lage")   # der Bestand ist geladen, bevor die erste Datei gerechnet wird
     opt, mindestgruppe = start["filter"]["optionen"], start["kopf"]["mindestgruppe"]
 
@@ -263,8 +263,8 @@ async def pruefen(client, engine, zaehlung, erwartung, pfad: str) -> list[str]:
             continue
         if erste > GRENZE_S:
             fehler.append(f"export {name}: erste Rechnung {erste:.1f} s, über {GRENZE_S:.0f} s")
-        if roh_csv.headers.get("x-robots-tag") != "noindex, nofollow":
-            fehler.append(f"export {name}: Kopfzeile der Vorschau fehlt")
+        if "x-robots-tag" in roh_csv.headers:
+            fehler.append(f"export {name}: Kopfzeile X-Robots-Tag steht (seit dem Umschalten nicht mehr)")
         kommentar, spalten, zeilen = _csv_zeilen(roh_csv.content)
         js = roh_json.json()
         if not kommentar.startswith("# Quelle: eedc Community, energy.raunet.eu · Lizenz: CC BY 4.0") \

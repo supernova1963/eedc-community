@@ -4,7 +4,7 @@ SQLite im Speicher, ohne Netz: die Dateien des Deutschen Wetterdienstes sind ges
 einer Formel, Stand 20301202, Jahre 1991 bis 2030, Dezember ohne das letzte Jahr). Kein Test erreicht den Vorgabe-Lader
 (``conftest.py`` ersetzt ihn durch einen, der wirft); der Schalter steht in den Tests auf ``aus``.
 
-Die Anlagen kommen über ``_anlage`` und den Vorschau-Aufruf ``rufe`` aus ``test_dz_lage.py`` (dieselbe Testwelt, keine
+Die Anlagen kommen über ``_anlage`` und den Aufruf ``rufe`` aus ``test_dz_lage.py`` (dieselbe Testwelt, keine
 zweite); die Monate liegen fest in 2023 und 2024, damit «laufendes Jahr» am Bestand hängt und nicht am Kalender.
 """
 from __future__ import annotations

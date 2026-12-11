@@ -71,16 +71,20 @@ git push
 │   │   ├── stats.py          # GET /api/stats, /regionen, /monat/{jahr}/{monat}
 │   │   ├── submit.py         # POST/DELETE /api/submit
 │   │   └── trends.py         # GET /api/trends/{period}, /degradation
-│   ├── static/               # ← Frontend Build-Output (von vite)
-│   │   ├── index.html
+│   ├── static/               # ← Frontend Build-Output (von vite; nicht im Git, der Workflow baut ihn)
+│   │   ├── index.html        #   der Server setzt Kopf und <base href="/"> je Adresse (dz/wurzel.py)
+│   │   ├── seiten.json       #   Tabelle der Seiten (Titel, Beschreibung, sitemap)
 │   │   └── assets/
 │   ├── core/anlage_wiedererkennung.py  # Kennung, Alias, wortgleiche Monate (N-833)
 │   ├── tools/doppelte_bereinigen.py    # einmalige Bereinigung der Doppel (Trockenlauf-Voreinstellung)
-│   ├── main.py               # FastAPI Entry Point (6 Router)
+│   ├── api/dz*.py, dz/       # Routen und Auswertungen der Seite unter /api/dz/… («Community-Site: Neu»)
+│   ├── main.py               # FastAPI Entry Point (6 Router der App + Router der Seite)
 │   ├── models.py             # Anlage, AnlageAlias, AnlageAbgang, Monatswert, RateLimit
 │   └── schemas.py            # Pydantic Input/Output
 ├── frontend/
-│   ├── src/App.tsx           # Haupt-Komponente
+│   ├── index.html            # Einstieg der Seite
+│   ├── src/dz/               # die Seite (React; Tabelle der Seiten in src/dz/seiten.json)
+│   ├── public/               # robots.txt, favicon.svg, Bestätigungs-Datei der Google Search Console
 │   └── vite.config.ts        # outDir: ../backend/static
 └── docs/archive/             # Archivierte Planungsdokumente
 ```
@@ -258,6 +262,10 @@ class Monatswert(Base):
 
 ## API Endpoints (19 Endpoints, 6 Router)
 
+Dazu seit dem Umschalten (Schritt A8 von «Community-Site: Neu») die Routen der Seite unter `/api/dz/…` (Router
+`api/dz.py`: `lage`, `photovoltaik`, `balkonkraftwerk`, `speicher`, `waermepumpe`, `emobilitaet`, `rechner`, `wetter`,
+`methode`, `export/{name}.{csv|json}`) — die Tabelle unten nennt nur die Routen der App.
+
 | Endpoint | Methode | Beschreibung |
 |----------|---------|--------------|
 | `/api/health` | GET | Health Check |
@@ -288,14 +296,11 @@ class Monatswert(Base):
 
 ## Frontend-Modi
 
-1. **Community-Übersicht** (`/`)
-   - Zeigt aggregierte Statistiken
-   - Für Besucher ohne EEDC
-
-2. **Personalisiertes Benchmark** (`/?anlage=HASH`)
-   - Zeigt Basis-Ranking (PV-Performance)
-   - Vereinfachte Ansicht für Web
-   - **Detaillierte Analysen:** Im EEDC Add-on unter Auswertung → Community
+Ein Modus: die Seiten der Tabelle `frontend/src/dz/seiten.json` (Lage `/`, Photovoltaik, Balkonkraftwerk, Prognose &
+Wetter, Speicher, Wärmepumpe, E-Mobilität, Anlage wie meine, Daten & Methode, dazu Datenschutz und Impressum).
+Eine Adresse mit `?anlage=…` (Verweise älterer Add-on-Versionen) zeigt die Seite mit dem Satz «Die eigene Anlage zeigt
+eedc in der App.» — der Wert wird nicht gelesen. Die eigene Anlage im Vergleich zeigt nur das Add-on
+(Bereich «Community»). Die Ansicht `/?anlage=HASH` der alten Oberfläche gibt es seit dem Umschalten nicht mehr.
 
 ## Bekannte Fallstricke
 
@@ -304,7 +309,7 @@ class Monatswert(Base):
 | Frontend-Änderungen nicht sichtbar | `cd frontend && npm run build` ausführen |
 | Container zeigt alte Version | Portainer: "Recreate" mit "Pull latest image" |
 | Push rejected (workflow scope) | Workflow-Datei nicht ändern oder manuell auf GitHub |
-| API-Route gibt HTML zurück | Die Catch-all liefert Dateien nur aus `static/`, sonst `index.html`; unbekannte `/api/*`-Pfade bekommen ebenfalls HTML — Routen vorher prüfen |
+| API-Route gibt HTML zurück | Die Catch-all liefert Dateien nur aus `static/`, sonst die Seite (`index.html` mit Kopf «nicht gefunden»); unbekannte `/api/*`-Pfade bekommen ebenfalls HTML — Routen vorher prüfen |
 
 ## Verbundenes Repository: eedc-homeassistant
 
@@ -334,12 +339,14 @@ EEDC Add-on                          Community Server
 │ CommunityVergleich  │ ─ Proxy ───→ │ /api/benchmark/ │
 │ .tsx (embedded)     │              │ anlage/{hash}   │
 │                     │              │                 │
-│ "Im Browser öffnen" │ ─ Link ────→ │ /?anlage=HASH   │
+│ Symbol «Community-  │ ─ Link ────→ │ / (ohne Kennung)│
+│ Server im Browser   │              │                 │
+│ öffnen»             │              │                 │
 └─────────────────────┘              └─────────────────┘
 ```
 
 **Architektur (seit v2.0.3):**
-- **Web-Seite:** Vereinfachte Ansicht mit PV-Benchmark
+- **Web-Seite:** Zahlen der Community, ohne die eigene Anlage (seit dem Umschalten, Schritt A8 von «Community-Site: Neu»)
 - **EEDC Add-on:** Detaillierte Analyse mit Zeitraum-Auswahl und Komponenten-KPIs
 - **Proxy-Endpoint:** EEDC ruft `/api/community/benchmark/{anlage_id}` auf,
   dieser proxied zu Community Server `/api/benchmark/anlage/{hash}`
@@ -355,10 +362,10 @@ EEDC Add-on                          Community Server
 
 | Feature | Web (energy.raunet.eu) | EEDC Add-on |
 |---------|------------------------|-------------|
-| PV-Benchmark (kWh/kWp) | ✓ | ✓ |
-| Zeitraum-Auswahl | - | ✓ |
-| Komponenten-KPIs | - | ✓ (Speicher, WP, E-Auto) |
-| Monatlicher Ertrag-Vergleich | - | ✓ (Chart) |
+| PV-Benchmark (kWh/kWp) | ✓ (Community) | ✓ |
+| Zeitraum-Auswahl | ✓ | ✓ |
+| Komponenten-KPIs | ✓ (Community: Speicher, Wärmepumpe, E-Mobilität, Balkonkraftwerk) | ✓ (Speicher, WP, E-Auto) |
+| Monatlicher Ertrag-Vergleich der eigenen Anlage | - | ✓ (Chart) |
 | Detailliertes Ranking | - | ✓ |
 
 **Prinzip:** Die Web-Seite bietet einen schnellen Überblick, während das

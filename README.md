@@ -9,11 +9,13 @@ Anonymer Datensammel-Server für PV-Anlagen Vergleichsstatistiken.
 - **Anonyme Datenübertragung** (nur Bundesland, keine PLZ/Adresse)
 - **Spezifischer Ertrag** (kWh/kWp) Vergleich mit Min/Max/Durchschnitt
 - **Regionale Statistiken** und Ranking nach Bundesland
-- **Personalisiertes Benchmark** (mit `?anlage=HASH` Parameter)
+- **Web-Seite** mit den Zahlen der Community (Lage, Photovoltaik, Balkonkraftwerk, Prognose & Wetter, Speicher,
+  Wärmepumpe, E-Mobilität, Anlage wie meine, Daten & Methode; Routen unter `/api/dz/…`) — die eigene Anlage im
+  Vergleich zeigt nur das Add-on; `?anlage=…` zeigt seit dem Umschalten (Schritt A8) nur einen Hinweis
 - **Komponenten-Benchmarks** für Speicher, Wärmepumpe, E-Auto, Wallbox, Balkonkraftwerk
-- **Performance-Metriken im Regional-Tab** (ab v2.2.0): Ø Speicher-Ladung/Entladung, Wärme je kWh Strom, Ø E-Auto km, Ø Wallbox-Ladung, Ø BKW-Ertrag pro Bundesland
+- **Performance-Metriken je Bundesland** (`/api/statistics/regional`, ab v2.2.0): Ø Speicher-Ladung/Entladung, Wärme je kWh Strom, Ø E-Auto km, Ø Wallbox-Ladung, Ø BKW-Ertrag pro Bundesland
   - ⚠ **„Wärme je kWh Strom" ist keine Arbeitszahl je Anlage** (bis 07.09.2026 „Ø JAZ" genannt): Der Wert ist energiegewichtet über alle Monatszeilen der Region, Zähler und Nenner stammen also aus verschiedenen Anlagen. Die Arbeitszahl der **typischen Anlage** ist eine andere Größe und steht unter `/api/components/waermepumpe/by-region`. **Beide bleiben bestehen** — sie beantworten verschiedene Fragen; jede nennt die Zahl der Anlagen, aus denen sie entstanden ist.
-- **Dark Mode** mit System-Präferenz-Erkennung
+- **Hell und dunkel** (dunkel voreingestellt, umschaltbar; die Wahl bleibt im Browser)
 - **Rate-Limiting** und Plausibilitätsprüfung — ein unplausibler Monat (Ertrag 0, Zukunftsmonat, über 180 kWh/kWp) wird übersprungen und in `hinweise` genannt, die übrigen Monate werden angenommen; erst ohne einen plausiblen Monat antwortet der Server mit 400 (seit 19.09.2026, eedc N-523)
 - **Unmögliche Mengen zählen in keiner Auswertung** (seit 3.12.2026, eedc N-832; SoT `backend/core/mengen_plausibel.py`) — gespeichert bleibt alles, geprüft wird bei jeder Auswertung:
   - **Regel W:** Wärme eines Monats über 10 × Wärmepumpen-Strom (auch Wärme ohne Strom) ⇒ Strom, Heizwärme und Warmwasser dieses Monats zählen nicht.
@@ -35,20 +37,18 @@ eedc-community/
 │   ├── core/
 │   │   ├── config.py         # Einstellungen
 │   │   └── database.py       # DB-Verbindung
-│   ├── static/               # Gebautes Frontend (wird von vite build erzeugt)
+│   ├── static/               # Gebautes Frontend (wird von vite build erzeugt; nicht im Git)
 │   ├── main.py               # FastAPI App
 │   ├── models.py             # SQLAlchemy Modelle
 │   ├── schemas.py            # Pydantic Schemas
 │   ├── Dockerfile
 │   └── requirements.txt
 ├── frontend/
-│   ├── src/
-│   │   ├── App.tsx           # Haupt-Komponente (Community + Personalisiert)
-│   │   ├── main.tsx
-│   │   └── index.css
+│   ├── index.html            # Einstieg der Seite
+│   ├── src/dz/               # die Seite (React), Tabelle der Seiten in seiten.json
+│   ├── public/               # robots.txt, favicon.svg, Bestätigungs-Datei der Google Search Console
 │   ├── vite.config.ts        # Build nach ../backend/static
-│   ├── package.json
-│   └── tailwind.config.js
+│   └── package.json
 ├── docker-compose.yml
 └── docs/archive/                   # Archivierte Planungsdokumente
 ```
@@ -193,27 +193,15 @@ networks:
 
 ## Frontend-Modi
 
-### 1. Community-Übersicht (ohne Parameter)
-URL: `https://energy.raunet.eu/`
+Seit dem Umschalten (Schritt A8 von «Community-Site: Neu») ein Modus: die Seiten der Tabelle
+`frontend/src/dz/seiten.json` unter `https://energy.raunet.eu/` (Lage `/`, `/photovoltaik`, `/balkonkraftwerk`,
+`/prognose-und-wetter`, `/speicher`, `/waermepumpe`, `/e-mobilitaet`, `/anlage-wie-meine`, `/daten-und-methode`,
+`/datenschutz`, `/impressum`), mit Zeitraum und weiteren Filtern je Seite. Titel, Beschreibung
+und `sitemap.xml` kommen aus derselben Tabelle.
 
-Zeigt:
-- Anzahl Anlagen und Monatswerte
-- Durchschnittlicher Jahresertrag
-- Ausstattungs-Verteilung (Speicher, WP, E-Auto, Wallbox, BKW)
-- Community-Trend (12 Monate mit Min/Max/Durchschnitt)
-- Regionen-Ranking nach Jahresertrag
-- Dark Mode (automatisch nach System-Präferenz oder manuell)
-
-### 2. Personalisiertes Benchmark (mit Parameter)
-URL: `https://energy.raunet.eu/?anlage=HASH`
-
-Zeigt zusätzlich zur Community-Übersicht:
-- PV-Performance Ranking (gesamt und regional)
-- Eigener Ertrag vs. Community-Durchschnitt (12-Monats-Chart)
-- Deine Ausstattung im Vergleich (PV, Speicher, WP, E-Auto, Wallbox, BKW)
-
-**Detaillierte Analysen:** Die erweiterten Funktionen (Zeitraum-Auswahl, Komponenten-KPIs,
-monatliche Charts) sind im EEDC Add-on unter *Auswertungen → Community* verfügbar.
+Die frühere Ansicht `https://energy.raunet.eu/?anlage=HASH` gibt es nicht mehr: eine solche Adresse zeigt die Seite mit
+dem Satz «Die eigene Anlage zeigt eedc in der App.» (der Wert wird nicht gelesen). Die eigene Anlage im Vergleich zeigt
+das Add-on im Bereich *Community*.
 
 ## Datenschutz
 
@@ -235,10 +223,10 @@ monatliche Charts) sind im EEDC Add-on unter *Auswertungen → Community* verfü
 ## Tech Stack
 
 - **Backend:** FastAPI + SQLAlchemy 2.0 (async) + PostgreSQL
-- **Frontend:** React + Vite + TypeScript + Tailwind CSS
-- **Charts:** Recharts (ComposedChart, LineChart, BarChart)
+- **Frontend:** React + Vite + TypeScript (eigenes CSS, kein Tailwind)
+- **Charts:** eigene Diagramme (`frontend/src/dz/diagramme/`), dazu Recharts (ComposedChart, LineChart)
 - **Deployment:** Docker + GitHub Actions + Docker Hub
-- **UI:** Dark Mode Support, Responsive Design
+- **UI:** hell und dunkel, Responsive Design
 
 ## Integration mit EEDC Add-on
 
@@ -246,14 +234,14 @@ Das EEDC Add-on (ab v2.3.0) bietet erweiterte Community-Funktionen:
 
 | Feature | Web (energy.raunet.eu) | EEDC Add-on |
 |---------|------------------------|-------------|
-| PV-Benchmark (kWh/kWp) | ✓ | ✓ |
+| PV-Benchmark (kWh/kWp) | ✓ (Community) | ✓ |
 | Regionen-Ranking | ✓ | ✓ |
 | Ausstattungs-Vergleich | ✓ (5 Typen) | ✓ |
-| Community-Trend Chart (Min/Max/Avg) | ✓ | ✓ |
+| Community-Trend Chart (Min/Max/Avg) | - (Jahresgang, ohne Höchst- und Kleinstwerte) | ✓ |
 | Dark Mode | ✓ | ✓ |
-| Zeitraum-Auswahl | - | ✓ |
-| Komponenten-KPIs (Speicher, WP, E-Auto, Wallbox, BKW) | - | ✓ |
-| Monatlicher Ertrag-Vergleich | - | ✓ |
+| Zeitraum-Auswahl | ✓ | ✓ |
+| Komponenten-KPIs (Speicher, WP, E-Auto, Wallbox, BKW) | ✓ (Community) | ✓ |
+| Monatlicher Ertrag-Vergleich der eigenen Anlage | - | ✓ |
 | Detailliertes Ranking | - | ✓ |
 
 **Prinzip:** Die Web-Seite bietet einen schnellen Überblick, das EEDC Add-on
@@ -269,7 +257,9 @@ EEDC Add-on                          Community Server
 │ CommunityVergleich  │ ─ Proxy ───→ │ /api/benchmark/ │
 │ .tsx (embedded)     │              │ anlage/{hash}   │
 │                     │              │                 │
-│ "Im Browser öffnen" │ ─ Link ────→ │ /?anlage=HASH   │
+│ Symbol «Community-  │ ─ Link ────→ │ / (ohne Kennung)│
+│ Server im Browser   │              │                 │
+│ öffnen»             │              │                 │
 └─────────────────────┘              └─────────────────┘
 ```
 
