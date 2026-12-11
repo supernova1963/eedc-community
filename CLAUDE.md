@@ -343,7 +343,10 @@ eedc in der App.» — der Wert wird nicht gelesen. Die eigene Anlage im Verglei
 **Marke, Farben, Vorschaubild (11.12.2026, abgenommen von Gernot):** Im Kopf (`src/dz/teile/Kopf.tsx`) und als
 Tab-Symbol steht das eedc-Logo als PNG (aus `eedc-homeassistant/eedc/icon.png` verkleinert: `public/eedc-logo.png`
 128 × 128, gezeigt 26 × 26; `public/favicon.png` 64 × 64) — nicht das SVG des Logos, es lädt eine Schrift von außen;
-die Seite lädt nichts von außen (Schriften aus `@fontsource`). Der dunkle Modus (`src/dz/dz.css`, Block `.dz`) trägt
+die Seite lädt nichts von außen (Schriften aus `@fontsource`). Das «dc» im Logo ist hier orange (`#f28a2e`, der Akzent
+des dunklen Modus; dieselbe Datei für hell und dunkel) statt grau wie im Logo des Add-ons — im Kopf war das Grau kaum
+lesbar; umgefärbt mit `frontend/vorschaubild/logo-dc-orange.py` (nur die Bildpunkte des «dc»). Das Logo des Add-ons
+bleibt grau. Der dunkle Modus (`src/dz/dz.css`, Block `.dz`) trägt
 die Grautöne der eedc-App (Tailwind): Grund `#111827`, Flächen `#1f2937`, Linien und Gitter `#374151`, zweite Fläche
 `#2b3544` (gray-700 zu 50 % über gray-800), kräftige Linien und Achse `#4b5563`, gedämpfte Reihe `#6b7280`; Akzent,
 Diagrammfarben und der helle Modus sind unverändert. Jede Seite trägt das Vorschaubild `og:image`

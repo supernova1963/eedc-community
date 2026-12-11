@@ -5,7 +5,8 @@
 // Öffnen im sichtbaren Teil. Schmal (Telefon) stehen Marke und Umschalter in einer Zeile, die Navigation darunter.
 // Marke: das eedc-Logo als PNG (`public/eedc-logo.png`, 128 × 128 aus `eedc-homeassistant/eedc/icon.png`), gezeigt in
 // 26 × 26, `alt=""` (der Text «eedc Community» steht daneben). Nicht das SVG des Logos: es lädt eine Schrift von außen,
-// und die Seite lädt nichts von außen.
+// und die Seite lädt nichts von außen. Das «dc» im Logo ist hier orange (#f28a2e) statt grau wie im Add-on
+// (`vorschaubild/logo-dc-orange.py`), dieselbe Datei für hell und dunkel.
 import { useLayoutEffect, useRef } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 
