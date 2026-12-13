@@ -22,13 +22,15 @@ from models import Anlage, Monatswert
 _ZAEHLER = iter(range(10_000))
 
 
-async def _anlage(db, *, hat_sonstiges=False, region="ST", **mw) -> Anlage:
-    """Eine Anlage mit genau einem Monatswert."""
+async def _anlage(db, *, hat_sonstiges=False, region="ST", hat_wallbox=True, aktualisiert_am=None,
+                  **mw) -> Anlage:
+    """Eine Anlage mit genau einem Monatswert (``aktualisiert_am``: letzte Sendung, ohne Angabe jetzt)."""
     anlage = Anlage(
         anlage_hash=f"{next(_ZAEHLER):064d}", region=region, kwp=10.0,
         ausrichtung="süd", neigung_grad=30, installation_jahr=2020,
         hat_waermepumpe=True, wp_art="luft_wasser", hat_eauto=True,
-        hat_wallbox=True, hat_sonstiges=hat_sonstiges,
+        hat_wallbox=hat_wallbox, hat_sonstiges=hat_sonstiges,
+        **({"aktualisiert_am": aktualisiert_am} if aktualisiert_am else {}),
     )
     db.add(anlage)
     await db.flush()
@@ -192,3 +194,102 @@ async def test_regel_v_einheitenfehler_zaehlt_nicht_grenzfall_und_ausnahmen_zaeh
     gesperrt_w = set((await db.execute(
         select(Monatswert.id).where(~mp.wp_waerme_zaehlt_sql()))).scalars())
     assert gesperrt_w == {mw.id for mw, _ in zeilen if not mp.wp_waerme_zaehlt_zeile(mw)}
+
+
+# ══ Heimladung aus der Wallbox (Entscheid Gernot 13.12.2026) ══════════════════
+
+
+@pytest.mark.asyncio
+async def test_heimladung_aus_der_wallbox_ab_stichtag_regel_2_und_beide_formen(db):
+    """Regel im Docstring von ``core/mengen_plausibel.py`` (Abschnitt «Quelle der E-Auto-Ladung»).
+
+    Gestellte Lage (erfunden): Wallbox 120 kWh (PV 60), am E-Auto gesamt 30 = extern 30, 336 km. Vorher
+    stand «Verbrauch je 100 km» bei 30 ÷ 336 = 8,9; nach der Regel (120 + 30) ÷ 336 = 44,6. Gegenprobe im
+    selben Test: dieselbe Zeile einer Anlage, deren letzte Sendung vor dem Stichtag liegt, bleibt bei 8,9.
+    """
+    from datetime import datetime
+
+    from api.benchmark import berechne_eauto_kpis, get_monats_benchmark
+    from api.components import get_eauto_by_usage
+    from api.statistics import get_global_totals, get_ranking
+    from api.stats import get_regionen_statistiken
+    from core import mengen_plausibel as mp
+    from dz import bestand as bestand_modul
+    from dz import komponenten as kp
+
+    alt = datetime(2026, 9, 1)
+    assert alt < mp.STICHTAG_HEIMLADUNG_WALLBOX <= datetime(2026, 9, 27)
+    monat = dict(jahr=2025, monat=11, ertrag_kwh=500.0, eigenverbrauch_kwh=400.0,
+                 einspeisung_kwh=100.0, netzbezug_kwh=1000.0)
+    lage = dict(monat, wallbox_ladung_kwh=120.0, wallbox_ladung_pv_kwh=60.0, eauto_ladung_gesamt_kwh=30.0,
+                eauto_ladung_extern_kwh=30.0, eauto_ladung_pv_kwh=0.0, eauto_km=336.0)
+    nur_extern = dict(monat, eauto_ladung_gesamt_kwh=30.0, eauto_ladung_extern_kwh=30.0, eauto_km=336.0)
+    neu = await _anlage(db, **lage)                                   # Regel 1
+    neu_alt = await _anlage(db, aktualisiert_am=alt, **lage)          # Gegenprobe: wie bisher
+    regel2 = await _anlage(db, **nur_extern)                          # Regel 2: zählt nicht für den Verbrauch
+    regel2_alt = await _anlage(db, aktualisiert_am=alt, **nur_extern)
+    ohne_wb = await _anlage(db, hat_wallbox=False, **nur_extern)      # Regel 3: Anlage ohne Wallbox wie bisher
+    ohne_ea = await _anlage(db, **monat, wallbox_ladung_kwh=200.0, wallbox_ladung_pv_kwh=100.0)  # nur Wallbox
+    await db.commit()
+
+    # ── Je Anlage (alte Route, SQL-Form) ──
+    fenster = (2025, 11, 2025, 11)
+    ea = await berechne_eauto_kpis(db, neu.id, *fenster)
+    assert (ea["ladung_gesamt"], ea["pv_anteil"], ea["verbrauch_100km"]) == (150.0, 40.0, 44.6)
+    ea = await berechne_eauto_kpis(db, neu_alt.id, *fenster)
+    assert (ea["ladung_gesamt"], ea["verbrauch_100km"]) == (30.0, 8.9), "Gegenprobe: Sendung vor dem Stichtag"
+    ea = await berechne_eauto_kpis(db, regel2.id, *fenster)
+    assert ea["ladung_gesamt"] == 30.0 and ea["verbrauch_100km"] is None, "Regel 2 nimmt nur den Verbrauch"
+    assert (await berechne_eauto_kpis(db, regel2_alt.id, *fenster))["verbrauch_100km"] == 8.9
+    assert (await berechne_eauto_kpis(db, ohne_wb.id, *fenster))["verbrauch_100km"] == 8.9
+    assert await berechne_eauto_kpis(db, ohne_ea.id, *fenster) is None, "eine Zeile nur mit Wallbox bleibt ohne"
+
+    # ── Nutzungsklassen, Summen, Regionen, Rangliste, Monatsvergleich ──
+    (wenig,) = [k for k in (await get_eauto_by_usage(db=db)).klassen if k.klasse == "wenig"]
+    assert wenig.anzahl == 5
+    assert wenig.durchschnitt_verbrauch_100km == pytest.approx((15000 / 336 + 3 * 3000 / 336) / 4, abs=0.05)
+    summen = await get_global_totals(db=db)
+    assert summen.eauto_ladung_kwh == pytest.approx(150 + 4 * 30)
+    assert summen.eauto_pv_kwh == pytest.approx(60.0)
+    assert summen.wallbox_ladung_kwh == pytest.approx(440.0), "die Wallbox bleibt, wie gesendet"
+    (st,) = await get_regionen_statistiken(db)
+    assert st.avg_eauto_ladung_kwh == pytest.approx(120 / 5), "Ø Heimladung: 120 aus der Wallbox, sonst 0"
+    rangliste = await get_ranking("eauto_pv_anteil", limit=10, anlage_hash=None, db=db)
+    assert max(e.wert for e in rangliste.ranking) == 40.0, "PV-Teil der Wallbox 60 von 150"
+    mv = await get_monats_benchmark(2025, 11, db=db)
+    assert (mv.eauto_ladung.anzahl_anlagen, mv.eauto_ladung.max) == (5, 150.0)
+    assert mv.eauto_pv_anteil.anzahl_anlagen == 2
+    assert mv.eauto_pv_anteil.durchschnitt == pytest.approx(20.0), "(40 + 0) ÷ 2 — vorher (0 + 0) ÷ 2"
+
+    # ── Seite (Zeilen-Form über den Bestand) ──
+    bestand_modul.zuruecksetzen()
+    b = await bestand_modul.lade_bestand(db)
+    m = [(2025, 11)]
+    verbrauch = {a.id: kp.wert_je_anlage(b, kp.VERBRAUCH, a.id, m)
+                 for a in (neu, neu_alt, regel2, regel2_alt, ohne_wb, ohne_ea)}
+    assert verbrauch[neu.id] == pytest.approx(15000 / 336)
+    assert verbrauch[neu_alt.id] == verbrauch[regel2_alt.id] == verbrauch[ohne_wb.id] == pytest.approx(3000 / 336)
+    assert verbrauch[regel2.id] is None and verbrauch[ohne_ea.id] is None
+    assert kp.wert_je_anlage(b, kp.LADUNG_EAUTO, neu.id, m) == 150.0
+    assert kp.wert_je_anlage(b, kp.PV_ANTEIL_EAUTO, neu.id, m) == pytest.approx(40.0)
+    assert kp.wert_je_anlage(b, kp.LADUNG_EAUTO, regel2.id, m) == 30.0
+    assert kp.wert_je_anlage(b, kp.LADUNG_EAUTO, ohne_ea.id, m) is None
+    bestand_modul.zuruecksetzen()
+
+    # ── Zwei Formen, eine Regel: je Zeile derselbe Wert ──
+    paare = [
+        (mp.eauto_heimladung_sql(), mp.eauto_heimladung_zeile),
+        (mp.eauto_ladung_sql(), mp.eauto_ladung_zeile),
+        (mp.eauto_ladung_pv_sql(), mp.eauto_ladung_pv_zeile),
+        (mp.eauto_verbrauch_kwh_sql(), mp.eauto_verbrauch_kwh_zeile),
+        (mp.eauto_verbrauch_km_sql(), mp.eauto_verbrauch_km_zeile),
+    ]
+    zeilen = (await db.execute(select(Monatswert, Anlage).join(Anlage))).all()
+    for sql, zeile in paare:
+        aus_sql = dict((await db.execute(select(Monatswert.id, sql))).all())
+        assert aus_sql == {mw.id: zeile(mw, a) for mw, a in zeilen}
+    for sql, zeile in ((mp.wallbox_ist_heimladung_sql(), mp.wallbox_ist_heimladung_zeile),
+                       (mp.eauto_verbrauch_zaehlt_sql(), mp.eauto_verbrauch_zaehlt_zeile)):
+        aus_sql = set((await db.execute(select(Monatswert.id).where(sql))).scalars())
+        assert aus_sql == {mw.id for mw, a in zeilen if zeile(mw, a)}
+    assert {mw.anlage_id for mw, a in zeilen if mp.wallbox_ist_heimladung_zeile(mw, a)} == {neu.id}

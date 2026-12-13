@@ -19,6 +19,8 @@ from core.spez_ertrag import (
     werte as spez_ertrag_werte,
 )
 from core.mengen_plausibel import (
+    eauto_ladung_pv_sql,
+    eauto_ladung_sql,
     eauto_ladung_zaehlt_sql,
     nur_wenn,
     wallbox_zaehlt_sql,
@@ -247,11 +249,13 @@ async def get_global_totals(db: AsyncSession = Depends(get_db)):
                 nur_wenn(wp_waerme_zaehlt_sql(), wp_waerme_sql()), 0
             )).label("sum_wp_waerme"),
             func.sum(func.coalesce(Monatswert.eauto_km, 0)).label("sum_eauto_km"),
+            # Heimladung aus der Wallbox (13.12.2026): woraus Ladung und PV-Teil
+            # des E-Autos gebildet werden, steht nur in `core/mengen_plausibel.py`.
             func.sum(func.coalesce(
-                nur_wenn(eauto_ladung_zaehlt_sql(), Monatswert.eauto_ladung_gesamt_kwh), 0
+                nur_wenn(eauto_ladung_zaehlt_sql(), eauto_ladung_sql()), 0
             )).label("sum_eauto_lad"),
             func.sum(func.coalesce(
-                nur_wenn(eauto_ladung_zaehlt_sql(), Monatswert.eauto_ladung_pv_kwh), 0
+                nur_wenn(eauto_ladung_zaehlt_sql(), eauto_ladung_pv_sql()), 0
             )).label("sum_eauto_pv"),
             func.sum(func.coalesce(
                 nur_wenn(wallbox_zaehlt_sql(), Monatswert.wallbox_ladung_kwh), 0
@@ -832,8 +836,9 @@ async def _berechne_ranking_wert(db: AsyncSession, anlage, category: str) -> flo
 
         result = await db.execute(
             select(
-                func.sum(Monatswert.eauto_ladung_gesamt_kwh),
-                func.sum(Monatswert.eauto_ladung_pv_kwh),
+                # Heimladung aus der Wallbox (13.12.2026, `core/mengen_plausibel.py`).
+                func.sum(eauto_ladung_sql()),
+                func.sum(eauto_ladung_pv_sql()),
             )
             .where(Monatswert.anlage_id == anlage.id)
             .where(Monatswert.eauto_ladung_gesamt_kwh.isnot(None))

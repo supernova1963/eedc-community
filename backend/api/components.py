@@ -13,7 +13,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel
 
 from core import get_db
-from core.mengen_plausibel import eauto_ladung_zaehlt_sql, nur_wenn
+from core.mengen_plausibel import (
+    eauto_ladung_pv_sql,
+    eauto_ladung_sql,
+    eauto_ladung_zaehlt_sql,
+    eauto_verbrauch_km_sql,
+    eauto_verbrauch_kwh_sql,
+    nur_wenn,
+)
 from core.wp_jaz import anlagen_filter, anlagen_jaz, durchschnitts_jaz
 from models import Anlage, Monatswert
 
@@ -432,14 +439,17 @@ async def get_eauto_by_usage(db: AsyncSession = Depends(get_db)):
         # `core/mengen_plausibel.py`) zählt nicht, mit ihr ihr PV-Teil. Die
         # Kilometer bleiben für die Nutzungsklasse; in den Verbrauch je 100 km
         # gehen sie nur aus den Monaten ein, deren Ladung zählt.
+        # Heimladung aus der Wallbox (13.12.2026): Ladung, PV-Teil sowie Zähler
+        # und Kilometer des Verbrauchs bildet nur `core/mengen_plausibel.py`.
         zaehlt = eauto_ladung_zaehlt_sql()
         result = await db.execute(
             select(
                 func.sum(Monatswert.eauto_km),
-                func.sum(nur_wenn(zaehlt, Monatswert.eauto_ladung_gesamt_kwh)),
-                func.sum(nur_wenn(zaehlt, Monatswert.eauto_ladung_pv_kwh)),
+                func.sum(nur_wenn(zaehlt, eauto_ladung_sql())),
+                func.sum(nur_wenn(zaehlt, eauto_ladung_pv_sql())),
                 func.count(Monatswert.id),
-                func.sum(nur_wenn(zaehlt, Monatswert.eauto_km)),
+                func.sum(eauto_verbrauch_km_sql()),
+                func.sum(eauto_verbrauch_kwh_sql()),
             )
             .where(Monatswert.anlage_id == anlage.id)
             .where(Monatswert.eauto_km.isnot(None))
@@ -451,6 +461,7 @@ async def get_eauto_by_usage(db: AsyncSession = Depends(get_db)):
         ladung_pv = row[2] or 0
         anzahl_monate = row[3] or 0
         km_mit_ladung = row[4] or 0
+        ladung_verbrauch = row[5] or 0
 
         if anzahl_monate == 0:
             continue
@@ -461,7 +472,7 @@ async def get_eauto_by_usage(db: AsyncSession = Depends(get_db)):
         pv_anteil = (ladung_pv / ladung_gesamt * 100) if ladung_gesamt > 0 else None
 
         # Verbrauch pro 100km
-        verbrauch = (ladung_gesamt / km_mit_ladung * 100) if km_mit_ladung > 0 else None
+        verbrauch = (ladung_verbrauch / km_mit_ladung * 100) if km_mit_ladung > 0 else None
 
         # Kategorisieren
         if km_pro_monat < 500:

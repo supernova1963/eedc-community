@@ -595,7 +595,7 @@ class RegionStatistik(BaseModel):
     #: wenn jede ihre Grundgesamtheit nennt.
     wp_jaz_anzahl: int | None = None
     avg_eauto_km: float | None = None                  # Ø km pro Monat
-    avg_eauto_ladung_kwh: float | None = None          # Ø kWh zuhause geladen (gesamt − extern)
+    avg_eauto_ladung_kwh: float | None = None          # Ø kWh zuhause geladen (gesamt − extern bzw. Wallbox, core/mengen_plausibel)
     avg_wallbox_kwh: float | None = None               # Ø kWh geladen pro Monat
     avg_wallbox_pv_anteil: float | None = None         # Ø PV-Anteil in % (nur wo messbar)
     avg_bkw_kwh: float | None = None                   # Ø BKW-Ertrag pro Monat

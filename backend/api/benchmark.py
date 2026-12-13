@@ -20,8 +20,14 @@ from core.spez_ertrag import (
     nur_abgeschlossene_monate,
 )
 from core.mengen_plausibel import (
+    eauto_ladung_pv_sql,
+    eauto_ladung_pv_zeile,
+    eauto_ladung_sql,
     eauto_ladung_zaehlt_sql,
     eauto_ladung_zaehlt_zeile,
+    eauto_ladung_zeile,
+    eauto_verbrauch_km_sql,
+    eauto_verbrauch_kwh_sql,
     nur_wenn,
     wallbox_zaehlt_sql,
     wallbox_zaehlt_zeile,
@@ -271,15 +277,19 @@ async def berechne_eauto_kpis(
     N-832: die Ladung eines unmöglichen Monats (Regel V) zählt nicht, mit ihr
     ihr PV-Teil; die Kilometer bleiben als Menge, gehen aber in den Verbrauch je
     100 km nur aus den Monaten ein, deren Ladung zählt.
+
+    Heimladung aus der Wallbox (13.12.2026): Ladung, PV-Teil sowie Zähler und
+    Kilometer des Verbrauchs je 100 km bildet nur `core/mengen_plausibel.py`.
     """
     zaehlt = eauto_ladung_zaehlt_sql()
     result = await db.execute(
         select(
-            func.sum(nur_wenn(zaehlt, Monatswert.eauto_ladung_gesamt_kwh)),
-            func.sum(nur_wenn(zaehlt, Monatswert.eauto_ladung_pv_kwh)),
+            func.sum(nur_wenn(zaehlt, eauto_ladung_sql())),
+            func.sum(nur_wenn(zaehlt, eauto_ladung_pv_sql())),
             func.sum(Monatswert.eauto_km),
             func.sum(Monatswert.eauto_v2h_kwh),
-            func.sum(nur_wenn(zaehlt, Monatswert.eauto_km)),
+            func.sum(eauto_verbrauch_km_sql()),
+            func.sum(eauto_verbrauch_kwh_sql()),
         )
         .where(Monatswert.anlage_id == anlage_id)
         .where(
@@ -298,18 +308,19 @@ async def berechne_eauto_kpis(
     if not row or not row[0]:
         return None
 
-    ladung, pv, km, v2h, km_mit_ladung = row
+    ladung, pv, km, v2h, km_mit_ladung, ladung_verbrauch = row
     ladung = ladung or 0
     pv = pv or 0
     km = km or 0
     v2h = v2h or 0
     km_mit_ladung = km_mit_ladung or 0
+    ladung_verbrauch = ladung_verbrauch or 0
 
     if ladung == 0:
         return None
 
     pv_anteil = (pv / ladung * 100) if ladung > 0 else None
-    verbrauch_100km = (ladung / km_mit_ladung * 100) if km_mit_ladung > 0 else None
+    verbrauch_100km = (ladung_verbrauch / km_mit_ladung * 100) if km_mit_ladung > 0 else None
 
     return {
         "ladung_gesamt": round(ladung, 1),
@@ -1068,23 +1079,24 @@ async def get_monats_benchmark(
                 ):
                     wp_jaz_werte.append(waerme / strom_waerme)
 
-        # E-Auto — N-832: Ladung samt PV-Anteil nur, wenn sie zählt (Regel V)
+        # E-Auto — N-832: Ladung samt PV-Anteil nur, wenn sie zählt (Regel V).
+        # Woraus Ladung und PV-Teil gebildet werden (Heimladung aus der Wallbox,
+        # 13.12.2026), steht nur in `core/mengen_plausibel.py`.
+        ea_ladung = eauto_ladung_zeile(mw, anlage)
         if (
-            mw.eauto_ladung_gesamt_kwh is not None
-            and mw.eauto_ladung_gesamt_kwh > 0
+            ea_ladung is not None
+            and ea_ladung > 0
             and eauto_ladung_zaehlt_zeile(mw, anlage)
         ):
-            eauto_ladung_werte.append(mw.eauto_ladung_gesamt_kwh)
+            eauto_ladung_werte.append(ea_ladung)
             # N-836 (Gernot 6.12.2026): PV-Teil über der Ladung ist unmöglich —
             # nur dieser Einzelwert geht nicht in den PV-Anteil ein (ausgelassen,
             # nicht auf 100 % gesetzt); Anlage und Monat bleiben, die Ladung und
             # alle anderen Größen der Zeile zählen weiter. Wie beim
             # Speicher-Wirkungsgrad oben; 100 % genau zählt.
-            if (mw.eauto_ladung_pv_kwh is not None
-                    and mw.eauto_ladung_pv_kwh <= mw.eauto_ladung_gesamt_kwh):
-                eauto_pv_anteil_werte.append(
-                    mw.eauto_ladung_pv_kwh / mw.eauto_ladung_gesamt_kwh * 100
-                )
+            ea_pv = eauto_ladung_pv_zeile(mw, anlage)
+            if ea_pv is not None and ea_pv <= ea_ladung:
+                eauto_pv_anteil_werte.append(ea_pv / ea_ladung * 100)
         if mw.eauto_km is not None and mw.eauto_km > 0:
             eauto_km_werte.append(mw.eauto_km)
 

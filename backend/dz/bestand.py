@@ -5,7 +5,9 @@
 * **Unmögliche Mengen zählen nicht** — über die ``…_zaehlt_zeile``-Prädikate aus ``core/mengen_plausibel``
   (Regel W und V; keine Regel ist hier kopiert): Wärmepumpen-Strom nur, wo ``wp_strom_zaehlt_zeile``,
   Wärme (Heizung + Warmwasser) nur, wo ``wp_waerme_zaehlt_zeile`` gilt; die Ladung der Wallbox nur, wo
-  ``wallbox_zaehlt_zeile``, die Ladung des E-Autos nur, wo ``eauto_ladung_zaehlt_zeile`` gilt (Schritt A4). Ein Feld,
+  ``wallbox_zaehlt_zeile``, die Ladung des E-Autos nur, wo ``eauto_ladung_zaehlt_zeile`` gilt (Schritt A4); woraus die
+  Ladung des E-Autos und Zähler und Kilometer von «Verbrauch je 100 km» gebildet werden (Heimladung aus der Wallbox,
+  13.12.2026), steht nur dort (``eauto_ladung_zeile``, ``eauto_ladung_pv_zeile``, ``eauto_verbrauch_*_zeile``). Ein Feld,
   das nicht zählt, steht hier als ``None`` und mit ihm seine Teilmengen (PV-Teil der Wallbox-Ladung, PV-Teil der
   E-Auto-Ladung). Gespeichert bleibt alles. Für ``autarkie_prozent`` und ``eigenverbrauch_prozent`` gibt es dort kein
   Prädikat; jede Zeile mit Wert zählt. Erzeugung, Eigenverbrauch, **Kilometer** (sie bleiben als Menge stehen, auch
@@ -29,7 +31,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.mengen_plausibel import (
-    eauto_ladung_zaehlt_zeile, wallbox_zaehlt_zeile, wp_strom_zaehlt_zeile, wp_waerme_zaehlt_zeile,
+    eauto_ladung_pv_zeile, eauto_ladung_zaehlt_zeile, eauto_ladung_zeile, eauto_verbrauch_km_zeile,
+    eauto_verbrauch_kwh_zeile, wallbox_zaehlt_zeile, wp_strom_zaehlt_zeile, wp_waerme_zaehlt_zeile,
 )
 from core.spez_ertrag import SpezJahresertrag, lade_spez_jahresertraege, nur_abgeschlossene_monate
 from core.wp_jaz import traegt_arbeitszahl_zeile
@@ -98,9 +101,14 @@ class MonatsZeile:
     speicher_entladung_kwh: float | None = None
     #: Teile der Arbeitszahl, nur wenn die Zeile eine trägt (``core/wp_jaz.traegt_arbeitszahl_zeile``).
     wp_jaz: JazZeile | None = None
-    #: Ladung des E-Autos (gesamt) und ihr PV-Teil — ``None``, wenn die Ladung nach Regel V nicht zählt.
+    #: Ladung des E-Autos (gesamt) und ihr PV-Teil — ``None``, wenn die Ladung nach Regel V nicht zählt. Woraus sie
+    #: gebildet wird (Heimladung aus der Wallbox, 13.12.2026), steht in ``core/mengen_plausibel`` (``eauto_ladung_zeile``).
     eauto_ladung_kwh: float | None = None
     eauto_ladung_pv_kwh: float | None = None
+    #: Zähler und Kilometer von «Verbrauch je 100 km» — ``None``, wo die Zeile dafür nicht zählt
+    #: (``core/mengen_plausibel.eauto_verbrauch_*_zeile``: Regel V und Regel 2).
+    eauto_verbrauch_kwh: float | None = None
+    eauto_verbrauch_km: float | None = None
     #: Ladung an der Wallbox und ihr PV-Teil — ``None``, wenn die Ladung nach Regel V nicht zählt.
     wallbox_ladung_kwh: float | None = None
     wallbox_ladung_pv_kwh: float | None = None
@@ -167,8 +175,10 @@ async def _laden(db: AsyncSession) -> Bestand:
             bkw_erzeugung_kwh=mw.bkw_erzeugung_kwh,
             speicher_ladung_kwh=mw.speicher_ladung_kwh, speicher_entladung_kwh=mw.speicher_entladung_kwh,
             wp_jaz=jaz,
-            eauto_ladung_kwh=mw.eauto_ladung_gesamt_kwh if eauto else None,
-            eauto_ladung_pv_kwh=mw.eauto_ladung_pv_kwh if eauto else None,
+            eauto_ladung_kwh=eauto_ladung_zeile(mw, anlage) if eauto else None,
+            eauto_ladung_pv_kwh=eauto_ladung_pv_zeile(mw, anlage) if eauto else None,
+            eauto_verbrauch_kwh=eauto_verbrauch_kwh_zeile(mw, anlage),
+            eauto_verbrauch_km=eauto_verbrauch_km_zeile(mw, anlage),
             wallbox_ladung_kwh=mw.wallbox_ladung_kwh if wallbox else None,
             wallbox_ladung_pv_kwh=mw.wallbox_ladung_pv_kwh if wallbox else None,
             wallbox_ladevorgaenge=mw.wallbox_ladevorgaenge,

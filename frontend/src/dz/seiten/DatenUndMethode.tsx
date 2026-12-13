@@ -129,6 +129,7 @@ const BEGRIFFE: [string, string][] = [
   ['Arbeitszahl', 'Wärme geteilt durch Strom der Wärmepumpe, ohne den Strom für Kühlen, Lüften und Entfeuchten, den eedc abzieht. Passiv gekühlte Anlagen, Monate, die eedc als nicht belastbar meldet, und Monate mit einer Arbeitszahl über 10 bleiben außen vor.'],
   ['Wirkungsgrad des Speichers', 'Entladung geteilt durch Ladung. Werte unter 50 und über 100 Prozent zählen nicht.'],
   ['Vollzyklen', 'Entladung geteilt durch die Kapazität — eine Näherung.'],
+  ['Verbrauch je 100 km', 'Ladung des E-Autos geteilt durch die gefahrenen Kilometer, mit Ladeverlusten. Als Ladung zu Hause zählt der Wert der Wallbox, dazu kommt, was unterwegs geladen wurde. Monate einer Anlage mit Wallbox, für die keine Ladung zu Hause gesendet wurde, zählen nicht. Für Anlagen, die zuletzt vor dem 27. September 2026 gesendet haben, gelten die Werte, wie sie gesendet wurden.'],
   ['Median', 'Der mittlere Wert: die Hälfte der Anlagen liegt darüber, die Hälfte darunter.'],
   ['Mittlere Hälfte', 'Der Bereich vom unteren bis zum oberen Viertel der Anlagen.'],
 ]

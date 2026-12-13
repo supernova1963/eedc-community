@@ -20,6 +20,8 @@ PV-Quotienten derselben Zeilen und zeigt, dass die Prüfung den Unterschied erke
 """
 from __future__ import annotations
 
+from datetime import datetime
+
 import pytest
 
 from models import Anlage, Monatswert
@@ -28,10 +30,16 @@ _ZAEHLER = iter(range(10_000))
 
 
 async def _anlage(db, **mw) -> None:
-    """Eine Anlage mit Speicher und genau einem Monatswert."""
+    """Eine Anlage mit Speicher und genau einem Monatswert.
+
+    Letzte Sendung vor dem Stichtag der Heimladung aus der Wallbox (13.12.2026, ``core/mengen_plausibel``): sonst wäre
+    in den Zeilen mit Wallbox-Wert der PV-Teil der E-Auto-Ladung der der Wallbox, und die E-Auto-Seite dieser Welt
+    prüfte nichts Eigenes mehr.
+    """
     anlage = Anlage(
         anlage_hash=f"{next(_ZAEHLER):064d}", region="ST", kwp=10.0,
         ausrichtung="süd", neigung_grad=30, installation_jahr=2020, speicher_kwh=10.0,
+        aktualisiert_am=datetime(2026, 9, 1),
     )
     db.add(anlage)
     await db.flush()

@@ -31,7 +31,8 @@ zählt **dieses Feld** des Monats nicht; die übrigen Felder der Zeile bleiben.
 
 * **Verbraucher** (aus ``models.py``): ``wp_stromverbrauch_kwh``,
   ``wallbox_ladung_kwh``, die E-Auto-**Heimladung** ``eauto_ladung_gesamt_kwh −
-  eauto_ladung_extern_kwh`` (extern geladen ist kein Strom des Hauses) und
+  eauto_ladung_extern_kwh`` (extern geladen ist kein Strom des Hauses; seit
+  13.12.2026 nach Regel 1 unten der Wallbox-Wert) und
   ``sonstiges_verbrauch_kwh``. Nicht dazu: die Speicher-Ladung (Durchgang, ihr
   Gegenstück steht als Entladung in der Grenze), Balkonkraftwerk (Erzeuger).
 * **Mit dem Feld fallen seine Teilmengen** — sie gehören zu derselben Messung,
@@ -90,7 +91,39 @@ anwendbar.
 
 Nicht betroffen (faltet kein Regel-Feld): Speicher-, BKW-, Ertrags-, Autarkie-,
 kWp- und Trend-Auswertungen; ``sonstiges_verbrauch_kwh`` faltet heute niemand.
+
+**Woraus die Ladung des E-Autos einer Zeile gebildet wird** (Entscheid Gernot
+13.12.2026; Abschnitt «Quelle der E-Auto-Ladung» unten). Die Werte «Heim: gesamt»,
+«Heim: PV», «Heim: Netz» am E-Auto sind ein Restbestand; die Heimladung kommt von
+der Wallbox. Das Add-on sendet seit v4.0.51 (27.9.2026) als
+``eauto_ladung_gesamt_kwh`` nur die Heim-Werte der privaten E-Autos plus Extern,
+als ``eauto_km`` aber alle Kilometer der privaten E-Autos, und die Wallbox getrennt
+in ``wallbox_ladung_kwh`` (um Dienstwagen gekürzt). Ohne die Regel stand der
+«Verbrauch je 100 km» einer Anlage, die nur an der Wallbox lädt, bei Extern ÷ km.
+Für Anlagen, deren **letzte Sendung** am oder nach :data:`STICHTAG_HEIMLADUNG_WALLBOX`
+liegt (``Anlage.aktualisiert_am`` — gesetzt nur von einer angenommenen Sendung in
+``api/submit.py``; das Bereinigungs-Werkzeug hält es fest):
+
+1. Trägt die Zeile eine E-Auto-Ladung und einen Wallbox-Wert über 0, ist der
+   Wallbox-Wert die Heimladung; die Heim-Werte am E-Auto zählen nicht. Ladung =
+   Wallbox + Extern, PV-Teil = ``wallbox_ladung_pv_kwh``.
+2. Hat die Anlage eine Wallbox, die Zeile aber weder einen Wallbox-Wert noch eine
+   Heimladung am E-Auto (gesamt − extern ≤ 0), zählt die Zeile für «Verbrauch je
+   100 km» nicht (Zähler und Kilometer).
+3. Sonst die Werte am E-Auto wie gesendet — auch jede Anlage ohne Wallbox und jede
+   Zeile ohne E-Auto-Ladung (eine Zeile nur mit Wallbox bekommt keine E-Auto-Ladung).
+
+Regel V prüft danach die so gebildete Heimladung. Leser (erhoben 13.12.2026):
+``dz/bestand.py::_laden`` (Ladung, PV-Teil, Zähler und Kilometer des Verbrauchs) ·
+``api/benchmark.py``: ``berechne_eauto_kpis`` (auch der Community-Ø PV-Anteil),
+``get_monats_benchmark`` · ``api/statistics.py``: ``get_global_totals``,
+``_berechne_ranking_wert`` (``eauto_pv_anteil``) · ``api/stats.py::get_regionen_statistiken``
+(Ø Heimladung über :func:`eauto_heimladung_sql`) · ``api/components.py::get_eauto_by_usage``
+· Nachmessung ``tools/dz_nachmessung_komponenten.py``. Wer eine neue Stelle baut, die die
+Ladung des E-Autos faltet, nimmt sie von hier.
 """
+
+from datetime import datetime
 
 from sqlalchemy import and_, case, false, func, or_, select, true
 from sqlalchemy.orm import aliased
@@ -172,8 +205,12 @@ def verbraucher_zaehlt_sql(wert):
 
 
 def eauto_heimladung_sql():
-    """Die Heimladung des E-Autos: gesamt − extern (``NULL``, wenn gesamt fehlt)."""
-    return Monatswert.eauto_ladung_gesamt_kwh - _c(Monatswert.eauto_ladung_extern_kwh)
+    """Die Heimladung des E-Autos (``NULL``, wenn die Zeile keine E-Auto-Ladung trägt): der Wallbox-Wert, wo
+    :func:`wallbox_ist_heimladung_sql` gilt, sonst gesamt − extern am E-Auto."""
+    return case(
+        (wallbox_ist_heimladung_sql(), Monatswert.wallbox_ladung_kwh),
+        else_=Monatswert.eauto_ladung_gesamt_kwh - _c(Monatswert.eauto_ladung_extern_kwh),
+    )
 
 
 def wp_strom_zaehlt_sql():
@@ -202,6 +239,79 @@ def eauto_ladung_zaehlt_sql():
 def sonstiges_zaehlt_sql():
     """Sonstiger Verbrauch: Regel V. (Am 3.12.2026 faltet ihn keine Auswertung.)"""
     return verbraucher_zaehlt_sql(Monatswert.sonstiges_verbrauch_kwh)
+
+
+# ══ Quelle der E-Auto-Ladung (Entscheid Gernot 13.12.2026; Regel im Docstring des Moduls) ══════════════
+
+#: Release des Add-ons v4.0.51 (N-555 Stufe 2): ab hier sendet es die Wallbox getrennt von den Heim-Werten am E-Auto.
+#: Verglichen wird mit ``Anlage.aktualisiert_am`` (UTC ohne Zone, wie gespeichert).
+STICHTAG_HEIMLADUNG_WALLBOX = datetime(2026, 9, 27)
+
+
+def _regel_gilt_sql(mit_wallbox: bool = False):
+    """Die Anlage der Zeile hat zuletzt am oder nach dem Stichtag gesendet (und hat eine Wallbox)."""
+    # Eigener Alias und `correlate_except` wie bei `_regel_v_anwendbar_sql`.
+    eigene = aliased(Anlage)
+    bedingungen = [eigene.id == Monatswert.anlage_id, eigene.aktualisiert_am >= STICHTAG_HEIMLADUNG_WALLBOX]
+    if mit_wallbox:
+        bedingungen.append(eigene.hat_wallbox == true())
+    return select(eigene.id).where(*bedingungen).correlate_except(eigene).exists()
+
+
+def wallbox_ist_heimladung_sql():
+    """Regel 1: die Zeile trägt eine E-Auto-Ladung und einen Wallbox-Wert über 0, die Anlage sendet seit dem Stichtag."""
+    return and_(
+        Monatswert.eauto_ladung_gesamt_kwh.isnot(None),
+        Monatswert.wallbox_ladung_kwh > 0,
+        _regel_gilt_sql(),
+    )
+
+
+def eauto_ladung_sql():
+    """Die Ladung des E-Autos (Heimladung + extern): Wallbox + extern nach Regel 1, sonst ``eauto_ladung_gesamt_kwh``."""
+    return case(
+        (wallbox_ist_heimladung_sql(), Monatswert.wallbox_ladung_kwh + _c(Monatswert.eauto_ladung_extern_kwh)),
+        else_=Monatswert.eauto_ladung_gesamt_kwh,
+    )
+
+
+def eauto_ladung_pv_sql():
+    """Der PV-Teil der Ladung des E-Autos: ``wallbox_ladung_pv_kwh`` nach Regel 1, sonst ``eauto_ladung_pv_kwh``."""
+    return case(
+        (wallbox_ist_heimladung_sql(), Monatswert.wallbox_ladung_pv_kwh),
+        else_=Monatswert.eauto_ladung_pv_kwh,
+    )
+
+
+def _verbrauch_regel_sql():
+    """Regel 2 (nie ``NULL``): zählt, außer Anlage mit Wallbox seit dem Stichtag, ohne Wallbox-Wert und ohne
+    Heimladung am E-Auto."""
+    return or_(
+        _c(Monatswert.wallbox_ladung_kwh) > 0,
+        _c(Monatswert.eauto_ladung_gesamt_kwh) - _c(Monatswert.eauto_ladung_extern_kwh) > 0,
+        ~_regel_gilt_sql(mit_wallbox=True),
+    )
+
+
+# ⭐ Die Stelle für das spätere Feldpaar «Ladung je 100 km» aus dem Add-on (Arbeitsname
+# `eauto_verbrauch_basis_kwh` / `eauto_verbrauch_basis_km`, noch nicht angelegt): sendet eine Zeile es, bekommt es in
+# den drei Funktionen «Verbrauch je 100 km» hier (SQL) und unten (Zeile) Vorrang — Zähler, Kilometer und «zählt».
+# Kein Leser bildet Zähler oder Nenner des Verbrauchs selbst.
+
+
+def eauto_verbrauch_zaehlt_sql():
+    """Die Zeile zählt für «Verbrauch je 100 km»: Regel V an der Heimladung und Regel 2."""
+    return and_(eauto_ladung_zaehlt_sql(), _verbrauch_regel_sql())
+
+
+def eauto_verbrauch_kwh_sql():
+    """Zähler von «Verbrauch je 100 km» (``NULL``, wo die Zeile nicht zählt) — für ``sum``."""
+    return nur_wenn(eauto_verbrauch_zaehlt_sql(), eauto_ladung_sql())
+
+
+def eauto_verbrauch_km_sql():
+    """Kilometer von «Verbrauch je 100 km» (``NULL``, wo die Zeile nicht zählt) — für ``sum``."""
+    return nur_wenn(eauto_verbrauch_zaehlt_sql(), Monatswert.eauto_km)
 
 
 # ══ Zeilen-Form (bereits geladene ORM-Zeilen) ═════════════════════════════════
@@ -240,9 +350,12 @@ def verbraucher_zaehlt_zeile(mw, anlage, wert) -> bool:
     return wert <= MONATS_VERBRAUCHER_FAKTOR_MAX * grenze
 
 
-def eauto_heimladung_zeile(mw):
+def eauto_heimladung_zeile(mw, anlage):
+    """Wortgleich zu :func:`eauto_heimladung_sql`."""
     if mw.eauto_ladung_gesamt_kwh is None:
         return None
+    if wallbox_ist_heimladung_zeile(mw, anlage):
+        return mw.wallbox_ladung_kwh
     return mw.eauto_ladung_gesamt_kwh - _z(mw.eauto_ladung_extern_kwh)
 
 
@@ -261,4 +374,57 @@ def wallbox_zaehlt_zeile(mw, anlage) -> bool:
 
 
 def eauto_ladung_zaehlt_zeile(mw, anlage) -> bool:
-    return verbraucher_zaehlt_zeile(mw, anlage, eauto_heimladung_zeile(mw))
+    return verbraucher_zaehlt_zeile(mw, anlage, eauto_heimladung_zeile(mw, anlage))
+
+
+# ── Quelle der E-Auto-Ladung, Zeilen-Form (wortgleich zur SQL-Form oben) ──
+
+
+def _regel_gilt_zeile(anlage, mit_wallbox: bool = False) -> bool:
+    if anlage is None or anlage.aktualisiert_am is None or anlage.aktualisiert_am < STICHTAG_HEIMLADUNG_WALLBOX:
+        return False
+    return not mit_wallbox or anlage.hat_wallbox is True
+
+
+def wallbox_ist_heimladung_zeile(mw, anlage) -> bool:
+    return (
+        mw.eauto_ladung_gesamt_kwh is not None
+        and mw.wallbox_ladung_kwh is not None
+        and mw.wallbox_ladung_kwh > 0
+        and _regel_gilt_zeile(anlage)
+    )
+
+
+def eauto_ladung_zeile(mw, anlage):
+    if wallbox_ist_heimladung_zeile(mw, anlage):
+        return mw.wallbox_ladung_kwh + _z(mw.eauto_ladung_extern_kwh)
+    return mw.eauto_ladung_gesamt_kwh
+
+
+def eauto_ladung_pv_zeile(mw, anlage):
+    if wallbox_ist_heimladung_zeile(mw, anlage):
+        return mw.wallbox_ladung_pv_kwh
+    return mw.eauto_ladung_pv_kwh
+
+
+def _verbrauch_regel_zeile(mw, anlage) -> bool:
+    return (
+        _z(mw.wallbox_ladung_kwh) > 0
+        or _z(mw.eauto_ladung_gesamt_kwh) - _z(mw.eauto_ladung_extern_kwh) > 0
+        or not _regel_gilt_zeile(anlage, mit_wallbox=True)
+    )
+
+
+# ⭐ Stelle für das spätere Feldpaar (Kommentar an der SQL-Form oben).
+
+
+def eauto_verbrauch_zaehlt_zeile(mw, anlage) -> bool:
+    return eauto_ladung_zaehlt_zeile(mw, anlage) and _verbrauch_regel_zeile(mw, anlage)
+
+
+def eauto_verbrauch_kwh_zeile(mw, anlage):
+    return eauto_ladung_zeile(mw, anlage) if eauto_verbrauch_zaehlt_zeile(mw, anlage) else None
+
+
+def eauto_verbrauch_km_zeile(mw, anlage):
+    return mw.eauto_km if eauto_verbrauch_zaehlt_zeile(mw, anlage) else None

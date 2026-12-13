@@ -273,10 +273,12 @@ async def test_emobilitaet_regel_v_pv_teil_verbrauch_und_fahrleistung(db, rufe):
     def auto(km, ladung, pv, **mehr):
         return dict(haus, eauto_km=km, eauto_ladung_gesamt_kwh=ladung, eauto_ladung_pv_kwh=pv, **mehr)
 
+    mit_wallbox = []
     for _ in range(3):
-        await _anlage(db, hat_eauto=True, hat_wallbox=True,
-                      monate={x: dict(auto(1200.0, 200.0, 50.0), wallbox_ladung_kwh=200.0, wallbox_ladung_pv_kwh=100.0,
-                                      wallbox_ladevorgaenge=10) for x in m})
+        mit_wallbox.append(await _anlage(
+            db, hat_eauto=True, hat_wallbox=True,
+            monate={x: dict(auto(1200.0, 200.0, 50.0), wallbox_ladung_kwh=200.0, wallbox_ladung_pv_kwh=100.0,
+                            wallbox_ladevorgaenge=10) for x in m}))
     await _anlage(db, hat_eauto=True, monate={x: auto(300.0, 60.0, None) for x in m})   # ohne PV-Teil
     # PV-Teil genau gleich der Ladung (100 % zählt) und darüber (zählt nicht, die Ladung bleibt).
     voll = await _anlage(db, hat_eauto=True, monate={x: auto(400.0, 100.0, 100.0) for x in m})
@@ -302,7 +304,9 @@ async def test_emobilitaet_regel_v_pv_teil_verbrauch_und_fahrleistung(db, rufe):
     a = (await rufe("", "emobilitaet")).json()
     assert _pruefe_form(a) > 10 and set(a["filter"]) == {"z", "zeitraum", "optionen"}
     k = a["kennzahlen"]
-    assert k["pv_anteil_eauto"]["zeitraum"] == {"wert": 25.0, "mittelwert": 43.8, "n": 4, "status": "ok"}
+    # Heimladung aus der Wallbox (13.12.2026, ``core/mengen_plausibel``): bei den drei Anlagen mit Wallbox ist der PV-Teil
+    # der Ladung der der Wallbox (100 von 200 → 50 %), nicht «Heim: PV» am E-Auto (50 → 25 %); Gegenprobe am Ende.
+    assert k["pv_anteil_eauto"]["zeitraum"] == {"wert": 50.0, "mittelwert": 62.5, "n": 4, "status": "ok"}
     assert k["ladung_eauto_kwh_je_anlage"]["zeitraum"]["n"] == 6
     assert k["km"]["wert"] == 6700.0 and k["km"]["n"] == 7
     assert k["ladung_wallbox_kwh"] == {"wert": 600.0, "n": 3, "status": "ok", "monate_gezaehlt": 1,
@@ -318,6 +322,13 @@ async def test_emobilitaet_regel_v_pv_teil_verbrauch_und_fahrleistung(db, rufe):
     gesamt = (await rufe("?z=gesamt", "emobilitaet")).json()
     assert gesamt["kennzahlen"]["verbrauch_je_100km"] is None and gesamt["nach_fahrleistung"]["klassen"][0]["verbrauch_je_100km"] is None
     assert gesamt["kennzahlen"]["km"]["monate_gezaehlt"] == 2
+    # Gegenprobe Heimladung aus der Wallbox: letzte Sendung vor dem Stichtag — der PV-Teil am E-Auto zählt wie bisher.
+    from datetime import datetime
+    for anlage in mit_wallbox:
+        anlage.aktualisiert_am = datetime(2026, 9, 1)
+    await db.commit()
+    alt = (await rufe("", "emobilitaet")).json()["kennzahlen"]
+    assert alt["pv_anteil_eauto"]["zeitraum"] == {"wert": 25.0, "mittelwert": 43.8, "n": 4, "status": "ok"}
 
 
 # ── Kurzkarten auf «Lage» (Teil 3) ───────────────────────────────────────────────────────────────────

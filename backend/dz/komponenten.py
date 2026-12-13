@@ -131,9 +131,16 @@ PV_ANTEIL_WALLBOX = Kennzahl(
     "pv_anteil_wallbox", _pv_anteil_wallbox_traegt,
     lambda zs, _a: prozent_von(sum(z.wallbox_ladung_pv_kwh for z in zs), sum(z.wallbox_ladung_kwh for z in zs)),
     stellen=1)
+def _verbrauch_traegt(z: MonatsZeile, _a: AnlageZeile) -> bool:
+    """Zähler und Kilometer über null — beide ``None``, wo die Zeile für den Verbrauch nicht zählt (Regel V, Regel 2;
+    gebildet nur in ``core/mengen_plausibel.eauto_verbrauch_*_zeile``)."""
+    return _ueber_null(z.eauto_verbrauch_kwh) and _ueber_null(z.eauto_verbrauch_km)
+
+
 VERBRAUCH = Kennzahl(
-    "verbrauch_je_100km", lambda z, a: _ladung_eauto_traegt(z, a) and _km_traegt(z, a),
-    lambda zs, _a: verbrauch_je_100km(sum(z.eauto_ladung_kwh for z in zs), sum(z.eauto_km for z in zs)), stellen=1)
+    "verbrauch_je_100km", _verbrauch_traegt,
+    lambda zs, _a: verbrauch_je_100km(sum(z.eauto_verbrauch_kwh for z in zs), sum(z.eauto_verbrauch_km for z in zs)),
+    stellen=1)
 LADEVORGAENGE = Kennzahl("ladevorgaenge", _ladevorgaenge_traegt, _summe("wallbox_ladevorgaenge"), stellen=0)
 ENERGIE_JE_LADEVORGANG = Kennzahl(
     "energie_je_ladevorgang_kwh", lambda z, a: _ladung_wallbox_traegt(z, a) and _ladevorgaenge_traegt(z, a),

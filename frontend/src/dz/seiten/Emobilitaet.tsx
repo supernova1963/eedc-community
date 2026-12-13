@@ -162,7 +162,7 @@ function Inhalt({ a, setze }: { a: EmobilitaetAntwort; setze: (w: FilterWechsel)
           fn={`Ein Teil der Anlagen meldet durchgehend 0 %. Ob dort nicht aus PV geladen oder der PV-Anteil nicht gemessen wird, ist nicht unterscheidbar. Ein Monat ${ohneAnlage(m)} bleibt eine Lücke.`} />
         <Jahresgangflaeche klasse="p w1" titel="Verbrauch je 100 km" unter="Median je Monat, kWh"
           jg={a.verbrauch_je_monat} format={je100}
-          fn="Gerechnet aus Ladung und gefahrenen Kilometern, mit Ladeverlusten." />
+          fn="Gerechnet aus der Ladung (zu Hause an der Wallbox, dazu unterwegs) und den gefahrenen Kilometern, mit Ladeverlusten." />
       </div>
       <div className="g g2">
         <Jahresgangflaeche klasse="p" titel="Ladevorgänge je Monat" unter="Median der Anlagen mit Wallbox"

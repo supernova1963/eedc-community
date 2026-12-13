@@ -67,7 +67,8 @@ async def laden(engine, jetzt_index: int, jaz_monat: dict) -> Daten:
     from sqlalchemy import and_, func, or_, select
 
     from core.mengen_plausibel import (
-        eauto_ladung_zaehlt_sql, nur_wenn, wallbox_zaehlt_sql, wp_strom_zaehlt_sql, wp_waerme_zaehlt_sql,
+        eauto_ladung_pv_sql, eauto_ladung_sql, eauto_ladung_zaehlt_sql, eauto_verbrauch_km_sql, eauto_verbrauch_kwh_sql,
+        nur_wenn, wallbox_zaehlt_sql, wp_strom_zaehlt_sql, wp_waerme_zaehlt_sql,
     )
     from models import Anlage, Monatswert as M
 
@@ -76,11 +77,14 @@ async def laden(engine, jetzt_index: int, jaz_monat: dict) -> Daten:
                       func.coalesce(M.wp_heizwaerme_kwh, 0) + func.coalesce(M.wp_warmwasser_kwh, 0))
     q = select(M.anlage_id, M.jahr, M.monat, M.speicher_ladung_kwh, M.speicher_entladung_kwh,
                nur_wenn(wp_strom_zaehlt_sql(), M.wp_stromverbrauch_kwh), waerme, M.eauto_km,
-               nur_wenn(eauto_ladung_zaehlt_sql(), M.eauto_ladung_gesamt_kwh),
-               nur_wenn(eauto_ladung_zaehlt_sql(), M.eauto_ladung_pv_kwh),
+               # Heimladung aus der Wallbox (13.12.2026): Ladung, PV-Teil, Zähler und Kilometer des Verbrauchs über die
+               # SQL-Form aus `core/mengen_plausibel` (die Route nutzt die Zeilen-Form).
+               nur_wenn(eauto_ladung_zaehlt_sql(), eauto_ladung_sql()),
+               nur_wenn(eauto_ladung_zaehlt_sql(), eauto_ladung_pv_sql()),
                nur_wenn(wallbox_zaehlt_sql(), M.wallbox_ladung_kwh), nur_wenn(wallbox_zaehlt_sql(), M.wallbox_ladung_pv_kwh),
-               M.wallbox_ladevorgaenge, M.autarkie_prozent).where(mi < jetzt_index)
-    namen = ("ladung", "entladung", "strom", "waerme", "km", "le", "pve", "lw", "pvw", "lv", "autarkie")
+               M.wallbox_ladevorgaenge, M.autarkie_prozent,
+               eauto_verbrauch_kwh_sql(), eauto_verbrauch_km_sql()).where(mi < jetzt_index)
+    namen = ("ladung", "entladung", "strom", "waerme", "km", "le", "pve", "lw", "pvw", "lv", "autarkie", "vbl", "vbk")
     async with engine.connect() as conn:
         anlagen = {r[0]: A(r[0], r[1], r[2], r[3], bool(r[4]), bool(r[5]), bool(r[6]), r[7], r[8]) for r in (await conn.execute(
             select(Anlage.id, Anlage.region, Anlage.kwp, Anlage.speicher_kwh, Anlage.hat_waermepumpe, Anlage.hat_eauto,
@@ -112,7 +116,7 @@ def _traegt(k: str, f: dict, a: A, d: Daten, aid: int, m) -> bool:
     if k == "pvw":
         return _pos(f["lw"]) and f["pvw"] is not None and f["pvw"] <= f["lw"]
     if k == "vb":
-        return _pos(f["le"]) and _pos(f["km"])
+        return _pos(f["vbl"]) and _pos(f["vbk"])
     if k == "ej":
         return _pos(f["lw"]) and _pos(f["lv"])
     raise KeyError(k)
@@ -135,7 +139,7 @@ def _wert(k: str, fs: list[dict], a: A, d: Daten, aid: int, monate) -> float | N
     if k == "pvw":
         return 100.0 * s("pvw") / s("lw")
     if k == "vb":
-        return 100.0 * s("le") / s("km")
+        return 100.0 * s("vbl") / s("vbk")
     if k == "ej":
         return s("lw") / s("lv")
     raise KeyError(k)

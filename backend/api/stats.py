@@ -247,7 +247,9 @@ async def get_regionen_statistiken(db: AsyncSession) -> list[RegionStatistik]:
         # „(3 Anlagen)" eine Aussage, die daneben gar nicht getroffen wird.
         wp_jaz_anzahl = int(wp_row[2] or 0) if avg_wp_jaz is not None else None
 
-        # Performance: E-Auto km + kWh zuhause geladen (gesamt − extern)
+        # Performance: E-Auto km + kWh zuhause geladen (gesamt − extern; seit
+        # 13.12.2026 der Wallbox-Wert, wo `core/mengen_plausibel.py` die
+        # Heimladung aus der Wallbox bildet — `eauto_heimladung_sql`)
         # N-832: die Heimladung eines unmöglichen Monats (Regel V) zählt im
         # Schnitt nicht; seine Kilometer bleiben.
         eauto_result = await db.execute(
