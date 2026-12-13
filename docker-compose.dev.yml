@@ -16,7 +16,6 @@ services:
         condition: service_healthy
     networks:
       - internal
-      - nginxproxymanager_default  # Für NPM-Zugriff
 
   db:
     image: postgres:16-alpine
@@ -42,5 +41,3 @@ volumes:
 networks:
   internal:
     driver: bridge
-  nginxproxymanager_default:
-    external: true

@@ -126,7 +126,15 @@ Diese Dateien werden dann vom FastAPI-Server ausgeliefert.
 1. Code pushen zu `main`
 2. GitHub Actions baut Docker-Image
 3. Image wird zu Docker Hub gepusht: `supernova1963/eedc-community:latest`
-4. In Portainer: Container "Recreate" mit "Pull latest image"
+4. In Portainer: Stacks → eedc-community → Reiter «Editor» → «Update the stack», im Rückfrage-Fenster
+   «Re-pull image and redeploy» → «Update»
+
+Nie der Container-Knopf «Recreate»: er übernimmt die MAC-Adresse des alten Containers als festen Wert;
+nach einem Neustart der VM kann die Datenbank diese Adresse zuerst bekommen, und die API startet nicht
+(so geschehen 11.12.2026).
+
+Der Stack-Name muss «eedc-community» bleiben: der Volume-Name `eedc-community_eedc_community_postgres`
+hängt am Projektnamen; unter anderem Namen legt Docker ein leeres Volume an.
 
 ### Build-Workflow
 
@@ -147,7 +155,7 @@ docker compose up -d
 
 ### Portainer Stack
 
-Umgebungsvariablen in Portainer setzen:
+Stack-Name `eedc-community`, Stack-Text = `docker-compose.yml`. Umgebungsvariablen in Portainer setzen:
 - `POSTGRES_PASSWORD`: Datenbank-Passwort
 - `SECRET_KEY`: Geheimer Schlüssel für Hashing
 
@@ -156,44 +164,63 @@ services:
   api:
     image: supernova1963/eedc-community:latest
     container_name: eedc-community-api
+    restart: unless-stopped
     environment:
       - DATABASE_URL=postgresql+asyncpg://eedc:${POSTGRES_PASSWORD}@db:5432/eedc_community
       - SECRET_KEY=${SECRET_KEY}
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-https://energy.raunet.eu}
+      - DZ_WETTERDIENST_ABRUF=${DZ_WETTERDIENST_ABRUF:-an}
     depends_on:
       db:
         condition: service_healthy
     networks:
-      - nginxproxymanager_default
-      - default
+      internal:
+        ipv4_address: 172.31.8.3
+      proxy: {}
+    ports:
+      - "192.168.1.3:8080:8080"
 
   db:
     image: postgres:16-alpine
     container_name: eedc-community-db
+    restart: unless-stopped
     environment:
       - POSTGRES_USER=eedc
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
       - POSTGRES_DB=eedc_community
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - eedc_community_postgres:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U eedc -d eedc_community"]
       interval: 5s
       timeout: 5s
       retries: 5
+    networks:
+      internal:
+        ipv4_address: 172.31.8.2
 
 volumes:
-  postgres_data:
+  eedc_community_postgres:
 
 networks:
-  nginxproxymanager_default:
+  internal:
+    name: eedc-community_intern
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.31.8.0/24
+          gateway: 172.31.8.1
+  proxy:
     external: true
 ```
 
-### Nginx Proxy Manager
+Feste Adressen für API und Datenbank, damit nach einem Neustart keine Adresse wandert.
 
-- Forward Hostname: `eedc-community-api`
-- Forward Port: `8080`
-- SSL: Let's Encrypt
+### Reverse-Proxy (Node64)
+
+Der Internet-Eingang ist der Reverse-Proxy Node64 (192.168.1.12); der Nginx Proxy Manager ist seit 20.11.2026
+gestoppt. Node64 leitet `energy.raunet.eu` und `eedc.raunet.eu` an `http://192.168.1.3:8080` und setzt
+`X-Forwarded-For` auf die echte Gegenstelle.
 
 ## Frontend-Modi
 

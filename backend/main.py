@@ -41,7 +41,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Proxy-Headers: X-Forwarded-For → request.client.host (hinter Nginx Proxy Manager)
+# Proxy-Headers: X-Forwarded-For → request.client.host (hinter dem Reverse-Proxy (Node64))
 app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=["*"])
 
 # CORS für Frontend

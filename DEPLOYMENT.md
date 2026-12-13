@@ -1,73 +1,44 @@
 # EEDC Community - Deployment via Portainer
 
-## Schritt 1: Dateien auf Docker-VM kopieren
+## Schritt 1: Image
 
-```bash
-# Von deinem lokalen Rechner:
-scp -r /home/gernot/claude/eedc-community gernot@192.168.1.3:/opt/
-```
+Das Image baut GitHub Actions bei jedem Push auf `main` (`.github/workflows/docker-publish.yml`) und legt es
+auf Docker Hub ab: `supernova1963/eedc-community:latest`. Auf der Docker-VM wird nichts gebaut.
 
-Oder falls du SSH-Zugang hast:
-```bash
-# Auf der Docker-VM:
-cd /opt
-git clone <repo-url> eedc-community
-```
-
-## Schritt 2: Frontend bauen
-
-```bash
-ssh gernot@192.168.1.3
-
-cd /opt/eedc-community/frontend
-npm install
-npm run build
-```
-
-Das Frontend wird nach `/opt/eedc-community/backend/static/` gebaut.
-
-## Schritt 3: Docker Image bauen
-
-```bash
-cd /opt/eedc-community
-docker build -t eedc-community-api:latest ./backend
-```
-
-Prüfen ob das Image erstellt wurde:
-```bash
-docker images | grep eedc-community
-```
-
-## Schritt 4: Stack in Portainer erstellen
+## Schritt 2: Stack in Portainer erstellen
 
 1. **Portainer öffnen**: https://192.168.1.3:9443
 
 2. **Stacks → Add stack**
 
-3. **Name**: `eedc-community`
+3. **Name**: `eedc-community` — der Name muss so bleiben: der Volume-Name
+   `eedc-community_eedc_community_postgres` hängt am Projektnamen; unter anderem Namen legt Docker ein
+   leeres Volume an.
 
 4. **Build method**: Web editor
 
-5. **Compose-Inhalt einfügen** (folgendes YAML in den Web-Editor kopieren):
+5. **Compose-Inhalt einfügen** (Inhalt von `docker-compose.yml`, ohne Kopf-Kommentar):
 
 ```yaml
-version: "3.8"
-
 services:
   api:
-    image: eedc-community-api:latest
+    image: supernova1963/eedc-community:latest
     container_name: eedc-community-api
     restart: unless-stopped
     environment:
       - DATABASE_URL=postgresql+asyncpg://eedc:${POSTGRES_PASSWORD}@db:5432/eedc_community
       - SECRET_KEY=${SECRET_KEY}
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-https://energy.raunet.eu}
+      - DZ_WETTERDIENST_ABRUF=${DZ_WETTERDIENST_ABRUF:-an}
     depends_on:
       db:
         condition: service_healthy
     networks:
-      - internal
-      - nginxproxymanager_default
+      internal:
+        ipv4_address: 172.31.8.3
+      proxy: {}
+    ports:
+      - "192.168.1.3:8080:8080"
 
   db:
     image: postgres:16-alpine
@@ -85,17 +56,26 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - internal
+      internal:
+        ipv4_address: 172.31.8.2
 
 volumes:
   eedc_community_postgres:
 
 networks:
   internal:
+    name: eedc-community_intern
     driver: bridge
-  nginxproxymanager_default:
+    ipam:
+      config:
+        - subnet: 172.31.8.0/24
+          gateway: 172.31.8.1
+  proxy:
     external: true
 ```
+
+   Feste Adressen für API und Datenbank, damit nach einem Neustart keine Adresse wandert. Das Netz `proxy`
+   ist einmalig von Hand angelegt (`docker network create proxy`).
 
 6. **Environment variables** (unten auf der Seite):
 
@@ -116,28 +96,13 @@ networks:
 
 7. **Deploy the stack** klicken
 
-## Schritt 5: Nginx Proxy Manager konfigurieren
+## Schritt 3: Reverse-Proxy (Node64)
 
-1. **NPM öffnen**: http://192.168.1.3:81
+Der Internet-Eingang ist der Reverse-Proxy Node64 (192.168.1.12); der Nginx Proxy Manager ist seit
+20.11.2026 gestoppt. Node64 leitet `energy.raunet.eu` und `eedc.raunet.eu` an `http://192.168.1.3:8080`
+(der veröffentlichte Port des Stacks) und setzt `X-Forwarded-For` auf die echte Gegenstelle.
 
-2. **Hosts → Proxy Hosts → Add Proxy Host**
-
-3. **Details Tab:**
-   - Domain Names: `energy.raunet.eu`
-   - Scheme: `http`
-   - Forward Hostname / IP: `eedc-community-api`
-   - Forward Port: `8080`
-   - ☑ Websockets Support
-
-4. **SSL Tab:**
-   - SSL Certificate: Request a new SSL Certificate
-   - ☑ Force SSL
-   - ☑ HTTP/2 Support
-   - Email: deine@email.de
-
-5. **Save**
-
-## Schritt 6: DNS konfigurieren
+## Schritt 4: DNS konfigurieren
 
 Bei deinem Domain-Provider einen A-Record erstellen:
 
@@ -145,7 +110,7 @@ Bei deinem Domain-Provider einen A-Record erstellen:
 energy.raunet.eu  →  <öffentliche IP deines Servers>
 ```
 
-## Schritt 7: Testen
+## Schritt 5: Testen
 
 ```bash
 # Health-Check
@@ -171,15 +136,14 @@ docker logs -f eedc-community-api
 
 ### Stack aktualisieren
 
-1. Neues Image bauen:
-   ```bash
-   cd /opt/eedc-community
-   git pull  # falls aus Git
-   cd frontend && npm run build && cd ..
-   docker build -t eedc-community-api:latest ./backend
-   ```
+1. Push auf `main`; GitHub Actions baut das neue Image.
 
-2. In Portainer: Stacks → eedc-community → **Redeploy**
+2. In Portainer: Stacks → eedc-community → Reiter «Editor» → **«Update the stack»**, im Rückfrage-Fenster
+   **«Re-pull image and redeploy»** → «Update».
+
+Nie der Container-Knopf «Recreate»: er übernimmt die MAC-Adresse des alten Containers als festen Wert;
+nach einem Neustart der VM kann die Datenbank diese Adresse zuerst bekommen, und die API startet nicht
+(so geschehen 11.12.2026).
 
 ### Datenbank-Backup
 

@@ -56,8 +56,13 @@ git commit -m "beschreibung"
 git push
 
 # 4. GitHub Actions baut automatisch Docker-Image
-# 5. In Portainer: Container "Recreate" mit "Pull latest image"
+# 5. In Portainer: Stacks → eedc-community → Reiter «Editor» → «Update the stack»,
+#    im Rückfrage-Fenster «Re-pull image and redeploy» → «Update»
 ```
+
+Nie der Container-Knopf «Recreate»: er übernimmt die MAC-Adresse des alten Containers als festen
+Wert; nach einem Neustart der VM kann die Datenbank diese Adresse zuerst bekommen, und die API startet
+nicht (so geschehen 11.12.2026).
 
 ### Wichtige Pfade
 
@@ -358,7 +363,7 @@ Diagrammfarben und der helle Modus sind unverändert. Jede Seite trägt das Vors
 | Problem | Lösung |
 |---------|--------|
 | Frontend-Änderungen nicht sichtbar | `cd frontend && npm run build` ausführen |
-| Container zeigt alte Version | Portainer: "Recreate" mit "Pull latest image" |
+| Container zeigt alte Version | Portainer: Stacks → eedc-community → Reiter «Editor» → «Update the stack», dort «Re-pull image and redeploy» → «Update» (nie den Container-Knopf «Recreate»: er übernimmt die MAC-Adresse als festen Wert, nach einem Neustart der VM startet die API dann womöglich nicht) |
 | Push rejected (workflow scope) | Workflow-Datei nicht ändern oder manuell auf GitHub |
 | API-Route gibt HTML zurück | Die Catch-all liefert Dateien nur aus `static/`, sonst die Seite (`index.html` mit Kopf «nicht gefunden»); unbekannte `/api/*`-Pfade bekommen ebenfalls HTML — Routen vorher prüfen |
 
@@ -424,11 +429,18 @@ EEDC Add-on umfassende Analysen ermöglicht (da dort alle Daten lokal vorliegen)
 
 ## Portainer/Docker Konfiguration
 
-**Container:** eedc-community-api
+**Stack:** eedc-community (Name nicht ändern: der Volume-Name `eedc-community_eedc_community_postgres` hängt am
+Projektnamen; unter anderem Namen legt Docker ein leeres Volume an). Stack-Text = `docker-compose.yml`.
+**Container:** eedc-community-api (172.31.8.3), eedc-community-db (172.31.8.2)
 **Image:** supernova1963/eedc-community:latest
-**Port:** 8080 (intern)
-**Netzwerk:** nginxproxymanager_default
+**Port:** 8080, veröffentlicht nur an `192.168.1.3:8080` (Ziel des Reverse-Proxys)
+**Netzwerke:** `eedc-community_intern` (Subnetz 172.31.8.0/24, feste Adressen, damit nach einem Neustart keine
+Adresse wandert) und `proxy` (external, von Hand angelegt)
+**Reverse-Proxy:** Node64 (192.168.1.12) leitet energy.raunet.eu und eedc.raunet.eu an `http://192.168.1.3:8080`
+und setzt `X-Forwarded-For` auf die echte Gegenstelle (der Nginx Proxy Manager ist seit 20.11.2026 gestoppt).
 
 **Umgebungsvariablen (in Portainer):**
 - `POSTGRES_PASSWORD`
 - `SECRET_KEY`
+- `ALLOWED_ORIGINS` (Vorgabe `https://energy.raunet.eu`)
+- `DZ_WETTERDIENST_ABRUF` (Vorgabe `an`; `aus` schaltet den täglichen Abruf des Deutschen Wetterdienstes ab)
