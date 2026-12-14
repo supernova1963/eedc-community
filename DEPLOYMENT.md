@@ -7,7 +7,7 @@ auf Docker Hub ab: `supernova1963/eedc-community:latest`. Auf der Docker-VM wird
 
 ## Schritt 2: Stack in Portainer erstellen
 
-1. **Portainer öffnen**: https://192.168.1.3:9443
+1. **Portainer öffnen**: https://192.168.40.3:9443
 
 2. **Stacks → Add stack**
 
@@ -38,7 +38,7 @@ services:
         ipv4_address: 172.31.8.3
       proxy: {}
     ports:
-      - "192.168.1.3:8080:8080"
+      - "192.168.40.3:8080:8080"
 
   db:
     image: postgres:16-alpine
@@ -99,7 +99,7 @@ networks:
 ## Schritt 3: Reverse-Proxy (Node64)
 
 Der Internet-Eingang ist der Reverse-Proxy Node64 (192.168.1.12); der Nginx Proxy Manager ist seit
-20.11.2026 gestoppt. Node64 leitet `energy.raunet.eu` und `eedc.raunet.eu` an `http://192.168.1.3:8080`
+20.11.2026 gestoppt. Node64 leitet `energy.raunet.eu` und `eedc.raunet.eu` an `http://192.168.40.3:8080`
 (der veröffentlichte Port des Stacks) und setzt `X-Forwarded-For` auf die echte Gegenstelle.
 
 ## Schritt 4: DNS konfigurieren

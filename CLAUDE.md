@@ -433,10 +433,10 @@ EEDC Add-on umfassende Analysen ermöglicht (da dort alle Daten lokal vorliegen)
 Projektnamen; unter anderem Namen legt Docker ein leeres Volume an). Stack-Text = `docker-compose.yml`.
 **Container:** eedc-community-api (172.31.8.3), eedc-community-db (172.31.8.2)
 **Image:** supernova1963/eedc-community:latest
-**Port:** 8080, veröffentlicht nur an `192.168.1.3:8080` (Ziel des Reverse-Proxys)
+**Port:** 8080, veröffentlicht nur an `192.168.40.3:8080` (Ziel des Reverse-Proxys)
 **Netzwerke:** `eedc-community_intern` (Subnetz 172.31.8.0/24, feste Adressen, damit nach einem Neustart keine
 Adresse wandert) und `proxy` (external, von Hand angelegt)
-**Reverse-Proxy:** Node64 (192.168.1.12) leitet energy.raunet.eu und eedc.raunet.eu an `http://192.168.1.3:8080`
+**Reverse-Proxy:** Node64 (192.168.1.12) leitet energy.raunet.eu und eedc.raunet.eu an `http://192.168.40.3:8080`
 und setzt `X-Forwarded-For` auf die echte Gegenstelle (der Nginx Proxy Manager ist seit 20.11.2026 gestoppt).
 
 **Umgebungsvariablen (in Portainer):**

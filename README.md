@@ -178,7 +178,7 @@ services:
         ipv4_address: 172.31.8.3
       proxy: {}
     ports:
-      - "192.168.1.3:8080:8080"
+      - "192.168.40.3:8080:8080"
 
   db:
     image: postgres:16-alpine
@@ -219,7 +219,7 @@ Feste Adressen für API und Datenbank, damit nach einem Neustart keine Adresse w
 ### Reverse-Proxy (Node64)
 
 Der Internet-Eingang ist der Reverse-Proxy Node64 (192.168.1.12); der Nginx Proxy Manager ist seit 20.11.2026
-gestoppt. Node64 leitet `energy.raunet.eu` und `eedc.raunet.eu` an `http://192.168.1.3:8080` und setzt
+gestoppt. Node64 leitet `energy.raunet.eu` und `eedc.raunet.eu` an `http://192.168.40.3:8080` und setzt
 `X-Forwarded-For` auf die echte Gegenstelle.
 
 ## Frontend-Modi
