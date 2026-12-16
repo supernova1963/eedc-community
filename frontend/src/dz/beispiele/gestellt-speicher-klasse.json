@@ -113,12 +113,12 @@
   },
   "zyklen": {
    "zeitraum": {
-    "wert": 103.8,
-    "mittelwert": 103.8,
+    "wert": 8.7,
+    "mittelwert": 8.7,
     "n": 14,
     "status": "ok",
-    "q1": 99.9,
-    "q3": 107.7
+    "q1": 8.3,
+    "q3": 9.0
    },
    "vorjahr": {
     "status": "unter_mindestgruppe"
@@ -137,6 +137,32 @@
    "status": "ok",
    "monate_gezaehlt": 12,
    "erster_monat": "2029-11"
+  },
+  "netzladung": {
+   "anteil": {
+    "wert": 35.7,
+    "n": 5,
+    "status": "ok",
+    "von": 14
+   },
+   "anteil_an_ladung": {
+    "zeitraum": {
+     "wert": 11.8,
+     "mittelwert": 13.5,
+     "n": 5,
+     "status": "ok",
+     "q1": 7.9,
+     "q3": 18.2
+    },
+    "vorjahr": {
+     "wert": 10.4,
+     "mittelwert": 12.6,
+     "n": 5,
+     "status": "ok",
+     "q1": 7.0,
+     "q3": 16.9
+    }
+   }
   }
  },
  "nach_kapazitaet": {
@@ -158,12 +184,12 @@
      "q3": 89.8
     },
     "zyklen": {
-     "wert": 103.8,
-     "mittelwert": 103.8,
+     "wert": 8.7,
+     "mittelwert": 8.7,
      "n": 2,
      "status": "ok",
-     "q1": 99.9,
-     "q3": 107.7
+     "q1": 8.3,
+     "q3": 9.0
     }
    },
    {
@@ -183,12 +209,12 @@
      "q3": 89.8
     },
     "zyklen": {
-     "wert": 103.8,
-     "mittelwert": 103.8,
+     "wert": 8.7,
+     "mittelwert": 8.7,
      "n": 3,
      "status": "ok",
-     "q1": 99.9,
-     "q3": 107.7
+     "q1": 8.3,
+     "q3": 9.0
     }
    },
    {
@@ -208,12 +234,12 @@
      "q3": 89.8
     },
     "zyklen": {
-     "wert": 103.8,
-     "mittelwert": 103.8,
+     "wert": 8.7,
+     "mittelwert": 8.7,
      "n": 5,
      "status": "ok",
-     "q1": 99.9,
-     "q3": 107.7
+     "q1": 8.3,
+     "q3": 9.0
     }
    },
    {
@@ -233,12 +259,12 @@
      "q3": 89.8
     },
     "zyklen": {
-     "wert": 103.8,
-     "mittelwert": 103.8,
+     "wert": 8.7,
+     "mittelwert": 8.7,
      "n": 4,
      "status": "ok",
-     "q1": 99.9,
-     "q3": 107.7
+     "q1": 8.3,
+     "q3": 9.0
     }
    }
   ],

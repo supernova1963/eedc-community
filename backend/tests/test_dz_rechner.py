@@ -3,7 +3,8 @@ Schritt A5.
 
 Dieselbe Testwelt wie ``test_dz_lage.py`` (SQLite im Speicher, ``_anlage`` und der Aufruf ``rufe`` von dort);
 alle Zahlen erfunden und rund. Geprüft wird, was ein Anwender sähe, je mit Gegenprobe im selben Test: gezählt wird an
-den Anlagen mit Ertrag im Zeitraum (bei «Gesamt» an den Stammdaten), die Gruppe trägt auch die Anlagen ohne Ertrag ·
+den Anlagen mit Ertrag in mindestens einem Monat des Zeitraums (Bau-Konzept §2 Regel 20, auch bei «Gesamt»), die Gruppe
+trägt auch die Anlagen ohne Ertrag ·
 Reihenfolge des Weglassens · Verbreiterung · fehlendes ``g`` · 422 · Block ``null`` bei ausgeschlossenem Bauteil ·
 Autarkie nur bei einem Monat · kein Schlüssel mit «max» oder «min» · die Zeilen gleich «Lage» und «Photovoltaik» bei
 gleicher Gruppe · Anteil-Zeile eines gewählten Merkmals entfällt · wählbare Werte (Schritt A6).
@@ -13,6 +14,7 @@ from __future__ import annotations
 import pytest
 
 import test_dz_lage
+from dz.antwort import UNTER
 from test_dz_lage import _anlage, _letzte_monate, _pruefe_form, _t
 
 #: Der Aufruf der Testwelt (Fixture aus ``test_dz_lage.py``).
@@ -73,10 +75,11 @@ async def test_gruppe_zaehlt_an_anlagen_mit_ertrag_und_verbreitert(db, rufe):
     assert [x["merkmal"] for x in a["gruppe"]["merkmale"]] == ["g", "r", "a", "sp", "wp", "ea"]
     # Gegenprobe: im Vormonat hat A3 Ertrag — drei zählen, nichts fällt weg.
     assert _gruppe((await rufe(f"?z={vor}{wahl}", "rechner")).json()) == ("10-15", False, [], 3, 3)
-    # «Gesamt» zählt an den Stammdaten (drei Anlagen): nichts fällt weg, keine Zahl «mit Daten».
-    assert _gruppe((await rufe(f"?z=gesamt{wahl}", "rechner")).json()) == ("10-15", False, [], 3, None)
-    # «12 Monate»: nur Anlagen mit jedem Monat — A3 nicht.
-    assert _gruppe((await rufe(f"?z=12m{wahl}", "rechner")).json()) == ("10-15", False, ["r"], 6, 5)
+    # Regel 20 (Gernot 16.12.2026): über mehrere Monate zählt jede Anlage mit Ertrag in mindestens einem Monat — bei
+    # «12 Monate» auch A3 (elf Monate; vor Regel 20 fiel sie heraus und die Region fiel weg), bei «Gesamt» ebenso über
+    # die Monate statt an den Stammdaten, mit der Zahl «mit Daten».
+    assert _gruppe((await rufe(f"?z=gesamt{wahl}", "rechner")).json()) == ("10-15", False, [], 3, 3)
+    assert _gruppe((await rufe(f"?z=12m{wahl}", "rechner")).json()) == ("10-15", False, [], 3, 3)
 
     # Reihenfolge des Weglassens: Region → Ausrichtung → E-Auto → Wärmepumpe → Speicher. «übrige» (BY, SL) mit Speicher
     # bis 10 kWh, Wärmepumpe und E-Auto gibt es nicht: Region, E-Auto, Wärmepumpe fallen; Speicher bleibt.
@@ -91,9 +94,9 @@ async def test_gruppe_zaehlt_an_anlagen_mit_ertrag_und_verbreitert(db, rufe):
     k = c["gruppe"]["groessenklasse"]
     assert (k["name"], k["status"]) == ("über 10 kWp", "zusammengelegt")
     assert next(x for x in c["gruppe"]["merkmale"] if x["merkmal"] == "g")["gewaehlt"]["schluessel"] == "ueber-15"
-    # Gegenprobe: im Vormonat zählen drei — keine Verbreiterung; bei «Gesamt» ebenso (Stammdaten).
+    # Gegenprobe: im Vormonat zählen drei — keine Verbreiterung; bei «Gesamt» ebenso (jede mit Ertrag in einem Monat).
     assert _gruppe((await rufe(f"?z={vor}&g=ueber-15&a=süd", "rechner")).json()) == ("ueber-15", False, [], 3, 3)
-    assert _gruppe((await rufe("?z=gesamt&g=ueber-15", "rechner")).json()) == ("ueber-15", False, [], 3, None)
+    assert _gruppe((await rufe("?z=gesamt&g=ueber-15", "rechner")).json()) == ("ueber-15", False, [], 3, 3)
     for antwort in (a, b, c):
         assert _pruefe_form(antwort) > 20   # Antwortform: Mindestgruppe, Quartile, Durchschnitt, kein «max»/«min»
 
@@ -152,15 +155,24 @@ async def test_vorgabe_422_bauteile_und_autarkie(db, rufe):
     assert _gruppe(weg)[2] == ["r", "ea"]
     assert "anteil_eauto" in weg["leistung"]["emobilitaet"] and "anteil" not in weg["leistung"]["speicher"]
 
-    # Autarkie und Eigenverbrauch nur bei einem Monat; Ertrag je kWp bei «Gesamt» ohne Wert (Regel 13, 11).
+    # Autarkie und Eigenverbrauch: bei einem Monat die gesendeten Prozentwerte (Regel 13), über mehrere Monate aus den
+    # kWh (Regel 21, Gernot 16.12.2026) — die Gruppe der Vorgabe sendet keine kWh: kein Wert; die Gruppe «bis 10 kWp»
+    # mit den fünf Anlagen, die kWh senden: Autarkie 100 ÷ (100 + 300) = 25 %, Eigenverbrauch 100 ÷ 100 = 100 %,
+    # obwohl sie 50 und 70 % senden. Ertrag je kWp über mehrere Monate als Mittel je Monat (Regel 20), auch bei «Gesamt».
     monat = (await rufe(f"?z={_t(m[-2])}", "rechner")).json()["leistung"]
     assert monat["autarkie_prozent"]["wert"] == 50.0 and monat["eigenverbrauch_prozent"]["n"] == 7
     for z in ("12m", str(m[-2][0]), "gesamt"):
         mehr = (await rufe(f"?z={z}", "rechner")).json()
-        assert mehr["leistung"]["autarkie_prozent"] is None and mehr["leistung"]["eigenverbrauch_prozent"] is None, z
+        assert mehr["leistung"]["autarkie_prozent"] == dict(UNTER), z
+        assert mehr["leistung"]["eigenverbrauch_prozent"] == dict(UNTER), z
         assert _pruefe_form(mehr) > 10
-    assert (await rufe("?z=gesamt", "rechner")).json()["leistung"]["ertrag_je_kwp"] is None
-    assert (await rufe("?z=12m", "rechner")).json()["leistung"]["ertrag_je_kwp"]["n"] == 6   # ohne A3
+        klein = (await rufe(f"?z={z}&g=bis-10", "rechner")).json()["leistung"]
+        assert klein["autarkie_prozent"] == {"wert": 25.0, "mittelwert": 25.0, "n": 5, "status": "ok", "q1": 25.0,
+                                             "q3": 25.0}, z
+        assert (klein["eigenverbrauch_prozent"]["wert"], klein["eigenverbrauch_prozent"]["n"]) == (100.0, 5), z
+    sieben = {"wert": 8, "mittelwert": 8, "n": 7, "status": "ok", "q1": 8, "q3": 8}   # 100 kWh ÷ 12 kWp je Monat
+    assert (await rufe("?z=gesamt", "rechner")).json()["leistung"]["ertrag_je_kwp"] == sieben
+    assert (await rufe("?z=12m", "rechner")).json()["leistung"]["ertrag_je_kwp"] == sieben   # mit A3 (vorher 6)
     # Jahresgang: Ertrag je kWp und Autarkie je Monat des Jahres bis zum jüngsten Monat der Seite.
     jg = a["jahresgang"]
     assert jg["jahr"] == m[-1][0] and jg["ertrag_je_kwp"][-1]["monat"] == _t(m[-1])

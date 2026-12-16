@@ -3,8 +3,9 @@ gerufen aus ``python -m tools.dz_nachmessung dz``.
 
 **Zwei eigene Wege.** Die Reihe kommt aus den Rohdateien des Wetterdienstes (:data:`ORDNER`), gelesen mit einem eigenen
 Leser und einer eigenen Zuordnung Region → Spalte (bewusst nicht aus ``dz/wetterdienst.py``); Mittel 1991–2020, Prozent
-(Σ ÷ Σ) und Abweichung rechnet dieses Modul selbst. Alles aus Anlagen (Ertrag gegen Soll je Monat und je Land, Regel 11 im
-Teil «Jahr», aufgelaufener Ertrag und Soll, Jahres-Soll, Hochrechnung) kommt aus eigenem SQL an der Kopie
+(Σ ÷ Σ) und Abweichung rechnet dieses Modul selbst. Alles aus Anlagen (Ertrag gegen Soll je Monat und je Land, im Teil
+«Jahr» die Anlagen je Monat, aufgelaufener Ertrag und Soll als laufende Summe der Monats-Mediane, Jahres-Soll,
+Hochrechnung — Gernot 16.12.2026) kommt aus eigenem SQL an der Kopie
 (``dz_nachmessung_seiten.laden`` und ``anlagen.soll_jahr_kwh``) und eigener Rechnung; die Liste der Regionen aus einer
 eigenen Zählung. Fehlen die zwei Tabellen in der Kopie oder die Rohdateien, ist das ein Fehler mit dem Befehl — nichts
 wird übersprungen.
@@ -194,6 +195,16 @@ class Eigen:
             return None
         return 100 * sum(t[0] for t in teile) / sum(t[1] for t in teile)
 
+    def traegt(self, aid: int, m) -> bool:
+        """Die Zeile des Monats trägt Ertrag und Soll (Soll über null) — eigene Fassung, nicht aus ``dz/seite.py``."""
+        t = self.d.monate.get((aid, m))
+        return t is not None and t[0] is not None and t[1] is not None and t[1] > 0
+
+    def quote_ueber_monate(self, aid: int, monate) -> float | None:
+        """Bau-Konzept §2 Regel 20: Σ Ertrag ÷ Σ Soll über die Monate der Anlage, die beides tragen."""
+        teile = [self.d.monate[(aid, m)] for m in monate if self.traegt(aid, m)]
+        return 100 * sum(t[0] for t in teile) / sum(t[1] for t in teile) if teile else None
+
     def quoten(self, ids, monate) -> list[float]:
         return [q for aid in ids if (q := self.quote(aid, monate)) is not None]
 
@@ -305,6 +316,11 @@ def _laender_pruefen(d: dict, r, e: Eigen, roh: Roh, fehler: list[str], zahl: di
 
 
 def _jahr_pruefen(d: dict, jahr: int, spalte, ids, e: Eigen, roh: Roh, fehler: list[str], zahl: dict) -> None:
+    """Teil «Jahr» (Gernot 16.12.2026): je Monat die Anlagen, deren Zeile Ertrag und Soll trägt; Punkt = laufende Summe der
+    ungerundeten Monats-Mediane, einmal gerundet, n = Anlagen des Monats, ab einem Monat unter der Mindestgruppe kein Wert;
+    Hochrechnung = letzter Punkt Ertrag + (Median Jahres-Soll − letzter Punkt Soll), sonst kein Wert."""
+    from dz.gruppen import MINDESTGRUPPE, STATUS_UNTER
+
     j = d["jahr"]
     ende = e.ende_des_jahres(jahr)
     if ende is None:
@@ -312,40 +328,59 @@ def _jahr_pruefen(d: dict, jahr: int, spalte, ids, e: Eigen, roh: Roh, fehler: l
             fehler.append(f"jahr {jahr}: Teil «Jahr» nach dem Ende")
         return
     monate = _monate((jahr, 1), ende)
-    voll = [aid for aid in ids if e.d.anlagen[aid].kwp > 0 and e.quote(aid, monate) is not None]   # Regel 11
-    zahl["anlagen"] += vergleich(len(voll), j["anlagen"], "jahr.anlagen", fehler)
+    kandidaten = [aid for aid in ids if e.d.anlagen[aid].kwp > 0]
+    je_monat = {m: [aid for aid in kandidaten if e.traegt(aid, m)] for m in monate}
+    mit = [aid for aid in kandidaten if any(aid in je_monat[m] for m in monate)]
+    zahl["anlagen"] += vergleich(len(mit), j["anlagen"], "jahr.anlagen", fehler)
     if (j["von"], j["bis"]) != (text(monate[0]), text(monate[-1])):
         fehler.append(f"jahr: {j['von']}–{j['bis']} gegen {text(monate[0])}–{text(monate[-1])}")
     if len(j["aufgelaufen"]) != len(monate):
         fehler.append("jahr.aufgelaufen: Zahl der Monate")
         return
-    kwp = {aid: e.d.anlagen[aid].kwp for aid in voll}
-    for k, (m, a) in enumerate(zip(monate, j["aufgelaufen"])):
-        ertrag = [sum(e.d.monate[(aid, x)][0] for x in monate[:k + 1]) / kwp[aid] for aid in voll]
-        soll = [sum(e.d.monate[(aid, x)][1] for x in monate[:k + 1]) / kwp[aid] for aid in voll]
-        zahl["anlagen"] += lage_pruefen(a["ertrag_je_kwp"], ertrag, 0, f"jahr.aufgelaufen.{text(m)}.ertrag", fehler)
-        zahl["anlagen"] += lage_pruefen(a["soll_je_kwp"], soll, 0, f"jahr.aufgelaufen.{text(m)}.soll", fehler)
-    zahl["anlagen"] += lage_pruefen(j["ertrag_gegen_soll"], e.quoten(voll, monate), STELLEN_QUOTE, "jahr.egs", fehler,
-                                    genau=True)
-    sj = [e.soll_jahr[aid] / kwp[aid] for aid in voll if e.soll_jahr.get(aid) and e.soll_jahr[aid] > 0]
+    kwp = {aid: e.d.anlagen[aid].kwp for aid in mit}
+    se = ss = 0.0
+    luecke = False
+    for m, a in zip(monate, j["aufgelaufen"]):
+        anl = je_monat[m]
+        luecke = luecke or len(anl) < MINDESTGRUPPE
+        for teil, i in (("ertrag_je_kwp", 0), ("soll_je_kwp", 1)):
+            ist = a[teil]
+            pfad = f"jahr.aufgelaufen.{text(m)}.{teil}"
+            if luecke:
+                if ist != {"status": STATUS_UNTER}:
+                    fehler.append(f"{pfad}: erwartet unter_mindestgruppe (Monat ohne Mindestgruppe bis hier)")
+                zahl["anlagen"] += 1
+                continue
+            summe = (se if i == 0 else ss) + statistics.median(e.d.monate[(aid, m)][i] / kwp[aid] for aid in anl)
+            if i == 0:
+                se = summe
+            else:
+                ss = summe
+            if set(ist) != {"wert", "n", "status"} or ist["n"] != len(anl) or not gleich_gerundet(ist["wert"], summe, 0):
+                fehler.append(f"{pfad}: Punkt weicht von der laufenden Summe der Monats-Mediane ab")
+            zahl["anlagen"] += 1
+    zahl["anlagen"] += lage_pruefen(j["ertrag_gegen_soll"],
+                                    [q for aid in mit if (q := e.quote_ueber_monate(aid, monate)) is not None],
+                                    STELLEN_QUOTE, "jahr.egs", fehler, genau=True)
+    sj = [e.soll_jahr[aid] / kwp[aid] for aid in mit if e.soll_jahr.get(aid) and e.soll_jahr[aid] > 0]
     zahl["anlagen"] += lage_pruefen(j["soll_jahr_je_kwp"], sj, 0, "jahr.soll_jahr", fehler)
     laufend = jahr == e.ende[0] and e.ende[1] < 12
     if not laufend:
         if j["hochrechnung"] is not None:
             fehler.append(f"jahr {jahr}: Hochrechnung in einem abgeschlossenen Jahr")
     else:
-        werte = []
-        for aid in voll:
-            sj_ = e.soll_jahr.get(aid)
-            se = sum(e.d.monate[(aid, x)][0] for x in monate)
-            ss = sum(e.d.monate[(aid, x)][1] for x in monate)
-            if sj_ is not None and sj_ > 0 and sj_ - ss >= 0:
-                werte.append((se + sj_ - ss) / kwp[aid])
         h = j["hochrechnung"]
         if h is None or h.get("abgeleitet") is not True:
             fehler.append(f"jahr {jahr}: Hochrechnung fehlt oder ist nicht als abgeleitet gekennzeichnet")
         else:
-            zahl["anlagen"] += lage_pruefen(h["lage"], werte, 0, "jahr.hochrechnung", fehler)
+            rest = statistics.median(sj) - ss if sj else None
+            if luecke or len(sj) < MINDESTGRUPPE or rest is None or rest < 0:
+                if h["lage"] != {"status": STATUS_UNTER}:
+                    fehler.append(f"jahr {jahr}: Hochrechnung erwartet ohne Wert")
+            elif (set(h["lage"]) != {"wert", "n", "status"} or h["lage"]["n"] != len(sj)
+                  or not gleich_gerundet(h["lage"]["wert"], se + rest, 0)):
+                fehler.append(f"jahr {jahr}: Hochrechnung weicht von der eigenen Rechnung ab")
+            zahl["anlagen"] += 1
     zahl["reihe"] += sonne_pruefen(j["sonnenschein"], roh.sonne_ueber(spalte, monate), "jahr.sonnenschein", fehler,
                                    monate=True)
 
@@ -518,7 +553,8 @@ def _gegenproben(antworten: dict, lage: dict, pv: dict, e: Eigen, roh: Roh, opt:
           lambda k: k["sonne_und_ertrag"].__setitem__("gemeinsam", False))
     probe("Spalte «Ertrag gegen Soll» je Land", vorgabe, None, lambda k: _n_plus(
         next(z["ertrag_gegen_soll"] for z in k["laender"]["zeilen"] if "n" in z["ertrag_gegen_soll"])))
-    probe("Regel 11 im Teil «Jahr»", vorgabe, None, lambda k: _n_plus(k["jahr"]["anlagen"]))
+    probe("Teil «Jahr»: Anlagen mit mindestens einem Monat", vorgabe, None, lambda k: _n_plus(k["jahr"]["anlagen"]))
+    probe("Teil «Jahr»: Anlagen eines Monats", vorgabe, None, lambda k: _n_plus(k["jahr"]["aufgelaufen"][0]["ertrag_je_kwp"]))
     probe("aufgelaufener Ertrag", vorgabe, None, lambda k: _wert_plus(k["jahr"]["aufgelaufen"][-1]["ertrag_je_kwp"], 5))
     probe("aufgelaufenes Soll", vorgabe, None, lambda k: _wert_plus(k["jahr"]["aufgelaufen"][-1]["soll_je_kwp"], 5))
     probe("Jahres-Soll", vorgabe, None, lambda k: _wert_plus(k["jahr"]["soll_jahr_je_kwp"], 5))

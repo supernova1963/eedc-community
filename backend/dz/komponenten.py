@@ -3,12 +3,13 @@
 (:func:`kurzkarten`) rufen dieselben Funktionen; es gibt keine zweite Rechnung.
 
 **Wann ein Monat eine Kennzahl trägt** steht je Kennzahl einmal (``traegt`` an :class:`Kennzahl`). **Wert je Anlage im
-Zeitraum** (Bau-Konzept §2 Regel 11, Gernot 10.12.2026 «Nur vollständige»): bei einem Monat der Wert der Monatszeile;
-über mehrere Monate nur Anlagen, bei denen **jeder** Monat die Kennzahl trägt — Mengen als Summe, Quoten als Summe des
-Zählers ÷ Summe des Nenners (kein Mittel der Monatsquoten), Vollzyklen als Summe der Entladung ÷ Kapazität; nichts
-hochgerechnet. Bei ``gesamt`` gibt es keinen Wert je Anlage (``None``). Das Band des Speicher-Wirkungsgrads
-(``api/components.py``) gilt dem Wert je Anlage im Zeitraum: ein Wert außerhalb zählt nicht (ausgelassen, nicht
-begrenzt).
+Zeitraum** (Bau-Konzept §2 Regel 20, Gernot 16.12.2026 «Empfehlung: B»): jede Anlage zählt mit den
+Monaten des Zeitraums, die die Kennzahl tragen, mindestens einem — auch bei ``gesamt``. Die Art des Werts steht an der
+Kennzahl (``art``): eine **Quote** ist Summe des Zählers ÷ Summe des Nenners dieser Monate (kein Mittel der
+Monatsquoten), eine **Menge** das Mittel je Monat über diese Monate (``kennzahlen.mittel_je_monat``; Vollzyklen:
+Entladung ÷ Kapazität je Monat, gemittelt). Nichts wird hochgerechnet. Bei einem Monat ist das der Wert der Monatszeile.
+Das Band des Speicher-Wirkungsgrads (``api/components.py``) gilt dem Wert je Anlage im Zeitraum: ein Wert außerhalb
+zählt nicht (ausgelassen, nicht begrenzt).
 
 Die Formeln stehen in ``kennzahlen.py``, die Arbeitszahl nur in ``core/wp_jaz.py``, die Regeln W und V nur in
 ``core/mengen_plausibel.py`` (angewandt beim Laden, ``bestand.py``). Jede Lage läuft über ``antwort.verteilung``,
@@ -24,21 +25,29 @@ from api.components import WIRKUNGSGRAD_MAX_PROZENT, WIRKUNGSGRAD_MIN_PROZENT
 from core.wp_jaz import anlage_zaehlt_zeile, jaz_aus_zeilen
 from dz import antwort, gruppen
 from dz.bestand import AnlageZeile, Bestand, Monat, MonatsZeile
-from dz.filter import ART_GESAMT, Optionen, Zeitraum
+from dz.filter import Optionen, Zeitraum
 from dz.kennzahlen import (
-    energie_je_ladevorgang, mittel_je_monat, prozent_von, verbrauch_je_100km, vollzyklen,
+    autarkie, eigenverbrauchsquote, energie_je_ladevorgang, mittel_je_monat, prozent_von, verbrauch_je_100km, vollzyklen,
 )
 from dz.seite import monat_str
 
 
+#: Art des Werts je Anlage über mehrere Monate (Bau-Konzept §2 Regel 20): Quote = Σ Zähler ÷ Σ Nenner der tragenden
+#: Monate, Menge = Mittel je Monat über die tragenden Monate.
+QUOTE, MENGE = "quote", "menge"
+
+
 @dataclass(frozen=True)
 class Kennzahl:
-    """Eine Kennzahl je Anlage: wann ein Monat sie trägt, ihr Wert aus den tragenden Monaten, Stellen der Antwort."""
+    """Eine Kennzahl je Anlage: wann ein Monat sie trägt, ihr Wert aus den tragenden Monaten, ihre Art (``QUOTE`` oder
+    ``MENGE``), Stellen der Antwort."""
 
     name: str
     traegt: Callable[[MonatsZeile, AnlageZeile], bool]
-    #: Wert aus Monaten, die alle die Kennzahl tragen (``None``: nicht bildbar).
+    #: Wert aus Monaten, die alle die Kennzahl tragen (``None``: nicht bildbar) — bei einer Quote Σ ÷ Σ, bei einer Menge
+    #: die Menge eines Monats (das Mittel bildet :func:`wert_je_anlage`).
     wert: Callable[[Sequence[MonatsZeile], AnlageZeile], float | None]
+    art: str
     stellen: int
     #: Band (einschließlich) für den Wert je Anlage im Zeitraum; außerhalb zählt er nicht.
     band: tuple[float, float] | None = None
@@ -68,10 +77,10 @@ def _zyklen_traegt(z: MonatsZeile, a: AnlageZeile) -> bool:
 WIRKUNGSGRAD = Kennzahl(
     "wirkungsgrad", _wirkungsgrad_traegt,
     lambda zs, _a: prozent_von(sum(z.speicher_entladung_kwh for z in zs), sum(z.speicher_ladung_kwh for z in zs)),
-    stellen=1, band=(WIRKUNGSGRAD_MIN_PROZENT, WIRKUNGSGRAD_MAX_PROZENT))
+    art=QUOTE, stellen=1, band=(WIRKUNGSGRAD_MIN_PROZENT, WIRKUNGSGRAD_MAX_PROZENT))
 VOLLZYKLEN = Kennzahl(
     "zyklen", _zyklen_traegt,
-    lambda zs, a: vollzyklen(sum(z.speicher_entladung_kwh for z in zs), a.speicher_kwh), stellen=1)
+    lambda zs, a: vollzyklen(sum(z.speicher_entladung_kwh for z in zs), a.speicher_kwh), art=MENGE, stellen=1)
 
 
 # ── Wärmepumpe ───────────────────────────────────────────────────────────────────────────────────
@@ -84,9 +93,11 @@ def _arbeitszahl_traegt(z: MonatsZeile, a: AnlageZeile) -> bool:
 
 
 ARBEITSZAHL = Kennzahl("arbeitszahl", _arbeitszahl_traegt, lambda zs, _a: jaz_aus_zeilen([z.wp_jaz for z in zs]),
-                       stellen=2)
-WP_STROM = Kennzahl("strom_kwh", lambda z, _a: z.wp_strom_kwh is not None, _summe("wp_strom_kwh"), stellen=0)
-WP_WAERME = Kennzahl("waerme_kwh", lambda z, _a: z.wp_waerme_kwh is not None, _summe("wp_waerme_kwh"), stellen=0)
+                       art=QUOTE, stellen=2)
+WP_STROM = Kennzahl("strom_kwh", lambda z, _a: z.wp_strom_kwh is not None, _summe("wp_strom_kwh"), art=MENGE,
+                    stellen=0)
+WP_WAERME = Kennzahl("waerme_kwh", lambda z, _a: z.wp_waerme_kwh is not None, _summe("wp_waerme_kwh"), art=MENGE,
+                     stellen=0)
 
 
 # ── E-Mobilität ──────────────────────────────────────────────────────────────────────────────────
@@ -120,17 +131,18 @@ def _pv_anteil_wallbox_traegt(z: MonatsZeile, a: AnlageZeile) -> bool:
         and z.wallbox_ladung_pv_kwh <= z.wallbox_ladung_kwh
 
 
-KM = Kennzahl("km", _km_traegt, _summe("eauto_km"), stellen=0)
-LADUNG_EAUTO = Kennzahl("ladung_eauto_kwh", _ladung_eauto_traegt, _summe("eauto_ladung_kwh"), stellen=0)
-LADUNG_WALLBOX = Kennzahl("ladung_wallbox_kwh", _ladung_wallbox_traegt, _summe("wallbox_ladung_kwh"), stellen=0)
+KM = Kennzahl("km", _km_traegt, _summe("eauto_km"), art=MENGE, stellen=0)
+LADUNG_EAUTO = Kennzahl("ladung_eauto_kwh", _ladung_eauto_traegt, _summe("eauto_ladung_kwh"), art=MENGE, stellen=0)
+LADUNG_WALLBOX = Kennzahl("ladung_wallbox_kwh", _ladung_wallbox_traegt, _summe("wallbox_ladung_kwh"), art=MENGE,
+                          stellen=0)
 PV_ANTEIL_EAUTO = Kennzahl(
     "pv_anteil_eauto", _pv_anteil_eauto_traegt,
     lambda zs, _a: prozent_von(sum(z.eauto_ladung_pv_kwh for z in zs), sum(z.eauto_ladung_kwh for z in zs)),
-    stellen=1)
+    art=QUOTE, stellen=1)
 PV_ANTEIL_WALLBOX = Kennzahl(
     "pv_anteil_wallbox", _pv_anteil_wallbox_traegt,
     lambda zs, _a: prozent_von(sum(z.wallbox_ladung_pv_kwh for z in zs), sum(z.wallbox_ladung_kwh for z in zs)),
-    stellen=1)
+    art=QUOTE, stellen=1)
 def _verbrauch_traegt(z: MonatsZeile, _a: AnlageZeile) -> bool:
     """Zähler und Kilometer über null — beide ``None``, wo die Zeile für den Verbrauch nicht zählt (Regel V, Regel 2;
     gebildet nur in ``core/mengen_plausibel.eauto_verbrauch_*_zeile``)."""
@@ -140,27 +152,89 @@ def _verbrauch_traegt(z: MonatsZeile, _a: AnlageZeile) -> bool:
 VERBRAUCH = Kennzahl(
     "verbrauch_je_100km", _verbrauch_traegt,
     lambda zs, _a: verbrauch_je_100km(sum(z.eauto_verbrauch_kwh for z in zs), sum(z.eauto_verbrauch_km for z in zs)),
-    stellen=1)
-LADEVORGAENGE = Kennzahl("ladevorgaenge", _ladevorgaenge_traegt, _summe("wallbox_ladevorgaenge"), stellen=0)
+    art=QUOTE, stellen=1)
+LADEVORGAENGE = Kennzahl("ladevorgaenge", _ladevorgaenge_traegt, _summe("wallbox_ladevorgaenge"), art=MENGE, stellen=0)
 ENERGIE_JE_LADEVORGANG = Kennzahl(
     "energie_je_ladevorgang_kwh", lambda z, a: _ladung_wallbox_traegt(z, a) and _ladevorgaenge_traegt(z, a),
     lambda zs, _a: energie_je_ladevorgang(sum(z.wallbox_ladung_kwh for z in zs),
                                           sum(z.wallbox_ladevorgaenge for z in zs)),
-    stellen=1)
+    art=QUOTE, stellen=1)
+
+
+# ── Autarkie und Eigenverbrauch über mehrere Monate (Bau-Konzept §2 Regel 21) ──────────────────────────────────
+# Aus den gesendeten kWh, je Anlage als Quote über die tragenden Monate (Regel 20). Der gesendete Prozentwert spielt
+# dafür keine Rolle (Entscheid Gernot 16.12.2026: keine Prüfung gegen ihn); der einzelne Monat zeigt ihn weiter
+# (``seite.monatszahl``, Regel 13).
+
+
+def _autarkie_traegt(z: MonatsZeile, _a: AnlageZeile) -> bool:
+    """Eigenverbrauch und Netzbezug vorhanden, ihre Summe über null."""
+    return z.eigenverbrauch_kwh is not None and z.netzbezug_kwh is not None \
+        and z.eigenverbrauch_kwh + z.netzbezug_kwh > 0
+
+
+def _eigenverbrauch_traegt(z: MonatsZeile, _a: AnlageZeile) -> bool:
+    """Eigenverbrauch vorhanden, Ertrag über null."""
+    return z.eigenverbrauch_kwh is not None and _ueber_null(z.ertrag_kwh)
+
+
+AUTARKIE = Kennzahl(
+    "autarkie_prozent", _autarkie_traegt,
+    lambda zs, _a: autarkie(sum(z.eigenverbrauch_kwh for z in zs), sum(z.netzbezug_kwh for z in zs)),
+    art=QUOTE, stellen=1)
+EIGENVERBRAUCH = Kennzahl(
+    "eigenverbrauch_prozent", _eigenverbrauch_traegt,
+    lambda zs, _a: eigenverbrauchsquote(sum(z.eigenverbrauch_kwh for z in zs), sum(z.ertrag_kwh for z in zs)),
+    art=QUOTE, stellen=1)
+
+
+# ── Netzladung des Speichers (Bau-Konzept §2 Regel 22) ──────────────────────────────────────────────────────────
+# Der Client sendet das Feld nur über null; ein fehlendes Feld heißt «keine Netzladung oder kein Zähler» — deshalb nur
+# die Monate mit Netzladung. Kein Ausschluss, kein Band, kein Deckel (Entscheid Gernot 16.12.2026): eine Netzladung
+# über der Ladung zählt mit, die Quote darf über 100 % liegen.
+
+
+def _netzladung_traegt(z: MonatsZeile, _a: AnlageZeile) -> bool:
+    """Netzladung über null."""
+    return _ueber_null(z.speicher_ladung_netz_kwh)
+
+
+def _netzladung_anteil(zs: Sequence[MonatsZeile], _a: AnlageZeile) -> float | None:
+    """Σ Netzladung ÷ Σ Ladung der Monate mit Netzladung; fehlt die Ladung dieser Monate oder ist ihre Summe 0,
+    ``None`` (durch 0 wird nicht geteilt). Eine fehlende Ladung eines Monats zählt wie in SQL ``sum`` nicht mit."""
+    ladung = [z.speicher_ladung_kwh for z in zs if z.speicher_ladung_kwh is not None]
+    if not ladung or sum(ladung) <= 0:
+        return None
+    return prozent_von(sum(z.speicher_ladung_netz_kwh for z in zs), sum(ladung))
+
+
+NETZLADUNG_ANTEIL = Kennzahl("netzladung_anteil_an_ladung", _netzladung_traegt, _netzladung_anteil, art=QUOTE,
+                             stellen=1)
+
+
+def anlagen_mit_netzladung(bestand: Bestand, ids: Iterable[int], monate: Sequence[Monat]) -> int:
+    """Anlagen mit mindestens einem Monat Netzladung über null in ``monate`` (Zeile «Anlagen mit Netzladung»)."""
+    return sum(1 for aid in ids
+               if any(m in bestand.je_anlage.get(aid, {}) and _netzladung_traegt(bestand.je_anlage[aid][m], None)
+                      for m in monate))
 
 
 # ── Wert je Anlage, Lage, Jahresgang, Summe ──────────────────────────────────────────────────────
 
 
 def wert_je_anlage(bestand: Bestand, k: Kennzahl, aid: int, monate: Sequence[Monat]) -> float | None:
-    """Der Wert einer Anlage über ``monate`` — nur, wenn jeder Monat die Kennzahl trägt (ohne Band)."""
+    """Der Wert einer Anlage über ``monate`` (ohne Band) nach Bau-Konzept §2 Regel 20: aus den Monaten, die die Kennzahl
+    tragen (mindestens einem) — eine Quote als Σ ÷ Σ über sie, eine Menge als Mittel je Monat über sie."""
     if not monate:
         return None
     anlage = bestand.anlagen[aid]
     zeilen = bestand.je_anlage.get(aid, {})
-    if not all(m in zeilen and k.traegt(zeilen[m], anlage) for m in monate):
+    tragend = [zeilen[m] for m in monate if m in zeilen and k.traegt(zeilen[m], anlage)]
+    if not tragend:
         return None
-    return k.wert([zeilen[m] for m in monate], anlage)
+    if k.art == MENGE:
+        return mittel_je_monat([k.wert([z], anlage) for z in tragend])
+    return k.wert(tragend, anlage)
 
 
 def im_band(k: Kennzahl, wert: float) -> bool:
@@ -187,15 +261,17 @@ def verteilung(bestand: Bestand, k: Kennzahl, ids: Iterable[int], monate: Sequen
 
 
 def lage_im_zeitraum(bestand: Bestand, k: Kennzahl, ids: Sequence[int], zr: Zeitraum) -> dict | None:
-    """``zeitraum`` und ``vorjahr`` (Median, Durchschnitt, Quartile ab ``QUARTILE_AB``, Anlagenzahl); bei ``gesamt`` ``None``."""
-    if zr.art == ART_GESAMT or not zr.monate:
+    """``zeitraum`` und ``vorjahr`` (Median, Durchschnitt, Quartile ab ``QUARTILE_AB``, Anlagenzahl) für jeden Zeitraum
+    (Regel 20, auch ``gesamt``); ``vorjahr`` ist bei ``gesamt`` ``None`` (es gibt keines). ``None`` ohne Monate."""
+    if not zr.monate:
         return None
-    return {"zeitraum": verteilung(bestand, k, ids, zr.monate), "vorjahr": verteilung(bestand, k, ids, zr.vorjahr or ())}
+    return {"zeitraum": verteilung(bestand, k, ids, zr.monate),
+            "vorjahr": None if zr.vorjahr is None else verteilung(bestand, k, ids, zr.vorjahr)}
 
 
 def ausserhalb_des_bandes(bestand: Bestand, k: Kennzahl, ids: Sequence[int], zr: Zeitraum) -> dict | None:
     """Anlagen, deren Wert im Zeitraum außerhalb des Bandes liegt (Anlagenzahl über die Antwortform)."""
-    if zr.art == ART_GESAMT or not zr.monate:
+    if not zr.monate:
         return None
     return antwort.anzahl(sum(1 for w in werte_roh(bestand, k, ids, zr.monate).values() if not im_band(k, w)))
 
@@ -271,7 +347,7 @@ def _im_zeitraum(bestand: Bestand, k: Kennzahl, ids: Sequence[int], zr: Zeitraum
 
 def kurzkarten(bestand: Bestand, zr: Zeitraum, gruppe_ids: Sequence[int]) -> dict:
     """Die drei Kurzkarten der Seite «Lage» für ihre Auswahl (``r``, ``g``) und ihren Zeitraum — dieselben Funktionen
-    wie die Routen «Speicher», «Wärmepumpe» und «E-Mobilität»; bei ``gesamt`` tragen die Lagen im Zeitraum ``None``."""
+    wie die Routen «Speicher», «Wärmepumpe» und «E-Mobilität» (Regel 20: Werte je Anlage auch bei ``gesamt``)."""
     anlagen = [bestand.anlagen[i] for i in gruppe_ids]
     speicher = [a.id for a in anlagen if a.hat_speicher]
     wp = [a.id for a in anlagen if a.hat_waermepumpe]

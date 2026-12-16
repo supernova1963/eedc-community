@@ -9,8 +9,9 @@ zusammengelegt am ganzen Bestand) · ``wp`` Wärmepumpe und ``ea`` E-Auto (``ja`
 Merkmale stehen nur hier und kommen mit der Antwort (``filter.optionen``) — außer den Namen der Regionen, die die
 Oberfläche wie auf «Lage» aus den Kürzeln bildet.
 
-**Die Gruppe** (Gernot 10.12.2026): alle Anlagen mit den gewählten Merkmalen; gezählt wird an den Anlagen mit Ertrag im
-Zeitraum (``seite.ertrag_je_kwp_im_zeitraum`` über alle Anlagen; bei «Gesamt» an den Stammdaten). Die Erweiterung — Merkmale
+**Die Gruppe** (Gernot 10.12.2026): alle Anlagen mit den gewählten Merkmalen; gezählt wird an den Anlagen mit Ertrag in
+mindestens einem Monat des Zeitraums (Bau-Konzept §2 Regel 20; ``seite.ertrag_je_kwp_im_zeitraum`` über alle Anlagen,
+auch bei «Gesamt»). Die Erweiterung — Merkmale
 weglassen, Größenklasse verbreitern — macht allein ``gruppen.erweitern``; eine Gruppe je Aufruf für alle Zeilen.
 
 **Die Zeilen** kommen aus den Funktionen, die die Seiten schon rufen (keine zweite Rechnung): Jahresertrag wie auf
@@ -30,7 +31,7 @@ from fastapi import HTTPException
 
 from dz import antwort, gruppen, komponenten, seite
 from dz.bestand import Bestand
-from dz.filter import ART_GESAMT, Filter, Optionen, Zeitraum
+from dz.filter import Filter, Optionen, Zeitraum
 
 #: Merkmale in der Reihenfolge der Antwort: (Parameter, Name, Merkmal in ``gruppen.ERWEITERUNG_REIHENFOLGE``).
 MERKMALE: tuple[tuple[str, str, str], ...] = (
@@ -161,7 +162,7 @@ def antwort_rechner(bestand: Bestand, filt: Filter, opt: Optionen, gewaehlt: dic
     wahl_param = {"r": Wert(filt.region, None, None) if filt.region else None, **werte}
     wahl = {merkmal: _merkmal_wert(param, wahl_param[param]) for param, _, merkmal in MERKMALE[1:]}
     zaehlt = None
-    if zr.art != ART_GESAMT and zr.monate:
+    if zr.monate:
         zaehlt = set(seite.ertrag_je_kwp_im_zeitraum(bestand, list(bestand.anlagen), zr.monate))
     anlagen = rechner_anlagen(bestand, opt, mw)
     e = gruppen.erweitern(anlagen, wahl, klasse, opt.groessen, zaehlt)

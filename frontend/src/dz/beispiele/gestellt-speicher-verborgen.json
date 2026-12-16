@@ -137,6 +137,27 @@
    "status": "ok",
    "monate_gezaehlt": 1,
    "erster_monat": "2029-10"
+  },
+  "netzladung": {
+   "anteil": {
+    "wert": 35.7,
+    "n": 5,
+    "status": "ok",
+    "von": 14
+   },
+   "anteil_an_ladung": {
+    "zeitraum": {
+     "wert": 12.0,
+     "mittelwert": 12.0,
+     "n": 5,
+     "status": "ok",
+     "q1": 11.0,
+     "q3": 13.0
+    },
+    "vorjahr": {
+     "status": "unter_mindestgruppe"
+    }
+   }
   }
  },
  "nach_kapazitaet": {

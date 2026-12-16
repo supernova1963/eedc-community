@@ -10,7 +10,7 @@ import { Linie } from '../diagramme/Linie'
 import { anlagen, energie, mitEinheit, prozent, zahl } from '../format'
 import { Filterzeile } from '../teile/Filterzeile'
 import { Flaeche } from '../teile/Flaeche'
-import { LageKachel, MedianZeile, OhneWertJeAnlage, jahresgangPunkte, jahresgangReihen, jeAnlage } from '../teile/Lagezeilen'
+import { LageKachel, MedianZeile, OhneWertJeAnlage, jahresgangPunkte, jahresgangReihen, jeAnlage, jeMonat } from '../teile/Lagezeilen'
 import { Seitenrahmen } from '../teile/Seitenrahmen'
 import { zeitraumText } from '../teile/Zeitraum'
 import type { EmobilitaetAntwort, Jahresgang, Wert, Zeitraum } from '../typen'
@@ -51,8 +51,8 @@ function Kennzahlen({ a }: { a: EmobilitaetAntwort }) {
       <SummenKachel titel="Elektrisch gefahren" w={k.km} zr={zr} format={(x) => mitEinheit(x, 'km')} />
       <SummenKachel titel="An der Wallbox geladen" w={k.ladung_wallbox_kwh} zr={zr} format={energie}
         zusatz={<><br />Ladung der E-Autos <WertText w={k.ladung_eauto_kwh} format={energie} /></>} />
-      <LageKachel titel={`Fahrleistung je Anlage ${zeitraumText(zr)}`} g={k.km_je_anlage} format={(x) => zahl(x)} einheit="km" />
-      <LageKachel titel={`Ladung an der Wallbox je Anlage ${zeitraumText(zr)}`} g={k.ladung_wallbox_kwh_je_anlage} format={(x) => zahl(x)} einheit="kWh" />
+      <LageKachel titel={`${jeMonat(zr, 'Fahrleistung je Anlage')} ${zeitraumText(zr)}`} g={k.km_je_anlage} format={(x) => zahl(x)} einheit="km" />
+      <LageKachel titel={`${jeMonat(zr, 'Ladung an der Wallbox je Anlage')} ${zeitraumText(zr)}`} g={k.ladung_wallbox_kwh_je_anlage} format={(x) => zahl(x)} einheit="kWh" />
     </div>
   )
 }
@@ -104,9 +104,9 @@ function Ladung({ a, zu12 }: { a: EmobilitaetAntwort; zu12: () => void }) {
     <Flaeche titel={`Ladung ${zeitraumText(zr)}`} unter={jeAnlage(zr, 'Je Anlage')}>
       {k.ladung_wallbox_kwh_je_anlage === null ? <OhneWertJeAnlage zu12={zu12} /> : (
         <div>
-          <MedianZeile name="Ladung des E-Autos" w={z(k.ladung_eauto_kwh_je_anlage)} format={kwh} />
+          <MedianZeile name={jeMonat(zr, 'Ladung des E-Autos')} w={z(k.ladung_eauto_kwh_je_anlage)} format={kwh} />
           <MedianZeile name="Davon aus PV" w={z(k.pv_anteil_eauto)} format={proz} />
-          <MedianZeile name="Ladung an der Wallbox" w={z(k.ladung_wallbox_kwh_je_anlage)} format={kwh} />
+          <MedianZeile name={jeMonat(zr, 'Ladung an der Wallbox')} w={z(k.ladung_wallbox_kwh_je_anlage)} format={kwh} />
           <MedianZeile name="Davon aus PV" w={z(k.pv_anteil_wallbox)} format={proz} zusatz="an der Wallbox" />
           <MedianZeile name="Verbrauch je 100 km" w={z(k.verbrauch_je_100km)} format={kwh1} />
         </div>
@@ -122,7 +122,7 @@ function Ladevorgaenge({ a, zu12 }: { a: EmobilitaetAntwort; zu12: () => void })
     <Flaeche titel={`Ladevorgänge ${zeitraumText(zr)}`} unter={jeAnlage(zr, 'An der Wallbox')}>
       {k.ladevorgaenge === null || k.energie_je_ladevorgang_kwh === null ? <OhneWertJeAnlage zu12={zu12} /> : (
         <div>
-          <MedianZeile name="Ladevorgänge" w={k.ladevorgaenge.zeitraum} format={(x) => zahl(x)} />
+          <MedianZeile name={jeMonat(zr, 'Ladevorgänge')} w={k.ladevorgaenge.zeitraum} format={(x) => zahl(x)} />
           <MedianZeile name="Energie je Ladevorgang" w={k.energie_je_ladevorgang_kwh.zeitraum} format={kwh1} />
         </div>
       )}

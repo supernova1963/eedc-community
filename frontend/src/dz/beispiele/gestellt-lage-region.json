@@ -134,24 +134,58 @@
  "monatszahl": {
   "ertrag_je_kwp": {
    "zeitraum": {
-    "wert": 950,
-    "mittelwert": 930,
+    "wert": 79,
+    "mittelwert": 78,
     "n": 12,
     "status": "ok",
-    "q1": 900,
-    "q3": 1000
+    "q1": 75,
+    "q3": 83
    },
    "vorjahr": {
-    "wert": 900,
-    "mittelwert": 880,
+    "wert": 75,
+    "mittelwert": 73,
     "n": 10,
     "status": "ok",
-    "q1": 850,
-    "q3": 950
+    "q1": 71,
+    "q3": 79
    }
   },
-  "autarkie_prozent": null,
-  "eigenverbrauch_prozent": null
+  "autarkie_prozent": {
+   "zeitraum": {
+    "wert": 68.4,
+    "mittelwert": 66.9,
+    "n": 12,
+    "status": "ok",
+    "q1": 58.2,
+    "q3": 76.1
+   },
+   "vorjahr": {
+    "wert": 66.0,
+    "mittelwert": 64.8,
+    "n": 10,
+    "status": "ok",
+    "q1": 55.9,
+    "q3": 74.3
+   }
+  },
+  "eigenverbrauch_prozent": {
+   "zeitraum": {
+    "wert": 38.6,
+    "mittelwert": 41.2,
+    "n": 12,
+    "status": "ok",
+    "q1": 31.5,
+    "q3": 49.8
+   },
+   "vorjahr": {
+    "wert": 37.9,
+    "mittelwert": 40.1,
+    "n": 10,
+    "status": "ok",
+    "q1": 30.2,
+    "q3": 48.7
+   }
+  }
  },
  "summen": {
   "anlagen": {

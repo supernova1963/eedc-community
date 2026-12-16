@@ -6,9 +6,10 @@ alle Zahlen erfunden und rund. Geprüft wird, was ein Anwender sähe, je mit Geg
 
 * **Arbeitszahl nur aus ``core/wp_jaz.py``:** die Zeilen-Form ist für jede Anlage und mehrere Fenster gleich
   ``anlagen_jaz``; je Bedingung (P12 · Grenze · ohne Wärme · Regel V · passiv · Abzug) ändert ihr Weglassen das Ergebnis.
-* **Wann ein Monat trägt** (Auftrag Punkt 4b) und **Wert je Anlage im Zeitraum** (4c): mehrere Monate nur mit jedem
-  Monat, Quote als Summe ÷ Summe, Band des Wirkungsgrads, Regel V nimmt Ladung samt PV-Teil heraus und lässt die
-  Kilometer stehen, PV-Teil über der Ladung, passiv gekühlt, ``gesamt`` ohne Wert je Anlage.
+* **Wann ein Monat trägt** (Auftrag Punkt 4b) und **Wert je Anlage im Zeitraum** (Bau-Konzept §2 Regel 20, Gernot
+  16.12.2026): jede Anlage mit ihren tragenden Monaten, Quote als Summe ÷ Summe, Menge als Mittel je Monat, Band des
+  Wirkungsgrads, Regel V nimmt Ladung samt PV-Teil heraus und lässt die Kilometer stehen, PV-Teil über der Ladung,
+  passiv gekühlt, ``gesamt`` mit Wert je Anlage (ohne Vorjahr).
 * Unbekanntes ``k`` und ``w`` und eine nicht wählbare Bauart: 422 · kein Schlüssel mit «max» oder «min» (``_pruefe_form``)
   · ``kurzkarten`` gleich den Werten der drei Routen bei gleichem Zeitraum ohne Filter.
 """
@@ -154,10 +155,14 @@ async def test_speicher_traegt_zeitraum_band_und_route(db, rufe):
     w, z = kp.WIRKUNGSGRAD, kp.VOLLZYKLEN
     assert kp.wert_je_anlage(b, w, quote.id, m) == 90.0
     assert kp.wert_je_anlage(b, w, quote.id, m) != sum((50.0, 100.0, 100.0)) / 3   # Gegenprobe: kein Mittel der Quoten
-    assert kp.wert_je_anlage(b, z, quote.id, m) == 37.5                             # 450 kWh ÷ 12 kWh
+    # Vollzyklen sind eine Menge (Regel 20): Mittel je Monat, 450 kWh ÷ 12 kWh ÷ 3 Monate — nicht die Summe 37,5.
+    assert kp.wert_je_anlage(b, z, quote.id, m) == 12.5 != 450.0 / 12.0
     assert kp.wert_je_anlage(b, w, leer.id, [m[2]]) is None and kp.wert_je_anlage(b, z, leer.id, [m[2]]) == 0.0
-    assert kp.wert_je_anlage(b, w, leer.id, m) is None and kp.wert_je_anlage(b, z, leer.id, m) == 45.0
-    assert kp.wert_je_anlage(b, w, luecke.id, m) is None and kp.wert_je_anlage(b, w, luecke.id, [m[0]]) == 90.0
+    # Über drei Monate trägt «leer» den Wirkungsgrad aus den zwei Monaten mit Ladung; die Vollzyklen zählen alle drei
+    # (Entladung 0 zählt): (22,5 + 22,5 + 0) ÷ 3.
+    assert kp.wert_je_anlage(b, w, leer.id, m) == 90.0 and kp.wert_je_anlage(b, z, leer.id, m) == 15.0
+    # Eine Anlage ohne den mittleren Monat zählt mit ihren zwei Monaten (vor Regel 20: kein Wert).
+    assert kp.wert_je_anlage(b, w, luecke.id, m) == 90.0 and kp.wert_je_anlage(b, w, luecke.id, [m[1]]) is None
     alle = [a.id for a in b.anlagen.values() if a.hat_speicher]
     assert band.id not in kp.werte(b, w, alle, [m[1]]) and band.id in kp.werte_roh(b, w, alle, [m[1]])
     assert band.id not in kp.werte(b, w, alle, m) and band.id in kp.werte(b, w, alle, [m[0]])   # 100 % zählt
@@ -199,10 +204,14 @@ async def test_speicher_traegt_zeitraum_band_und_route(db, rufe):
     ohne_linie = next(x for x in linien if x["klasse"] == "ohne")
     assert ohne_linie["monate"][-1] == {"monat": _t(m[2]), "status": "unter_mindestgruppe"}
     assert sum(x["monate"][-1].get("n", 0) for x in linien) == 8
-    # «Gesamt»: kein Wert je Anlage, Summen bleiben; unbekanntes k: 422.
+    # «Gesamt» (Regel 20): Werte je Anlage über alle Monate, ohne Vorjahr — acht Anlagen mit Speicher, «band» liegt über
+    # drei Monate bei 103,3 % und zählt beim Wirkungsgrad nicht; Summen bleiben; unbekanntes k: 422.
     gesamt = (await rufe("?z=gesamt", "speicher")).json()
-    assert gesamt["kennzahlen"]["wirkungsgrad"] is None and gesamt["kennzahlen"]["zyklen"] is None
-    assert gesamt["nach_kapazitaet"]["klassen"][0]["wirkungsgrad"] is None
+    gk = gesamt["kennzahlen"]
+    assert gk["wirkungsgrad"]["zeitraum"]["n"] == 7 and gk["wirkungsgrad"]["vorjahr"] is None
+    assert gk["wirkungsgrad"]["ausserhalb"] == {"status": "unter_mindestgruppe"}   # eine Anlage, Schwelle drei
+    assert gk["zyklen"]["zeitraum"]["n"] == 8 and gk["zyklen"]["vorjahr"] is None
+    assert gesamt["nach_kapazitaet"]["klassen"][1]["wirkungsgrad"]["n"] == 4
     assert gesamt["kennzahlen"]["geladen_kwh"]["monate_gezaehlt"] == 3
     for query in ("?k=bis-5", "?k=alle", "?k=x"):
         assert (await rufe(query, "speicher")).status_code == 422, query
@@ -256,9 +265,15 @@ async def test_waermepumpe_passiv_mengen_bauart_und_422(db, rufe):
     zeilen = {x["w"]: x for x in (await rufe("", "waermepumpe")).json()["nach_bauart"]["bauarten"]}
     assert list(zeilen) == ["luft_wasser", "sole_wasser"] and zeilen["sole_wasser"]["anlagen"]["n"] == 3
     assert zeilen["sole_wasser"]["arbeitszahl"] == {"status": "unter_mindestgruppe"}
+    # «Gesamt» (Regel 20): die Anlage mit Regel W im jüngsten Monat zählt mit ihrem anderen Monat (Arbeitszahl 3,0);
+    # die zwei passiv gekühlten nicht. Strom als Mittel je Monat: jede der acht Anlagen 100 kWh.
     gesamt = (await rufe("?z=gesamt", "waermepumpe")).json()
-    assert gesamt["kennzahlen"]["arbeitszahl"] is None and gesamt["nach_region"] is None
-    assert gesamt["kennzahlen"]["strom_kwh"]["lage"] is None and gesamt["kennzahlen"]["strom_kwh"]["summe"]["n"] == 8
+    gk = gesamt["kennzahlen"]
+    assert gk["arbeitszahl"]["zeitraum"]["n"] == 6 and gk["arbeitszahl"]["vorjahr"] is None
+    assert gesamt["nach_region"]["regionen"][0]["n"] == 6
+    assert gk["strom_kwh"]["lage"]["zeitraum"] == {"wert": 100.0, "mittelwert": 100.0, "n": 8, "status": "ok",
+                                                   "q1": 100.0, "q3": 100.0}
+    assert gk["strom_kwh"]["summe"]["n"] == 8 and gk["strom_kwh"]["summe"]["wert"] == 1500.0
 
 
 # ── E-Mobilität ──────────────────────────────────────────────────────────────────────────────────────
@@ -290,11 +305,11 @@ async def test_emobilitaet_regel_v_pv_teil_verbrauch_und_fahrleistung(db, rufe):
     b = await _bestand(db)
     assert kp.wert_je_anlage(b, kp.PV_ANTEIL_EAUTO, voll.id, m) == 100.0
     assert kp.wert_je_anlage(b, kp.PV_ANTEIL_EAUTO, ueber.id, m) is None
-    assert kp.wert_je_anlage(b, kp.LADUNG_EAUTO, ueber.id, m) == 200.0
+    assert kp.wert_je_anlage(b, kp.LADUNG_EAUTO, ueber.id, m) == 100.0   # Menge: Mittel je Monat (Regel 20)
     assert kp.wert_je_anlage(b, kp.LADUNG_EAUTO, regel_v.id, m) is None
     assert kp.wert_je_anlage(b, kp.LADUNG_WALLBOX, regel_v.id, m) is None
     assert kp.wert_je_anlage(b, kp.PV_ANTEIL_WALLBOX, regel_v.id, m) is None
-    assert kp.wert_je_anlage(b, kp.KM, regel_v.id, m) == 4000.0          # die Kilometer bleiben
+    assert kp.wert_je_anlage(b, kp.KM, regel_v.id, m) == 2000.0          # die Kilometer bleiben (je Monat)
     assert kp.wert_je_anlage(b, kp.VERBRAUCH, voll.id, m) == 25.0        # 200 kWh ÷ 800 km × 100
     assert kp.wert_je_anlage(b, kp.ENERGIE_JE_LADEVORGANG, regel_v.id, m) is None
     # Gegenprobe Regel V: ohne die Regel stünde die Ladung im Bestand.
@@ -320,7 +335,10 @@ async def test_emobilitaet_regel_v_pv_teil_verbrauch_und_fahrleistung(db, rufe):
     assert fl[0]["anlagen"] == {"wert": 3, "n": 3, "status": "ok"} and fl[1]["anlagen"]["n"] == 4
     assert fl[0]["verbrauch_je_100km"]["n"] == 3 and fl[1]["verbrauch_je_100km"]["n"] == 3   # ohne Regel V
     gesamt = (await rufe("?z=gesamt", "emobilitaet")).json()
-    assert gesamt["kennzahlen"]["verbrauch_je_100km"] is None and gesamt["nach_fahrleistung"]["klassen"][0]["verbrauch_je_100km"] is None
+    # «Gesamt» (Regel 20): jede Anlage mit ihren Monaten; beide Monate gleich, also dieselbe Lage wie im einzelnen Monat.
+    assert gesamt["kennzahlen"]["verbrauch_je_100km"] == {"zeitraum": k["verbrauch_je_100km"]["zeitraum"], "vorjahr": None}
+    assert gesamt["nach_fahrleistung"]["klassen"][0]["verbrauch_je_100km"]["n"] == 3
+    assert gesamt["kennzahlen"]["km_je_anlage"]["zeitraum"] == k["km_je_anlage"]["zeitraum"]   # Mittel je Monat
     assert gesamt["kennzahlen"]["km"]["monate_gezaehlt"] == 2
     # Gegenprobe Heimladung aus der Wallbox: letzte Sendung vor dem Stichtag — der PV-Teil am E-Auto zählt wie bisher.
     from datetime import datetime
@@ -341,7 +359,7 @@ async def test_emobilitaet_regel_v_pv_teil_verbrauch_und_fahrleistung(db, rufe):
     b = await _bestand(db)
     assert kp.wert_je_anlage(b, kp.VERBRAUCH, voll.id, m) == 30.0
     assert kp.wert_je_anlage(b, kp.VERBRAUCH, ueber.id, m) is None
-    assert kp.wert_je_anlage(b, kp.LADUNG_EAUTO, ueber.id, m) == 200.0 and kp.wert_je_anlage(b, kp.KM, ueber.id, m) == 800.0
+    assert kp.wert_je_anlage(b, kp.LADUNG_EAUTO, ueber.id, m) == 100.0 and kp.wert_je_anlage(b, kp.KM, ueber.id, m) == 400.0
     paar = (await rufe("", "emobilitaet")).json()["kennzahlen"]["verbrauch_je_100km"]["zeitraum"]
     assert paar["n"] == vorher - 1
 
@@ -374,10 +392,100 @@ async def test_kurzkarten_gleich_den_routen(db, rufe):
             "anteil_eauto": em["anteil_eauto"], "anteil_wallbox": em["anteil_wallbox"],
             "ladung_wallbox_kwh": im(em["ladung_wallbox_kwh_je_anlage"]), "pv_anteil_wallbox": im(em["pv_anteil_wallbox"]),
             "verbrauch_je_100km": im(em["verbrauch_je_100km"])}, z
-    assert karten["speicher"]["wirkungsgrad"] is None and karten["waermepumpe"]["arbeitszahl"] is None   # «Gesamt»
+    # «Gesamt» trägt Werte je Anlage (Regel 20): 13 gleiche Monate, also dieselben Werte wie über zwölf.
+    assert karten["speicher"]["wirkungsgrad"]["wert"] == 90.0 and karten["waermepumpe"]["arbeitszahl"]["wert"] == 3.5
+    assert karten["waermepumpe"]["strom_kwh"]["wert"] == 100.0   # Menge: Mittel je Monat, nicht die Summe 1 300
     zwoelf = (await rufe("?z=12m")).json()["kurzkarten"]
     assert zwoelf["waermepumpe"]["arbeitszahl"]["wert"] == 3.5 and zwoelf["emobilitaet"]["verbrauch_je_100km"]["wert"] == 20.0
     # Die Auswahl der Seite «Lage» wirkt (Region NW: drei Anlagen mit 10, 11 und 12 kWh).
     nw = (await rufe("?r=NW")).json()["kurzkarten"]
     assert nw["speicher"]["anteil"] == {"wert": 100.0, "n": 3, "status": "ok", "von": 3}
     assert nw["speicher"]["kapazitaet_kwh"] == {"wert": 11.0, "mittelwert": 11.0, "n": 3, "status": "ok"}
+
+
+# ── Bau-Konzept §2 Regel 20: jede Anlage mit ihren Monaten (Gernot 16.12.2026) ─────────────────────────────
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
+async def test_regel_20_anlage_mit_drei_von_zwoelf_monaten_und_gesamt(db, rufe):
+    """Eine Anlage mit drei von zwölf Monaten zählt: ihre Mengen sind das Mittel dieser drei Monate, ihre Quoten Summe ÷
+    Summe; «Gesamt» trägt Werte je Anlage (ohne Vorjahr). Gegenproben je Wert: nicht die Summe, nicht das Mittel der
+    Monatsquoten, und mit «jeder Monat» (Regel 11, abgelöst) fiele die Anlage heraus."""
+    from dz import seite
+
+    m12 = _letzte_monate(12)
+    haus = dict(netzbezug_kwh=500.0, eigenverbrauch_kwh=100.0, einspeisung_kwh=100.0)
+
+    def zeile(ertrag, ladung, entladung, strom):
+        return dict(haus, ertrag_kwh=ertrag, speicher_ladung_kwh=ladung, speicher_entladung_kwh=entladung,
+                    wp_stromverbrauch_kwh=strom, wp_heizwaerme_kwh=3 * strom)
+
+    teil = await _anlage(db, kwp=10.0, speicher_kwh=10.0, hat_waermepumpe=True, monate={
+        m12[0]: zeile(500.0, 100.0, 90.0, 100.0), m12[5]: zeile(800.0, 200.0, 150.0, 200.0),
+        m12[11]: zeile(200.0, 100.0, 80.0, 300.0)})
+    for _ in range(2):
+        await _anlage(db, kwp=10.0, speicher_kwh=10.0, hat_waermepumpe=True,
+                      monate={m: zeile(1000.0, 100.0, 90.0, 100.0) for m in m12})
+    b = await _bestand(db)
+    # Quote: (90 + 150 + 80) ÷ (100 + 200 + 100) = 80 % — das Mittel der Monatsquoten wäre 81,7 %.
+    assert kp.wert_je_anlage(b, kp.WIRKUNGSGRAD, teil.id, m12) == 80.0
+    assert kp.wert_je_anlage(b, kp.WIRKUNGSGRAD, teil.id, m12) != (90.0 + 75.0 + 80.0) / 3
+    # Mengen: Mittel je Monat über die drei Monate — nicht die Summe.
+    assert kp.wert_je_anlage(b, kp.VOLLZYKLEN, teil.id, m12) == pytest.approx(32.0 / 3) != 32.0
+    assert kp.wert_je_anlage(b, kp.WP_STROM, teil.id, m12) == 200.0 != 600.0
+    assert kp.wert_je_anlage(b, kp.ARBEITSZAHL, teil.id, m12) == 3.0
+    assert seite.ertrag_je_kwp_im_zeitraum(b, [teil.id], tuple(m12)) == {teil.id: 50.0}   # 1 500 kWh ÷ 3 ÷ 10 kWp
+    # Gegenprobe Regel 11 (abgelöst): «jeder Monat» hätte die Anlage nicht gezählt.
+    assert not all(m in b.je_anlage[teil.id] for m in m12)
+
+    # Route: «12 Monate» und «Gesamt» zählen alle drei Anlagen; «Gesamt» ohne Vorjahr, mit dem Wert über alle Monate.
+    for z in ("12m", "gesamt"):
+        k = (await rufe(f"?z={z}", "speicher")).json()["kennzahlen"]
+        assert k["wirkungsgrad"]["zeitraum"]["n"] == 3 and k["zyklen"]["zeitraum"]["n"] == 3, z
+        assert (k["wirkungsgrad"]["vorjahr"] is None) == (z == "gesamt"), z
+        mz = (await rufe(f"?z={z}")).json()["monatszahl"]["ertrag_je_kwp"]
+        assert (mz["zeitraum"]["n"], mz["zeitraum"]["wert"], mz["zeitraum"]["mittelwert"]) == (3, 100, 83), z
+        assert _pruefe_form((await rufe(f"?z={z}", "waermepumpe")).json()) > 5, z
+    wp = (await rufe("?z=gesamt", "waermepumpe")).json()["kennzahlen"]["strom_kwh"]["lage"]["zeitraum"]
+    assert (wp["wert"], wp["mittelwert"], wp["n"]) == (100, 133, 3)   # 100, 100, 200 kWh je Monat
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
+async def test_regel_22_netzladung_des_speichers(db, rufe):
+    """Bau-Konzept §2 Regel 22 (Gernot 16.12.2026, ohne Ausschluss): «Anlagen mit Netzladung» zählt die Anlagen mit
+    Speicher, die im Zeitraum mindestens einen Monat Netzladung über null haben; «Anteil der Netzladung an der Ladung» je
+    Anlage Σ Netzladung ÷ Σ Ladung über die Monate mit Netzladung (Regel 20), ohne Deckel. Gegenprobe: eine Netzladung
+    über der Ladung zählt mit — ohne sie stünde die erste Anlage bei 20 statt 133,3 % und der Median bei 20 statt 25."""
+    m = _letzte_monate(3)
+
+    def monate(je=None):   # jede Anlage sendet jeden Monat (kein «vorläufiger» Monat); Felder je Monat-Index
+        return {x: {"speicher_ladung_kwh": 100.0, **(je or {}).get(i, {})} for i, x in enumerate(m)}
+
+    eins = await _anlage(db, speicher_kwh=10.0, monate=monate({
+        0: {"speicher_ladung_netz_kwh": 20.0}, 2: {"speicher_ladung_kwh": 50.0, "speicher_ladung_netz_kwh": 180.0}}))
+    await _anlage(db, speicher_kwh=10.0, monate=monate({1: {"speicher_ladung_netz_kwh": 10.0}}))
+    # Netzladung ohne Ladung des Monats: zählt bei «Anlagen mit Netzladung», trägt keine Quote (durch 0 wird nicht geteilt).
+    ohne_ladung = await _anlage(db, speicher_kwh=10.0, monate=monate({
+        0: {"speicher_ladung_kwh": None, "speicher_ladung_netz_kwh": 30.0}}))
+    await _anlage(db, speicher_kwh=10.0, monate=monate())                     # ohne Netzladung
+    await _anlage(db, speicher_kwh=10.0, monate=monate({2: {"speicher_ladung_kwh": 200.0,
+                                                              "speicher_ladung_netz_kwh": 50.0}}))
+    b = await _bestand(db)
+    assert kp.wert_je_anlage(b, kp.NETZLADUNG_ANTEIL, eins.id, m) == pytest.approx(200.0 / 150.0 * 100)   # über 100
+    assert kp.wert_je_anlage(b, kp.NETZLADUNG_ANTEIL, ohne_ladung.id, m) is None
+    assert kp.anlagen_mit_netzladung(b, list(b.anlagen), m) == 4
+    # Gegenprobe: ohne den Monat mit Netzladung über der Ladung stünde die erste Anlage bei 20 %.
+    assert kp.wert_je_anlage(b, kp.NETZLADUNG_ANTEIL, eins.id, m[:2]) == 20.0
+
+    for z in ("12m", "gesamt"):
+        nl = (await rufe(f"?z={z}", "speicher")).json()["kennzahlen"]["netzladung"]
+        assert nl["anteil"] == {"wert": 80.0, "n": 4, "status": "ok", "von": 5}, z
+        # Werte je Anlage 133,3 · 10 · 25 → Median 25 (Durchschnitt 56,1).
+        assert nl["anteil_an_ladung"]["zeitraum"] == {"wert": 25.0, "mittelwert": 56.1, "n": 3, "status": "ok"}, z
+        assert (nl["anteil_an_ladung"]["vorjahr"] is None) == (z == "gesamt"), z
+    # Ein Monat: im jüngsten nur zwei Anlagen mit Netzladung — unter der Mindestgruppe.
+    nl = (await rufe(f"?z={_t(m[-1])}", "speicher")).json()["kennzahlen"]["netzladung"]
+    assert nl["anteil"] == {"status": "unter_mindestgruppe"}
+    assert nl["anteil_an_ladung"]["zeitraum"] == {"status": "unter_mindestgruppe"}

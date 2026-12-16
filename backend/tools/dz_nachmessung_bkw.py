@@ -72,15 +72,32 @@ def _anlagenzahlen(d: dict, b, bk: _Bkw, e, fehler: list[str]) -> int:
     if "wert" in kz["erzeugt_kwh"] and (kz["erzeugt_kwh"]["monate_gezaehlt"] != len(gezaehlt)
                                        or kz["erzeugt_kwh"]["erster_monat"] != text(gezaehlt[0])):
         fehler.append("kennzahlen.erzeugt_kwh: gezählte Monate")
+    # Bau-Konzept §2 Regel 20: jedes Gerät mit Erzeugung in mindestens einem Monat, Wert = Mittel je Monat über diese
+    # Monate (je kWp Modulleistung: ÷ Modulleistung in kWp); auch bei «Gesamt» (dort ohne Vorjahr). Eigene Rechnung.
     for schluessel, nur_modul in (("erzeugung_je_geraet", False), ("ertrag_je_kwp", True)):
-        if zr["art"] == "gesamt":
-            if kz[schluessel] is not None:
-                fehler.append(f"kennzahlen.{schluessel} bei gesamt")
+        if not monate:
             continue
-        for teil, ms in (("zeitraum", monate), ("vorjahr", [_zurueck(m, 12) for m in monate])):
+        teile = [("zeitraum", monate)]
+        if zr["art"] == "gesamt":
+            if kz[schluessel]["vorjahr"] is not None:
+                fehler.append(f"kennzahlen.{schluessel}.vorjahr bei gesamt")
+        else:
+            teile.append(("vorjahr", [_zurueck(m, 12) for m in monate]))
+        for teil, ms in teile:
             basis = mit_modul if nur_modul else ids
-            voll = [aid for aid in basis if all(aid in bk.bkw_monat.get(m, {}) for m in ms)]
-            n += vergleich(len(voll), kz[schluessel][teil], f"kennzahlen.{schluessel}.{teil}", fehler)
+            werte = []
+            for aid in basis:
+                je_monat = [bk.bkw_monat[m][aid] for m in ms if aid in bk.bkw_monat.get(m, {})]
+                if je_monat:
+                    mittel = sum(je_monat) / len(je_monat)
+                    werte.append(mittel / (bk.d.anlagen[aid].bkw_wp / 1000) if nur_modul else mittel)
+            pfad = f"kennzahlen.{schluessel}.{teil}"
+            n += vergleich(len(werte), kz[schluessel][teil], pfad, fehler)
+            if werte:
+                import statistics
+
+                n += wert_pruefen(kz[schluessel][teil], statistics.median(werte), statistics.fmean(werte), 1, pfad,
+                                  fehler)
     for eintrag in d["erzeugung_je_monat"]["monate"] + d["erzeugung_je_monat"]["vorjahr_monate"]:
         m = monat_aus(eintrag["monat"])
         n += vergleich(len(set(bk.bkw_monat.get(m, {})) & ids), eintrag, f"erzeugung_je_monat.{eintrag['monat']}", fehler)

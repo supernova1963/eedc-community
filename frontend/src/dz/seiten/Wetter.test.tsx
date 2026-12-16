@@ -96,6 +96,15 @@ describe('Seite «Prognose und Wetter»', () => {
     expect(text(jahr)).toContain('Hochrechnung bis Dezember, abgeleitet')
     expect(text(jahr)).toContain('Soll des ganzen Jahres')
     expect(text(flaeche('Jahr 2030 in Zahlen'))).toContain('Hochrechnung für das ganze Jahr')
+    // Jahr (Gernot 16.12.2026): jede Anlage zählt in ihren Monaten, die Linien sind die laufende Summe der Monatswerte.
+    expect(text()).toContain('Summe der Monatswerte seit Januar · Februar: 100 Anlagen')
+    expect(text(jahr)).toContain('Aufgelaufene kWh je kWp seit Januar, laufende Summe der Monatswerte')
+    expect(text(jahr)).toContain('Gestrichelt: vom Stand Ende Februar zur Hochrechnung — der Ertrag bis Februar plus das Soll der fehlenden Monate, abgeleitet, keine Vorhersage — und zum Soll des ganzen Jahres. Dazwischen liegen keine Werte.')
+    expect(text(jahr)).toContain('Der Monatswert ist der Median der Anlagen, die den Monat gesendet haben; die Linien sind die laufende Summe dieser Monatswerte.')
+    const inZahlen = flaeche('Jahr 2030 in Zahlen')
+    expect(text(inZahlen)).toContain('kWh je kWp; Ertrag und Soll als laufende Summe der Monatswerte')
+    expect(text(inZahlen)).toContain('Anlagen mit mindestens einem Monat100')
+    expect(text()).not.toMatch(/mit jedem Monat|je Anlage der Ertrag|Median je Anlage, aufgelaufen|keine Summe von Medianen/)
     // Tabelle: der vorläufige Monat gekennzeichnet, Abweichung mit Vorzeichen
     const maerz = document.querySelector('tr[data-monat="2030-03"]')!
     expect(text(maerz)).toContain('Märzvorläufig')

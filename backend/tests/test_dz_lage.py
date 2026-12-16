@@ -32,6 +32,7 @@ from fastapi import FastAPI
 from core.database import get_db
 from dz import antwort as dz_antwort, bestand, gruppen
 from dz import wurzel
+from dz import komponenten as kp
 from models import Anlage, Monatswert
 
 _NR = iter(range(1, 10**6))
@@ -313,14 +314,65 @@ async def test_monatszahl_zeitraeume_und_quartile(db, rufe):
     mai = (await rufe("?z=2024-05")).json()["monatszahl"]["eigenverbrauch_prozent"]["zeitraum"]
     assert mai == {"wert": 71.0, "mittelwert": 71.0, "n": 3, "status": "ok"}
 
-    for z in ("2024", "12m"):
+    # Regel 20 (Gernot 16.12.2026): über mehrere Monate zählt jede Anlage mit ihren Monaten, der Ertrag je kWp ist das
+    # Mittel je Monat — alle sechs Anlagen mit 10 kWh/kWp, auch die ohne Juni (vor Regel 20: fünf Anlagen mit der Summe
+    # 120). «Gesamt» trägt denselben Wert, ohne Vorjahr.
+    zehn = {"wert": 10, "mittelwert": 10, "n": 6, "status": "ok", "q1": 10, "q3": 10}
+    for z in ("2024", "12m", "gesamt"):
         mz = (await rufe(f"?z={z}")).json()["monatszahl"]
-        assert mz["ertrag_je_kwp"]["zeitraum"] == {"wert": 120.0, "mittelwert": 120.0, "n": 5, "status": "ok",
-                                                  "q1": 120.0, "q3": 120.0}
-        assert mz["autarkie_prozent"] is None and mz["eigenverbrauch_prozent"] is None
-    gesamt = (await rufe("?z=gesamt")).json()["monatszahl"]
-    assert gesamt == {"ertrag_je_kwp": None, "autarkie_prozent": None, "eigenverbrauch_prozent": None}
-    assert '"ertrag_je_kwp": null' in json.dumps(gesamt)
+        assert mz["ertrag_je_kwp"]["zeitraum"] == zehn, z
+        assert mz["ertrag_je_kwp"]["vorjahr"] == ({"status": "unter_mindestgruppe"} if z != "gesamt" else None), z
+        # Regel 21: über mehrere Monate aus den kWh — diese Welt sendet nur Prozentwerte, keine kWh: kein Wert je Anlage.
+        for feld in ("autarkie_prozent", "eigenverbrauch_prozent"):
+            assert mz[feld] == {"zeitraum": {"status": "unter_mindestgruppe"},
+                                "vorjahr": {"status": "unter_mindestgruppe"} if z != "gesamt" else None}, (z, feld)
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("schwellen_drei_fuenf")
+async def test_regel_21_autarkie_und_eigenverbrauch_ueber_mehrere_monate(db, rufe):
+    """Bau-Konzept §2 Regel 21 (Gernot 16.12.2026, ohne Prüfung gegen den Prozentwert): über mehrere Monate je Anlage
+    Σ Eigenverbrauch ÷ Σ (Eigenverbrauch + Netzbezug) bzw. Σ Eigenverbrauch ÷ Σ Ertrag (höchstens 100) über die Monate,
+    die die Kennzahl tragen; der einzelne Monat zeigt den gesendeten Prozentwert. Gegenprobe: ein Monat, dessen
+    gesendeter Prozentwert nicht zu seinen kWh passt (99 gegen 50 %), zählt mit seinen kWh — ohne ihn stünde die
+    Anlage bei 25 statt 33,3 % und die Lage anders."""
+    def m(ev, nb, prozent=None, ertrag=100.0):
+        return {"eigenverbrauch_kwh": ev, "netzbezug_kwh": nb, "ertrag_kwh": ertrag, "autarkie_prozent": prozent}
+
+    # Im April senden alle fünf Anlagen nur den Ertrag: der März ist so nicht der jüngste («vorläufige») Monat, und das
+    # Jahr 2024 reicht bis April.
+    april = {(2024, 4): {}}
+    eins = await _anlage(db, monate={(2024, 1): m(30.0, 70.0, 30.0), (2024, 2): m(50.0, 50.0, 99.0),
+                                     (2024, 3): m(20.0, 80.0, 20.0), **april})
+    await _anlage(db, monate={(2024, 2): m(40.0, 60.0, 40.0), **april})        # ein Monat mit kWh
+    # Ohne Netzbezug trägt der Januar keine Autarkie, wohl aber den Eigenverbrauch.
+    drei = await _anlage(db, monate={(2024, 1): m(10.0, None), (2024, 2): m(60.0, 40.0, 60.0),
+                                     (2024, 3): m(60.0, 40.0), **april})
+    await _anlage(db, monate={(2024, 1): m(150.0, 0.0, 100.0), **april})      # Eigenverbrauch über dem Ertrag: 100
+    await _anlage(db, monate={(2024, m_): {} for m_ in (1, 2, 3, 4)})          # ohne kWh: kein Wert
+
+    for z in ("2024", "gesamt"):
+        mz = (await rufe(f"?z={z}")).json()["monatszahl"]
+        # Autarkie je Anlage: 100/300 = 33,3 · 40 · 120/200 = 60 · 100 → Median 50, Durchschnitt 58,3.
+        assert mz["autarkie_prozent"]["zeitraum"] == {"wert": 50.0, "mittelwert": 58.3, "n": 4, "status": "ok"}, z
+        # Eigenverbrauch je Anlage: 100/300 = 33,3 · 40 · 130/300 = 43,3 · min(100, 150) = 100 → Median 41,7.
+        assert mz["eigenverbrauch_prozent"]["zeitraum"] == {"wert": 41.7, "mittelwert": 54.2, "n": 4, "status": "ok"}, z
+        assert mz["autarkie_prozent"]["vorjahr"] == (None if z == "gesamt" else {"status": "unter_mindestgruppe"})
+    # Der einzelne Monat: die gesendeten Prozentwerte (99 · 40 · 60), auch der, der nicht zu den kWh passt.
+    februar = (await rufe("?z=2024-02")).json()["monatszahl"]["autarkie_prozent"]["zeitraum"]
+    assert februar == {"wert": 60.0, "mittelwert": 66.3, "n": 3, "status": "ok"}
+    # Der Rechner zeigt dieselbe Lage über dieselbe Funktion.
+    rechner = (await rufe("?z=2024", route="rechner")).json()["leistung"]
+    assert rechner["autarkie_prozent"]["n"] == 4 and rechner["eigenverbrauch_prozent"]["n"] == 4
+
+    # Gegenprobe am Wert je Anlage: ohne den Februar (Prozentwert passt nicht) stünde die erste Anlage bei 25 %.
+    b = await bestand.lade_bestand(db)
+    drei_monate = [(2024, 1), (2024, 2), (2024, 3)]
+    assert round(kp.wert_je_anlage(b, kp.AUTARKIE, eins.id, drei_monate), 1) == 33.3
+    assert kp.wert_je_anlage(b, kp.AUTARKIE, eins.id, [(2024, 1), (2024, 3)]) == 25.0
+    # Netzbezug fehlt im Januar: die dritte Anlage trägt dort keine Autarkie, wohl aber den Eigenverbrauch.
+    assert kp.wert_je_anlage(b, kp.AUTARKIE, drei.id, [(2024, 1)]) is None
+    assert kp.wert_je_anlage(b, kp.EIGENVERBRAUCH, drei.id, [(2024, 1)]) == 10.0
 
 
 @pytest.mark.asyncio
@@ -526,7 +578,8 @@ def _t(m: tuple[int, int]) -> str:
 @pytest.mark.usefixtures("schwellen_drei_fuenf")
 async def test_photovoltaik_flaechen(db, rufe):
     """Photovoltaik: Säulen folgen dem Filter und zeigen die feste Reihe mit leeren Plätzen · Ausrichtung bei zwei und
-    drei Anlagen · Quote nur mit Soll über null · Jahres-Quote nur mit jedem Monat · Inbetriebnahme je Jahr mit Anlage ·
+    drei Anlagen · Quote nur mit Soll über null · Jahres-Quote über die Monate jeder Anlage (Regel 20) · Inbetriebnahme je
+    Jahr mit Anlage ·
     kein «max»/«min».
 
     Jahresertrag = 12 Monate Ertrag ÷ kWp (``core/spez_ertrag``, gemessen). Welt: NW 4 × 960 (süd, 2021, Quote 100) und
@@ -584,10 +637,10 @@ async def test_photovoltaik_flaechen(db, rufe):
     zellen = {z["monat"]: z for z in soll["monate"]}
     assert zellen[_t(m12[-1])]["n"] == 7 and zellen[_t(m12[-2])]["n"] == 8
     assert zellen[_t(m12[-1])]["wert"] == 100 and zellen[_t(m12[-1])]["mittelwert"] == 106   # (400+125+220) ÷ 7 = 106,4
-    # Jahres-Quote: nur Anlagen mit Ertrag und Soll in jedem Monat des Jahres bis zum Ende — die Anlage mit Soll 0
-    # im jüngsten Monat fehlt im Jahr des jüngsten Monats.
+    # Jahres-Quote (Regel 20): jede Anlage über ihre Monate mit Ertrag und Soll über null — die Anlage mit Soll 0 im
+    # jüngsten Monat zählt mit den übrigen Monaten (110 %); vor Regel 20 fehlte sie (7 Anlagen, Median 100).
     jahr = next(j for j in soll["jahre"] if j["jahr"] == m12[-1][0])
-    assert (jahr["bis"], jahr["n"], jahr["wert"]) == (_t(m12[-1]), 7, 100)
+    assert (jahr["bis"], jahr["n"], jahr["wert"]) == (_t(m12[-1]), 8, 105)
     assert soll["bester_monat"]["monat"][:4] == str(m12[-1][0])
     # Inbetriebnahme: Zeilen-Liste — je Jahr mit Anlage eine Zeile mit dem Jahr als Namen, kein leeres Jahr
     # (2011 … 2020, 2023, 2024 fehlen), nichts zusammengelegt; 2010 und 2022 mit je einer Anlage ohne Zahl.
@@ -615,7 +668,7 @@ async def test_photovoltaik_flaechen(db, rufe):
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("schwellen_drei_fuenf")
 async def test_balkonkraftwerk_flaechen(db, rufe):
-    """Balkonkraftwerk: Monatszelle der Summe bei zwei und drei Anlagen · Regel 11 · Linie «Dach» ohne Anlagen mit
+    """Balkonkraftwerk: Monatszelle der Summe bei zwei und drei Anlagen · Regel 20 · Linie «Dach» ohne Anlagen mit
     Balkonkraftwerk · Verbreitung verbirgt unter drei · «nur Balkonkraftwerk» am Grenzfall · unbekanntes ``b`` 422.
 
     Welt (zwölf Monate, Ertrag in jedem): NW sechs Geräte, SN zwei, HE vier (eines ohne Modulleistung), dazu Dächer
@@ -655,15 +708,19 @@ async def test_balkonkraftwerk_flaechen(db, rufe):
     drei = (await rufe(f"?z={_t(m12[-2])}", "balkonkraftwerk")).json()["kennzahlen"]["erzeugt_kwh"]
     assert zwei == {"status": "unter_mindestgruppe"}
     assert drei == {"wert": 120.0, "n": 3, "status": "ok", "monate_gezaehlt": 1, "erster_monat": _t(m12[-2])}
-    # «12 Monate»: die Summe zählt elf Monate (ohne den mit zwei Geräten); je Gerät nur Geräte mit jedem Monat
-    # (Regel 11) — das sind zwei, also verborgen; im einzelnen Monat zählen alle mit Wert.
+    # «12 Monate»: die Summe zählt elf Monate (ohne den mit zwei Geräten); je Gerät (Regel 20) jedes Gerät mit seinen
+    # Monaten als Mittel je Monat — alle zwölf mit 40 kWh, auch die zehn mit Lücken (vor Regel 20: nur zwei Geräte mit
+    # jedem Monat, verborgen). Je kWp Modulleistung ohne das Gerät ohne Modulleistung.
     zwoelf = (await rufe("?z=12m", "balkonkraftwerk")).json()["kennzahlen"]
     assert zwoelf["erzeugt_kwh"]["monate_gezaehlt"] == 11
-    assert zwoelf["erzeugung_je_geraet"]["zeitraum"] == {"status": "unter_mindestgruppe"}
+    assert zwoelf["erzeugung_je_geraet"]["zeitraum"] == {"wert": 40.0, "mittelwert": 40.0, "n": 12, "status": "ok",
+                                                         "q1": 40.0, "q3": 40.0}
+    assert zwoelf["ertrag_je_kwp"]["zeitraum"]["n"] == 11
     juengster = (await rufe(f"?z={_t(m12[-1])}", "balkonkraftwerk")).json()["kennzahlen"]
     assert juengster["erzeugung_je_geraet"]["zeitraum"]["n"] == 12
     assert juengster["ertrag_je_kwp"]["zeitraum"]["n"] == 11   # ohne das Gerät ohne Modulleistung
-    assert (await rufe("?z=gesamt", "balkonkraftwerk")).json()["kennzahlen"]["erzeugung_je_geraet"] is None
+    gesamt = (await rufe("?z=gesamt", "balkonkraftwerk")).json()["kennzahlen"]["erzeugung_je_geraet"]
+    assert gesamt == {"zeitraum": zwoelf["erzeugung_je_geraet"]["zeitraum"], "vorjahr": None}
     # Linie «Dach»: nur die fünf Anlagen ohne Balkonkraftwerk (je 100 kWh/kWp) — die Geräte (50 kWh/kWp) zählen nicht.
     monat = {z["monat"]: z for z in a["balkon_gegen_dach"]["monate"]}[_t(m12[-1])]
     assert monat["dach"] == {"wert": 100.0, "mittelwert": 100.0, "n": 5, "status": "ok", "q1": 100.0, "q3": 100.0}
@@ -727,7 +784,8 @@ async def welt_beispiele(db) -> list[tuple[int, int]]:
     """Die Testwelt der gestellten Beispieldateien (erfundene Zahlen): 14 Anlagen über die 14 jüngsten Monate und eine in
     Österreich ohne Monatswerte (Schritt A6; die Reihen des Wetterdienstes legt der Test gestellt dazu); gibt die
     Monate zurück. Den jüngsten Monat melden nur die fünf aus NW: er ist «vorläufig» (5 von 14), «12 Monate» lässt ihn
-    aus. Die fünf aus NW haben ein Balkonkraftwerk, ein E-Auto und eine Wallbox; die aus NW und BY eine Luft-Wasser-, die
+    aus. Die fünf aus NW haben ein Balkonkraftwerk, ein E-Auto, eine Wallbox und Netzladung des Speichers; die aus NW und
+    BY eine Luft-Wasser-, die
     aus HE eine Sole-Wasser-Wärmepumpe; jede Anlage einen Speicher. Entladung, Wärme und Ladung steigen mit der Nummer der
     Anlage (Schritt A4: Median und Durchschnitt unterscheiden sich)."""
     from core.spez_ertrag import jetzt_utc
@@ -747,7 +805,8 @@ async def welt_beispiele(db) -> list[tuple[int, int]]:
             mit = dict(felder, speicher_entladung_kwh=80.0 + i, wp_heizwaerme_kwh=30.0 + 2 * i)
             if region == "NW":
                 mit.update(bkw_erzeugung_kwh=20.0, eauto_ladung_gesamt_kwh=20.0 + 2 * i, eauto_ladung_pv_kwh=5.0,
-                           wallbox_ladung_kwh=20.0 + 4 * i, wallbox_ladung_pv_kwh=10.0, wallbox_ladevorgaenge=4 + i)
+                           wallbox_ladung_kwh=20.0 + 4 * i, wallbox_ladung_pv_kwh=10.0, wallbox_ladevorgaenge=4 + i,
+                           speicher_ladung_netz_kwh=10.0 + i)   # Regel 22: Netzladung des Speichers
             await _anlage(db, region=region, kwp=kwp, speicher_kwh=10.0, monate={m: mit for m in monate},
                           hat_balkonkraftwerk=region == "NW", bkw_wp=800.0 if region == "NW" else None,
                           hat_eauto=region == "NW", hat_wallbox=region == "NW",

@@ -102,8 +102,14 @@ describe('Seite «Lage»', () => {
     oeffnen('/?z=12m&r=NW', { status: 200, inhalt: region })
     expect(await screen.findByText('Installierte Leistung')).toBeInTheDocument()
     expect(text()).toContain('12 Monate: März 2029 bis Februar 2030. Der März 2030 ist noch vorläufig und zählt hier noch nicht.')
-    expect(text()).toContain('Ertrag je kWp in 12 Monaten, März 2029 bis Februar 2030')
-    expect(kennzeilen().join()).toContain('Ertrag je kWp, Durchschnitt930Die zwölf Monate davor: 880')
+    // Regel 20: über mehrere Monate das Mittel je Monat, ohne den Hinweis «mit jedem Monat»; Regel 21: Autarkie und
+    // Eigenverbrauch auch über mehrere Monate, mit Vorjahr.
+    expect(text()).toContain('Ertrag je kWp je Monat in 12 Monaten, März 2029 bis Februar 2030')
+    expect(text()).toContain('Median der Anlagen, kWh je kWp und Monat')
+    expect(text()).not.toContain('mit jedem Monat')
+    expect(kennzeilen().join()).toContain('Ertrag je kWp, Durchschnitt78Die zwölf Monate davor: 73')
+    expect(kennzeilen().join()).toContain('Autarkie, Median68,4 %')
+    expect(kennzeilen().join()).toContain('Eigenverbrauch, Durchschnitt41,2 %Die zwölf Monate davor: 40,1 %')
     const speicher = kachel('Speicher')
     expect(speicher.querySelector('.kv')?.textContent).toBe('53,8kWh')
     expect((speicher.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ')).toContain('6 Anlagen, Median 9,7 kWh')
@@ -248,13 +254,15 @@ describe('Seite «Lage»', () => {
     expect(text()).not.toContain('weniger als 1')
   })
 
-  it('«Gesamt»: Verweis auf «Jahresertrag nach Region» statt der Monatszahl, ohne Autarkie und Eigenverbrauch', async () => {
+  it('«Gesamt»: Ertrag je kWp je Monat, Autarkie und Eigenverbrauch je Anlage (Regel 20/21), ohne Vorjahr', async () => {
     oeffnen('/?z=gesamt', { status: 200, inhalt: gesamt })
-    expect(await screen.findByText('Den Ertrag je kWp und Jahr zeigt «Jahresertrag nach Region» →')).toBeInTheDocument()
-    expect(text()).not.toContain('Autarkie')
-    expect(text()).not.toContain('Eigenverbrauch')
-    expect(kennzeilen(true).join()).not.toContain('Durchschnitt')   // ohne Monatszahl keine Durchschnitt-Zeile (außer den Kurzkarten)
-    expect(document.querySelector('.hero')).toBeNull()
+    expect(await screen.findByText('Ertrag je kWp je Monat über die ganze Zeit')).toBeInTheDocument()
+    expect(document.querySelector('.hero')?.textContent).toBe('82kWh/kWp')
+    expect(kennzeilen().join()).toContain('Autarkie, Median71,5 %')
+    expect(kennzeilen().join()).toContain('Eigenverbrauch, Median36,2 %')
+    // Ein Vorjahr gibt es bei «Gesamt» nicht: keine Vorjahreszeile, kein «Die zwölf Monate davor».
+    expect(text()).not.toContain('Die zwölf Monate davor')
+    expect(text()).not.toContain('Den Ertrag je kWp und Jahr zeigt')
     // Summen über mehrere Monate: erster gezählter Monat und «n von m Monaten» aus der Antwort
     expect(text()).toContain('Erzeugt seit Januar 2027')
     expect(text()).toContain('39 von 41 Monaten')

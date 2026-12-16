@@ -13,7 +13,7 @@ import { Saeulen } from '../diagramme/Saeulen'
 import { anlagen, energie, monatsKuerzel, monatsname, prozent, zahl } from '../format'
 import { Filterzeile } from '../teile/Filterzeile'
 import { Flaeche } from '../teile/Flaeche'
-import { MedianZeile, OhneWertJeAnlage, WertKachel, jahresgangPunkte, jahresgangReihen, jeAnlage } from '../teile/Lagezeilen'
+import { MedianZeile, OhneWertJeAnlage, WertKachel, jahresgangPunkte, jahresgangReihen, jeAnlage, jeMonat } from '../teile/Lagezeilen'
 import { Seitenrahmen } from '../teile/Seitenrahmen'
 import { zeitraumText } from '../teile/Zeitraum'
 import type { MonatsWert, SpeicherAntwort, Wert } from '../typen'
@@ -54,7 +54,31 @@ function Kennzahlen({ a }: { a: SpeicherAntwort }) {
           <br />entladen <WertText w={k.entladen_kwh} format={energie} /></>}>
         <WertZahl w={k.geladen_kwh} format={energie} />
       </Zahlkachel>
+      <Netzladung a={a} />
     </div>
+  )
+}
+
+/** Netzladung des Speichers (Bau-Konzept §2 Regel 22): Anteil der Anlagen mit mindestens einem Monat Netzladung und je
+ *  Anlage die Netzladung geteilt durch die Ladung über die Monate mit Netzladung — der Median, mit der mittleren Hälfte,
+ *  wenn die Antwort sie trägt; kein Durchschnitt. */
+function Netzladung({ a }: { a: SpeicherAntwort }) {
+  const n = a.kennzahlen.netzladung
+  if (n === null) return null
+  const anteil = n.anteil.status !== 'unter_mindestgruppe' ? n.anteil : null
+  const w = n.anteil_an_ladung?.zeitraum ?? null
+  const l = lageWerte(w)
+  return (
+    <>
+      <Zahlkachel titel="Anlagen mit Netzladung" fuss={anteil ? `${zahl(anteil.n)} von ${anlagen(anteil.von ?? 0)}` : undefined}>
+        <WertZahl w={n.anteil} format={(x) => <>{zahl(x, 1)}<small>%</small></>} />
+      </Zahlkachel>
+      <Zahlkachel titel="Anteil der Netzladung an der Ladung"
+        fuss={<>in Monaten mit Netzladung{zahlOderLuecke(w) !== null ? <> · <WertAnzahl w={w} /></> : null}
+          {l && l.q1 !== undefined && l.q3 !== undefined ? <><br />mittlere Hälfte {proz(l.q1)} bis {proz(l.q3)}</> : null}</>}>
+        <WertZahl w={w} format={(x) => <>{zahl(x, 1)}<small>% Median</small></>} />
+      </Zahlkachel>
+    </>
   )
 }
 
@@ -81,7 +105,7 @@ function NachKapazitaet({ a, zu12 }: { a: SpeicherAntwort; zu12: () => void }) {
           <thead>
             <tr>
               <th>Kapazität</th><th className="num">Anlagen</th><th className="num">Wirkungsgrad</th><th className="num">Anl.</th>
-              <th className="num">Vollzyklen</th><th className="num">Anl.</th>
+              <th className="num">{jeMonat(zr, 'Vollzyklen')}</th><th className="num">Anl.</th>
             </tr>
           </thead>
           <tbody>
@@ -163,9 +187,9 @@ function Wirkungsgrad({ a, zu12 }: { a: SpeicherAntwort; zu12: () => void }) {
           <Spanne w={g.zeitraum} format={proz} beschreibung="Wirkungsgrad" quartileAb={a.kopf.quartile_ab} />
           <div>
             <Kennzeile name="Durchschnitt"><WertText w={durchschnitt(g.zeitraum)} format={proz} mitAnzahl={false} /></Kennzeile>
-            <Kennzeile name="Vorjahr, Median"><WertText w={g.vorjahr} format={proz} /></Kennzeile>
+            {g.vorjahr !== null ? <Kennzeile name="Vorjahr, Median"><WertText w={g.vorjahr} format={proz} /></Kennzeile> : null}
             <Kennzeile name="Außerhalb von 50 bis 100 %" zusatz="zählen nicht"><WertZahl w={g.ausserhalb} format={(x) => anlagen(x)} /></Kennzeile>
-            {z ? <MedianZeile name="Vollzyklen" w={z.zeitraum} format={kwh1} /> : null}
+            {z ? <MedianZeile name={jeMonat(zr, 'Vollzyklen')} w={z.zeitraum} format={kwh1} /> : null}
           </div>
         </>
       )}

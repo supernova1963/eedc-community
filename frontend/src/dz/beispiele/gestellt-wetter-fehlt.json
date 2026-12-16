@@ -372,38 +372,26 @@
     "monat": "2030-01",
     "ertrag_je_kwp": {
      "wert": 22,
-     "mittelwert": 22,
-     "n": 100,
-     "status": "ok",
-     "q1": 20,
-     "q3": 24
+     "n": 96,
+     "status": "ok"
     },
     "soll_je_kwp": {
      "wert": 20,
-     "mittelwert": 20,
-     "n": 100,
-     "status": "ok",
-     "q1": 18,
-     "q3": 22
+     "n": 96,
+     "status": "ok"
     }
    },
    {
     "monat": "2030-02",
     "ertrag_je_kwp": {
      "wert": 63,
-     "mittelwert": 62,
      "n": 100,
-     "status": "ok",
-     "q1": 57,
-     "q3": 68
+     "status": "ok"
     },
     "soll_je_kwp": {
      "wert": 59,
-     "mittelwert": 57,
      "n": 100,
-     "status": "ok",
-     "q1": 53,
-     "q3": 63
+     "status": "ok"
     }
    }
   ],
@@ -427,11 +415,8 @@
    "abgeleitet": true,
    "lage": {
     "wert": 964,
-    "mittelwert": 945,
     "n": 98,
-    "status": "ok",
-    "q1": 868,
-    "q3": 1042
+    "status": "ok"
    }
   },
   "sonnenschein": null

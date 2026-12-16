@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_db
 from dz import antwort, gruppen, komponenten as kp
 from dz.bestand import AnlageZeile, Bestand, lade_bestand
-from dz.filter import ART_GESAMT, Optionen, Zeitraum, pruefe_zeitraum
+from dz.filter import Optionen, Zeitraum, pruefe_zeitraum
 from dz.seite import kopf, monat_str, zeit_optionen
 
 REIHE = gruppen.SPEICHER_KAPAZITAET
@@ -48,6 +48,12 @@ def _kennzahlen(bestand: Bestand, zr: Zeitraum, gruppe_ids: list[int]) -> dict:
         "zyklen": kp.lage_im_zeitraum(bestand, kp.VOLLZYKLEN, gruppe_ids, zr),
         "geladen_kwh": kp.summe_im_zeitraum(bestand, "speicher_ladung_kwh", gruppe_ids, zr.monate),
         "entladen_kwh": kp.summe_im_zeitraum(bestand, "speicher_entladung_kwh", gruppe_ids, zr.monate),
+        # Bau-Konzept §2 Regel 22: «Anlagen mit Netzladung» (Form der Ausstattung über die Gruppe) und «Anteil der
+        # Netzladung an der Ladung» (Quote je Anlage über die Monate mit Netzladung, Regel 20); ohne Monate ``None``.
+        "netzladung": None if not zr.monate else {
+            "anteil": kp.anteil(kp.anlagen_mit_netzladung(bestand, gruppe_ids, zr.monate), len(gruppe_ids)),
+            "anteil_an_ladung": kp.lage_im_zeitraum(bestand, kp.NETZLADUNG_ANTEIL, gruppe_ids, zr),
+        },
     }
 
 
@@ -62,10 +68,10 @@ def _markiert(gewaehlt: gruppen.Klasse | None) -> list[str]:
 
 def _nach_kapazitaet(bestand: Bestand, zr: Zeitraum, gewaehlt: gruppen.Klasse | None) -> dict:
     """Je Klasse der festen Reihe mit Anlage (Zeilen-Liste, ``gruppen.feste_reihe``; unabhängig von ``k``) Anlagenzahl,
-    Wirkungsgrad und Vollzyklen im Zeitraum; bei ``gesamt`` ohne Lagen."""
+    Wirkungsgrad und Vollzyklen im Zeitraum (Werte je Anlage nach Bau-Konzept §2 Regel 20, auch bei ``gesamt``)."""
     zeilen = []
     for k, ids in gruppen.feste_reihe(REIHE, _mit_speicher(bestand), nur_mit_anlage=True):
-        ohne = zr.art == ART_GESAMT or not zr.monate
+        ohne = not zr.monate
         zeilen.append({
             "klasse": k.schluessel, "name": k.name, "anlagen": antwort.anzahl(len(ids), k.status),
             "wirkungsgrad": None if ohne else kp.verteilung(bestand, kp.WIRKUNGSGRAD, ids, zr.monate),

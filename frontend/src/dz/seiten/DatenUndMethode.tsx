@@ -129,6 +129,7 @@ const BEGRIFFE: [string, string][] = [
   ['Arbeitszahl', 'Wärme geteilt durch Strom der Wärmepumpe, ohne den Strom für Kühlen, Lüften und Entfeuchten, den eedc abzieht. Passiv gekühlte Anlagen, Monate, die eedc als nicht belastbar meldet, und Monate mit einer Arbeitszahl über 10 bleiben außen vor.'],
   ['Wirkungsgrad des Speichers', 'Entladung geteilt durch Ladung. Werte unter 50 und über 100 Prozent zählen nicht.'],
   ['Vollzyklen', 'Entladung geteilt durch die Kapazität — eine Näherung.'],
+  ['Netzladung des Speichers', 'Strom, den der Speicher aus dem Netz geladen hat; gezeigt für die Monate, in denen eedc eine Netzladung sendet.'],
   ['Verbrauch je 100 km', 'Ladung des E-Autos geteilt durch die gefahrenen Kilometer, mit Ladeverlusten. Als Ladung zu Hause zählt der Wert der Wallbox, dazu kommt, was unterwegs geladen wurde. Monate einer Anlage mit Wallbox, für die keine Ladung zu Hause gesendet wurde, zählen nicht. Für Anlagen, die zuletzt vor dem 27. September 2026 gesendet haben, gelten die Werte, wie sie gesendet wurden.'],
   ['Median', 'Der mittlere Wert: die Hälfte der Anlagen liegt darüber, die Hälfte darunter.'],
   ['Mittlere Hälfte', 'Der Bereich vom unteren bis zum oberen Viertel der Anlagen.'],
@@ -145,15 +146,29 @@ function WieDieZahlenEntstehen() {
         </table>
       </div>
       <p className="fn">
-        <b>Mehrere Monate.</b> Für «12 Monate», ein Jahr und «Gesamt» zählt bei Kennzahlen je Anlage nur, wer jeden Monat
-        des Zeitraums gesendet hat. Nichts wird aufgefüllt. Summen zählen jede Anlage mit den Monaten, die sie gesendet hat.
+        <b>Mehrere Monate.</b> Für «12 Monate», ein Jahr und «Gesamt» zählt jede Anlage mit den Monaten, die sie im
+        Zeitraum gesendet hat. Ein Anteil wie Autarkie, Wirkungsgrad oder Sonnenanteil ist die Summe über diese Monate,
+        geteilt durch die Summe der Bezugsgröße. Eine Menge wie Ertrag je kWp, Strom der Wärmepumpe oder Kilometer ist der
+        Durchschnitt je Monat. Fehlende Monate werden nicht aufgefüllt. Summen zählen jede Anlage mit den Monaten, die sie
+        gesendet hat.
       </p>
       <p className="fn">
-        <b>Jahresertrag.</b> Aus den letzten zwölf abgeschlossenen Monaten einer Anlage. Hat sie weniger, rechnet der Server
+        <b>Autarkie und Eigenverbrauch.</b> Für einen einzelnen Monat steht der Prozentwert, den eedc gesendet hat. Über
+        mehrere Monate ist die Autarkie der Eigenverbrauch geteilt durch Eigenverbrauch und Netzbezug zusammen, der
+        Eigenverbrauch der Eigenverbrauch geteilt durch die Erzeugung, höchstens 100 Prozent — je summiert über die Monate
+        der Anlage.
+      </p>
+      <p className="fn"><b>Ausnahmen.</b> Drei Zahlen entstehen anders:</p>
+      <ul className="cl">
+        <li><span><b>Jahr auf «Prognose & Wetter».</b> Ertrag und Soll seit Januar sind die laufende Summe der Monatswerte.
+          Der Monatswert ist der Median der Anlagen, die diesen Monat gesendet haben.</span></li>
+        <li><span><b>Hochrechnung.</b> Für das laufende Jahr: der Ertrag bis zum letzten Monat plus das Soll der restlichen
+          Monate. Sie ist als abgeleitet gekennzeichnet und keine Vorhersage.</span></li>
+        <li><span><b>Jahresertrag.</b> Aus den letzten zwölf abgeschlossenen Monaten einer Anlage. Hat sie weniger, rechnet der Server
         mit ihrem Soll auf das Jahr hoch — ein Frühling zählt dann als Frühling, nicht als Zwölftel des Jahres; die Seite
         nennt, wie viele Werte hochgerechnet sind. Ohne Soll oder mit einem letzten Monat, der mehr als ein Jahr
-        zurückliegt, gibt es keinen Jahresertrag.
-      </p>
+        zurückliegt, gibt es keinen Jahresertrag.</span></li>
+      </ul>
       <p className="fn">
         <b>Vorläufig.</b> Ein Monat kommt mit dem Monatsabschluss in eedc, also nach und nach. Der jüngste Monat heißt
         «vorläufig», solange weniger als 80 Prozent der Anlagen des Vormonats ihn gesendet haben. «12 Monate» und das
@@ -164,10 +179,6 @@ function WieDieZahlenEntstehen() {
         180 kWh je kWp. Bei der Auswertung zählt eine Menge nicht mit, wenn sie nicht sein kann: mehr Wärme als das
         Zehnfache des Stroms der Wärmepumpe, oder ein Verbraucher mit mehr als dem Zehnfachen dessen, was Erzeugung,
         Netzbezug und Speicher im Monat hergeben.
-      </p>
-      <p className="fn">
-        <b>Abgeleitet.</b> Die «Hochrechnung» des laufenden Jahres ist der bisherige Ertrag plus das Soll der fehlenden
-        Monate. Sie ist als abgeleitet gekennzeichnet und keine Vorhersage.
       </p>
       <p className="fn">
         <b>Rundung.</b> Gerundet wird kaufmännisch und einmal, am Server, auf die Stellen, die die Seite zeigt. Zahlen einer

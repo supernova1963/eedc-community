@@ -31,6 +31,7 @@ import hashlib
 import json
 import os
 import re
+import statistics
 import sys
 from datetime import date
 from pathlib import Path
@@ -431,7 +432,10 @@ class _Zaehlung:
                 self.jahresertrag[zelle] = self.jahresertrag.get(zelle, 0) + 1
 
     async def fenster(self, von: int, bis: int) -> dict:
-        """Je Zelle: Anlagen mit jedem Monat des Fensters (Ertrag) — Monatszahl über mehrere Monate."""
+        """Je Zelle: Anlagen mit kWp über null und Ertrag in mindestens einem Monat des Fensters — Monatszahl über mehrere
+        Monate (Bau-Konzept §2 Regel 20: jede Anlage mit ihren Monaten); dazu je Anlage Autarkie und Eigenverbrauch aus
+        den kWh über die Monate, die sie tragen (Regel 21, eigene Rechnung in SQL: Σ ÷ Σ), als Listen ``autarkie_werte``
+        und ``eigenverbrauch_werte``."""
         if (von, bis) in self.fenster_cache:
             return self.fenster_cache[(von, bis)]
         from sqlalchemy import func, select
@@ -441,16 +445,31 @@ class _Zaehlung:
         k = self._k().label("k")
         mi = Monatswert.jahr * 12 + Monatswert.monat - 1
         im_fenster = mi.between(von, bis) & (mi < self._jetzt_index())
-        vollstaendig = (
+        mit_ertrag = (
             select(Monatswert.anlage_id).where(im_fenster, Monatswert.ertrag_kwh.isnot(None))
-            .group_by(Monatswert.anlage_id).having(func.count() == bis - von + 1).subquery()
+            .group_by(Monatswert.anlage_id).subquery()
         )
-        qv = (select(Anlage.region, k, func.count()).join(vollstaendig, vollstaendig.c.anlage_id == Anlage.id)
+        qv = (select(Anlage.region, k, func.count()).join(mit_ertrag, mit_ertrag.c.anlage_id == Anlage.id)
               .where(Anlage.kwp > 0).group_by(Anlage.region, k))
+        ev, nb, ert = Monatswert.eigenverbrauch_kwh, Monatswert.netzbezug_kwh, Monatswert.ertrag_kwh
+        qa = (select(Anlage.region, k, func.sum(ev), func.sum(nb)).join(Monatswert, Monatswert.anlage_id == Anlage.id)
+              .where(im_fenster, ev.isnot(None), nb.isnot(None), ev + nb > 0)
+              .group_by(Monatswert.anlage_id, Anlage.region, k))
+        qe = (select(Anlage.region, k, func.sum(ev), func.sum(ert)).join(Monatswert, Monatswert.anlage_id == Anlage.id)
+              .where(im_fenster, ev.isnot(None), ert > 0)
+              .group_by(Monatswert.anlage_id, Anlage.region, k))
         aus: dict = {}
         async with self.engine.connect() as conn:
             for region, kk, n in (await conn.execute(qv)).all():
-                aus.setdefault((region, kk), {})["vollstaendig"] = n
+                aus.setdefault((region, kk), {})["mit_ertrag"] = n
+            for region, kk, s_ev, s_nb in (await conn.execute(qa)).all():
+                zelle = aus.setdefault((region, kk), {})
+                zelle.setdefault("autarkie_werte", []).append(100.0 * float(s_ev) / (float(s_ev) + float(s_nb)))
+                zelle["mit_autarkie"] = zelle.get("mit_autarkie", 0) + 1
+            for region, kk, s_ev, s_ert in (await conn.execute(qe)).all():
+                zelle = aus.setdefault((region, kk), {})
+                zelle.setdefault("eigenverbrauch_werte", []).append(min(100.0, 100.0 * float(s_ev) / float(s_ert)))
+                zelle["mit_eigenverbrauch"] = zelle.get("mit_eigenverbrauch", 0) + 1
         self.fenster_cache[(von, bis)] = aus
         return aus
 
@@ -515,6 +534,12 @@ class _Zaehlung:
             n = int((await conn.execute(q)).scalar())
         self.distinct_cache[schluessel] = n
         return n
+
+
+def _liste_zellen(daten: dict, feld: str, regionen, klassen) -> list[float]:
+    return [w for (region, k), werte in daten.items()
+            if (regionen is None or region in regionen) and (klassen is None or klassen[0] <= k <= klassen[1])
+            for w in werte.get(feld, [])]
 
 
 def _summe_zellen(daten: dict, feld: str, regionen, klassen) -> int:
@@ -675,21 +700,40 @@ async def _anlagenzahlen_pruefen(d: dict, r, g, z: _Zaehlung, e: _Erwartung, feh
             n += _vergleich(zelle(z.monat.get(_monat_aus(eintrag["monat"]), {}), "ertrag"), eintrag,
                             f"jahresgang.{eintrag['monat']}", fehler)
     mz = d["monatszahl"]
-    if zr["art"] != "gesamt" and zr["von"]:
+    if zr["von"]:
+        # Regel 20: jede Anlage mit Ertrag in mindestens einem Monat, auch bei «Gesamt» (dort ohne Vorjahr).
         von, bis = _mi(*_monat_aus(zr["von"])), _mi(*_monat_aus(zr["bis"]))
-        jetzt, vorher = await z.fenster(von, bis), await z.fenster(von - 12, bis - 12)
-        n += _vergleich(zelle(jetzt, "vollstaendig"), mz["ertrag_je_kwp"]["zeitraum"], "monatszahl", fehler)
-        n += _vergleich(zelle(vorher, "vollstaendig"), mz["ertrag_je_kwp"]["vorjahr"], "monatszahl.vorjahr", fehler)
+        n += _vergleich(zelle(await z.fenster(von, bis), "mit_ertrag"), mz["ertrag_je_kwp"]["zeitraum"], "monatszahl",
+                        fehler)
+        if zr["art"] == "gesamt":
+            if mz["ertrag_je_kwp"]["vorjahr"] is not None:
+                fehler.append("monatszahl.vorjahr bei gesamt")
+        else:
+            n += _vergleich(zelle(await z.fenster(von - 12, bis - 12), "mit_ertrag"), mz["ertrag_je_kwp"]["vorjahr"],
+                            "monatszahl.vorjahr", fehler)
         if zr["art"] == "monat":
             m = _monat_aus(zr["von"])
             for feld, schluessel in (("autarkie", "autarkie_prozent"), ("eigenverbrauch", "eigenverbrauch_prozent")):
                 n += _vergleich(zelle(z.monat.get(m, {}), feld), mz[schluessel]["zeitraum"], schluessel, fehler)
                 n += _vergleich(zelle(z.monat.get((m[0] - 1, m[1]), {}), feld), mz[schluessel]["vorjahr"],
                                 f"{schluessel}.vorjahr", fehler)
-        elif mz["autarkie_prozent"] is not None or mz["eigenverbrauch_prozent"] is not None:
-            fehler.append("monatszahl: Prozentwerte bei mehreren Monaten")
-    elif mz["ertrag_je_kwp"] is not None:
-        fehler.append("monatszahl bei gesamt")
+        else:
+            # Regel 21: über mehrere Monate je Anlage aus den kWh (eigene Rechnung in SQL), Anlagen, Median, Durchschnitt.
+            fenster = [("zeitraum", von, bis)] + ([] if zr["art"] == "gesamt" else [("vorjahr", von - 12, bis - 12)])
+            for feld, schluessel in (("autarkie", "autarkie_prozent"), ("eigenverbrauch", "eigenverbrauch_prozent")):
+                if mz[schluessel] is None:
+                    fehler.append(f"{schluessel}: fehlt bei mehreren Monaten")
+                    continue
+                if zr["art"] == "gesamt" and mz[schluessel]["vorjahr"] is not None:
+                    fehler.append(f"{schluessel}.vorjahr bei gesamt")
+                for teil, a, b in fenster:
+                    daten = await z.fenster(a, b)
+                    n += _vergleich(zelle(daten, f"mit_{feld}"), mz[schluessel][teil], f"{schluessel}.{teil}", fehler)
+                    werte = _liste_zellen(daten, f"{feld}_werte", regionen, klassen)
+                    ist = mz[schluessel][teil]
+                    if "wert" in ist and werte and (abs(ist["wert"] - statistics.median(werte)) > 0.05 + 1e-6
+                                                    or abs(ist["mittelwert"] - statistics.fmean(werte)) > 0.05 + 1e-6):
+                        fehler.append(f"{schluessel}.{teil}: Median oder Durchschnitt gegen die eigene Rechnung")
     summen = d["summen"]
     if "mit_summen" in d["filter"]:
         fehler.append("filter.mit_summen steht noch in der Antwort (entfällt mit Schritt A5b)")
@@ -993,6 +1037,16 @@ async def _gegenproben(antworten: dict, z: _Zaehlung, e: _Erwartung) -> list[tup
     fehler_a: list[str] = []
     await _anlagenzahlen_pruefen(da, ka[1], ka[2], z, e, fehler_a)
     ergebnis.append(("Anlagenzahl gegen SQL", bool(fehler_a)))
+    # Regel 21: Autarkie über mehrere Monate gegen die eigene Rechnung aus den kWh (Median verschoben, Anlagenzahl).
+    for name, aendern in (("Autarkie über mehrere Monate: Median", lambda x: x.__setitem__("wert", x["wert"] + 1.0)),
+                          ("Autarkie über mehrere Monate: Anlagen", lambda x: x.__setitem__("n", x["n"] + 1))):
+        kt = erste(lambda k, d: k[1] is None and k[2] is None and d["filter"]["zeitraum"]["art"] in ("12m", "jahr")
+                   and "wert" in d["monatszahl"]["autarkie_prozent"]["zeitraum"])
+        dt = copy.deepcopy(antworten[kt])
+        aendern(dt["monatszahl"]["autarkie_prozent"]["zeitraum"])
+        fehler_t: list[str] = []
+        await _anlagenzahlen_pruefen(dt, kt[1], kt[2], z, e, fehler_t)
+        ergebnis.append((name, bool(fehler_t)))
 
     # Schritt A5b: eingeschränkte Auswahl — eine Klasse ohne Anlage in der Region angeboten, eine mit Anlage weggelassen.
     kb = erste(lambda k, d: k[1] is not None and k[2] is None

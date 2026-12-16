@@ -705,228 +705,156 @@
     "monat": "2029-01",
     "ertrag_je_kwp": {
      "wert": 22,
-     "mittelwert": 22,
      "n": 100,
-     "status": "ok",
-     "q1": 20,
-     "q3": 24
+     "status": "ok"
     },
     "soll_je_kwp": {
      "wert": 20,
-     "mittelwert": 20,
      "n": 100,
-     "status": "ok",
-     "q1": 18,
-     "q3": 22
+     "status": "ok"
     }
    },
    {
     "monat": "2029-02",
     "ertrag_je_kwp": {
      "wert": 63,
-     "mittelwert": 62,
      "n": 100,
-     "status": "ok",
-     "q1": 57,
-     "q3": 68
+     "status": "ok"
     },
     "soll_je_kwp": {
      "wert": 59,
-     "mittelwert": 57,
      "n": 100,
-     "status": "ok",
-     "q1": 53,
-     "q3": 63
+     "status": "ok"
     }
    },
    {
     "monat": "2029-03",
     "ertrag_je_kwp": {
      "wert": 151,
-     "mittelwert": 148,
      "n": 100,
-     "status": "ok",
-     "q1": 136,
-     "q3": 163
+     "status": "ok"
     },
     "soll_je_kwp": {
      "wert": 140,
-     "mittelwert": 138,
      "n": 100,
-     "status": "ok",
-     "q1": 126,
-     "q3": 152
+     "status": "ok"
     }
    },
    {
     "monat": "2029-04",
     "ertrag_je_kwp": {
      "wert": 276,
-     "mittelwert": 270,
      "n": 100,
-     "status": "ok",
-     "q1": 248,
-     "q3": 298
+     "status": "ok"
     },
     "soll_je_kwp": {
      "wert": 257,
-     "mittelwert": 252,
      "n": 100,
-     "status": "ok",
-     "q1": 231,
-     "q3": 277
+     "status": "ok"
     }
    },
    {
     "monat": "2029-05",
     "ertrag_je_kwp": {
      "wert": 426,
-     "mittelwert": 417,
      "n": 100,
-     "status": "ok",
-     "q1": 383,
-     "q3": 460
+     "status": "ok"
     },
     "soll_je_kwp": {
      "wert": 396,
-     "mittelwert": 388,
      "n": 100,
-     "status": "ok",
-     "q1": 357,
-     "q3": 428
+     "status": "ok"
     }
    },
    {
     "monat": "2029-06",
     "ertrag_je_kwp": {
      "wert": 584,
-     "mittelwert": 572,
      "n": 100,
-     "status": "ok",
-     "q1": 526,
-     "q3": 631
+     "status": "ok"
     },
     "soll_je_kwp": {
      "wert": 543,
-     "mittelwert": 532,
      "n": 100,
-     "status": "ok",
-     "q1": 489,
-     "q3": 587
+     "status": "ok"
     }
    },
    {
     "monat": "2029-07",
     "ertrag_je_kwp": {
      "wert": 744,
-     "mittelwert": 729,
      "n": 100,
-     "status": "ok",
-     "q1": 670,
-     "q3": 804
+     "status": "ok"
     },
     "soll_je_kwp": {
      "wert": 692,
-     "mittelwert": 678,
      "n": 100,
-     "status": "ok",
-     "q1": 623,
-     "q3": 747
+     "status": "ok"
     }
    },
    {
     "monat": "2029-08",
     "ertrag_je_kwp": {
      "wert": 885,
-     "mittelwert": 867,
      "n": 100,
-     "status": "ok",
-     "q1": 796,
-     "q3": 956
+     "status": "ok"
     },
     "soll_je_kwp": {
      "wert": 823,
-     "mittelwert": 807,
      "n": 100,
-     "status": "ok",
-     "q1": 741,
-     "q3": 889
+     "status": "ok"
     }
    },
    {
     "monat": "2029-09",
     "ertrag_je_kwp": {
      "wert": 989,
-     "mittelwert": 969,
      "n": 100,
-     "status": "ok",
-     "q1": 890,
-     "q3": 1068
+     "status": "ok"
     },
     "soll_je_kwp": {
      "wert": 920,
-     "mittelwert": 901,
      "n": 100,
-     "status": "ok",
-     "q1": 828,
-     "q3": 993
+     "status": "ok"
     }
    },
    {
     "monat": "2029-10",
     "ertrag_je_kwp": {
      "wert": 1055,
-     "mittelwert": 1034,
      "n": 100,
-     "status": "ok",
-     "q1": 950,
-     "q3": 1139
+     "status": "ok"
     },
     "soll_je_kwp": {
      "wert": 981,
-     "mittelwert": 962,
      "n": 100,
-     "status": "ok",
-     "q1": 883,
-     "q3": 1060
+     "status": "ok"
     }
    },
    {
     "monat": "2029-11",
     "ertrag_je_kwp": {
      "wert": 1084,
-     "mittelwert": 1062,
      "n": 100,
-     "status": "ok",
-     "q1": 976,
-     "q3": 1171
+     "status": "ok"
     },
     "soll_je_kwp": {
      "wert": 1008,
-     "mittelwert": 988,
      "n": 100,
-     "status": "ok",
-     "q1": 907,
-     "q3": 1089
+     "status": "ok"
     }
    },
    {
     "monat": "2029-12",
     "ertrag_je_kwp": {
      "wert": 1101,
-     "mittelwert": 1079,
      "n": 100,
-     "status": "ok",
-     "q1": 991,
-     "q3": 1189
+     "status": "ok"
     },
     "soll_je_kwp": {
      "wert": 1024,
-     "mittelwert": 1003,
      "n": 100,
-     "status": "ok",
-     "q1": 922,
-     "q3": 1106
+     "status": "ok"
     }
    }
   ],

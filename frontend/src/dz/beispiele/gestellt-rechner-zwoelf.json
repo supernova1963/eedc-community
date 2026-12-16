@@ -260,13 +260,23 @@
    }
   },
   "ertrag_je_kwp": {
-   "wert": 120,
-   "mittelwert": 120,
+   "wert": 10,
+   "mittelwert": 10,
    "n": 1,
    "status": "ok"
   },
-  "autarkie_prozent": null,
-  "eigenverbrauch_prozent": null,
+  "autarkie_prozent": {
+   "wert": 64.5,
+   "mittelwert": 64.5,
+   "n": 1,
+   "status": "ok"
+  },
+  "eigenverbrauch_prozent": {
+   "wert": 42.0,
+   "mittelwert": 42.0,
+   "n": 1,
+   "status": "ok"
+  },
   "speicher": {
    "anteil": {
     "wert": 99.5,

@@ -17,8 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_db
 from dz import antwort, gruppen
 from dz.bestand import AnlageZeile, Bestand, Monat, lade_bestand
-from dz.filter import ART_GESAMT, Optionen, Zeitraum, pruefe_zeitraum
-from dz.kennzahlen import je_kwp
+from dz.filter import Optionen, Zeitraum, pruefe_zeitraum
+from dz.kennzahlen import je_kwp, mittel_je_monat
 from dz.seite import ertrag_je_kwp_im_monat, kopf, monat_str, zeit_optionen
 
 
@@ -39,27 +39,30 @@ def _in_klasse(a: AnlageZeile, klasse: gruppen.Klasse) -> bool:
 
 
 def _bkw_je_anlage(bestand: Bestand, ids: list[int], monate: tuple[Monat, ...], je_modul_kwp: bool) -> list[float]:
-    """Erzeugung je Anlage über die Monate (je kWp Modulleistung, wenn ``je_modul_kwp``) — nur Anlagen mit jedem Monat
-    (§2 Regel 11) und, je kWp, mit Modulleistung."""
+    """Erzeugung je Anlage als Mittel je Monat (je kWp Modulleistung, wenn ``je_modul_kwp``) — Bau-Konzept §2 Regel 20:
+    jede Anlage mit Erzeugung des Balkonkraftwerks in mindestens einem Monat, über diese Monate
+    (``kennzahlen.mittel_je_monat``); je kWp nur mit Modulleistung."""
     aus = []
     for aid in ids:
         zeilen = bestand.je_anlage.get(aid, {})
-        if not monate or not all(m in zeilen and zeilen[m].bkw_erzeugung_kwh is not None for m in monate):
+        werte = [zeilen[m].bkw_erzeugung_kwh for m in monate if m in zeilen and zeilen[m].bkw_erzeugung_kwh is not None]
+        if not werte:
             continue
-        summe = sum(zeilen[m].bkw_erzeugung_kwh for m in monate)
+        mittel = mittel_je_monat(werte)
         if not je_modul_kwp:
-            aus.append(summe)
+            aus.append(mittel)
         elif (kwp := _modul_kwp(bestand.anlagen[aid])) is not None:
-            aus.append(je_kwp(summe, kwp))
+            aus.append(je_kwp(mittel, kwp))
     return aus
 
 
 def _zeitraum_lage(bestand: Bestand, zr: Zeitraum, ids: list[int], je_modul_kwp: bool) -> dict | None:
-    """Form der Monatszahl auf «Lage»: ``zeitraum`` und ``vorjahr``; bei ``gesamt`` ``null``."""
-    if zr.art == ART_GESAMT or not zr.monate:
+    """Form der Monatszahl auf «Lage»: ``zeitraum`` und ``vorjahr`` (bei ``gesamt`` ``None``); ohne Monate ``null``."""
+    if not zr.monate:
         return None
-    return {schluessel: antwort.verteilung(_bkw_je_anlage(bestand, ids, monate, je_modul_kwp), stellen=1)
-            for schluessel, monate in (("zeitraum", zr.monate), ("vorjahr", zr.vorjahr or ()))}
+    return {schluessel: None if monate is None else antwort.verteilung(
+                _bkw_je_anlage(bestand, ids, monate, je_modul_kwp), stellen=1)
+            for schluessel, monate in (("zeitraum", zr.monate), ("vorjahr", zr.vorjahr))}
 
 
 def _kennzahlen(bestand: Bestand, zr: Zeitraum, gruppe_ids: list[int]) -> dict:

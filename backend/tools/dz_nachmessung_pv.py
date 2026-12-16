@@ -48,7 +48,8 @@ class _Pv:
         self.quote_jahr: dict = {}
         for jahr in range(erster[0], ende[0] + 1):
             monate = [(jahr, m) for m in range(1, 13) if (jahr, m) <= ende]
-            self.quote_jahr[jahr] = (monate, set.intersection(*[self.quote_monat.get(m, set()) for m in monate]))
+            # Bau-Konzept §2 Regel 20: jede Anlage mit mindestens einem Monat mit Ertrag und Soll über null im Jahr.
+            self.quote_jahr[jahr] = (monate, set().union(*[self.quote_monat.get(m, set()) for m in monate]))
 
 
 def _gruppe(daten: Daten, regionen, klassen) -> list:
@@ -106,10 +107,10 @@ def _anlagenzahlen(d: dict, r, g, pv: _Pv, e, fehler: list[str]) -> int:
         n += vergleich(len(pv.quote_monat.get(monat_aus(zelle["monat"]), set()) & ids), zelle,
                        f"soll.{zelle['monat']}", fehler)
     for zeile in d["ertrag_gegen_soll"]["jahre"]:
-        monate, vollstaendig = pv.quote_jahr.get(zeile["jahr"], ([], set()))
+        monate, mit_quote = pv.quote_jahr.get(zeile["jahr"], ([], set()))
         if not monate or zeile.get("bis") != text(monate[-1]):
             fehler.append(f"soll.jahr {zeile['jahr']}: bis {zeile.get('bis')}")
-        n += vergleich(len(vollstaendig & ids), zeile, f"soll.jahr {zeile['jahr']}", fehler)
+        n += vergleich(len(mit_quote & ids), zeile, f"soll.jahr {zeile['jahr']}", fehler)
     nur_region = [a.kwp for a in _gruppe(pv.d, regionen, None) if a.kwp > 0]
     erwartet = saeulen(gruppen.GROESSE, nur_region)
     n += saeulen_pruefen(erwartet, d["anlagengroesse"]["klassen"], "anlagengroesse", fehler)

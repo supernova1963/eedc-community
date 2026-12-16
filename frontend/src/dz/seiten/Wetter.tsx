@@ -62,7 +62,7 @@ function Kacheln({ a }: { a: WetterAntwort }) {
   return (
     <>
       <div className="g g6 wetter-kacheln">
-        <Zahlkachel titel={`Ertrag ${j.jahr} bis ${bis}`} fuss={<>Median je Anlage, aufgelaufen · <WertAnzahl w={letzter.ertrag_je_kwp} /></>}>
+        <Zahlkachel titel={`Ertrag ${j.jahr} bis ${bis}`} fuss={<>Summe der Monatswerte seit Januar · {bis}: <WertAnzahl w={letzter.ertrag_je_kwp} /></>}>
           <WertZahl w={letzter.ertrag_je_kwp} format={grossKwh} />
         </Zahlkachel>
         <Zahlkachel titel={`Ertrag gegen Soll ${j.jahr}`} fuss={<>Median, Januar bis {bis} · <WertAnzahl w={j.ertrag_gegen_soll} /></>}>
@@ -199,7 +199,7 @@ function JahrLinie({ j }: { j: WetterJahr }) {
   if (weiter && h) reihen.push({ schluessel: 'hoch', name: 'Hochrechnung, abgeleitet', farbe: 'akt', gestrichelt: true })
   if (weiter && sollJahr) reihen.push({ schluessel: 'solljahr', name: 'Soll des ganzen Jahres', farbe: 'mute', gestrichelt: true })
   return (
-    <Flaeche klasse="p w2" titel={`Jahr ${j.jahr}: Ertrag und Soll`} unter="Aufgelaufene kWh je kWp seit Januar, Median der Anlagen mit jedem Monat">
+    <Flaeche klasse="p w2" titel={`Jahr ${j.jahr}: Ertrag und Soll`} unter="Aufgelaufene kWh je kWp seit Januar, laufende Summe der Monatswerte">
       <div className="leg">
         <span><i className="key" />Ertrag</span>
         <span><i className="key mute" />Soll laut PVGIS bis {monatAllein(j.bis)}</span>
@@ -209,11 +209,12 @@ function JahrLinie({ j }: { j: WetterJahr }) {
       <Linie punkte={punkte} reihen={reihen} format={kwhKwp} beschreibung={`Aufgelaufener Ertrag und Soll je kWp, ${j.jahr}`} />
       <p className="fn">
         {j.hochrechnung
-          ? <>Gestrichelt: vom Stand Ende {monatAllein(j.bis)} zur Hochrechnung — je Anlage der Ertrag bis {monatAllein(j.bis)} plus
-            das Soll der fehlenden Monate, abgeleitet, keine Vorhersage — und zum Soll des ganzen Jahres. Dazwischen liegen
-            keine Werte. </>
+          ? <>Gestrichelt: vom Stand Ende {monatAllein(j.bis)} zur Hochrechnung — der Ertrag bis {monatAllein(j.bis)} plus das
+            Soll der fehlenden Monate, abgeleitet, keine Vorhersage — und zum Soll des ganzen Jahres. Dazwischen liegen keine
+            Werte. </>
           : <>Das Jahr ist abgeschlossen; eine Hochrechnung gibt es nur im laufenden Jahr. </>}
-        Der Median steht je Monat für sich; die Linien sind keine Summe von Medianen.
+        Der Monatswert ist der Median der Anlagen, die den Monat gesendet haben; die Linien sind die laufende Summe dieser
+        Monatswerte.
       </p>
     </Flaeche>
   )
@@ -225,7 +226,7 @@ function JahrInZahlen({ a, j }: { a: WetterAntwort; j: WetterJahr }) {
   const satz = reiheSatz(a.quelle, ohneReihe(a))
   const s = j.sonnenschein
   return (
-    <Flaeche klasse="p w1" titel={`Jahr ${j.jahr} in Zahlen`} unter="kWh je kWp, Median der Anlagen mit jedem Monat von Januar an">
+    <Flaeche klasse="p w1" titel={`Jahr ${j.jahr} in Zahlen`} unter="kWh je kWp; Ertrag und Soll als laufende Summe der Monatswerte">
       <div>
         <Kennzeile name={`Ertrag bis ${bis}`}><WertText w={letzter.ertrag_je_kwp} format={kwhKwp} /></Kennzeile>
         <Kennzeile name={`Soll laut PVGIS bis ${bis}`}><WertText w={letzter.soll_je_kwp} format={kwhKwp} /></Kennzeile>
@@ -236,14 +237,14 @@ function JahrInZahlen({ a, j }: { a: WetterAntwort; j: WetterJahr }) {
           </Kennzeile>
         ) : null}
         <Kennzeile name="Soll für das ganze Jahr"><WertText w={j.soll_jahr_je_kwp} format={kwhKwp} /></Kennzeile>
-        <Kennzeile name="Anlagen mit jedem Monat"><WertZahl w={j.anlagen} format={(x) => zahl(x)} /></Kennzeile>
+        <Kennzeile name="Anlagen mit mindestens einem Monat"><WertZahl w={j.anlagen} format={(x) => zahl(x)} /></Kennzeile>
         <Kennzeile name={`Sonnenschein Januar bis ${s ? monatAllein(s.bis) : bis}`}
           zusatz={satz === null ? `gegen Mittel 1991–2020, ${reiheDerSeite(a)}` : undefined}
           danach={satz === null && s ? `${zahl(s.stunden, 1)} von ${zahl(s.mittel, 1)} Stunden im Mittel` : undefined}>
           {satz !== null ? <span className="unter satz">{satz}</span> : s ? proz(s.prozent) : <span className="unter">–</span>}
         </Kennzeile>
       </div>
-      <p className="fn">{j.hochrechnung ? 'Hochrechnung und Soll des ganzen Jahres zählen' : 'Das Soll des ganzen Jahres zählt'} nur Anlagen mit Jahres-Soll.</p>
+      <p className="fn">Das Soll des ganzen Jahres zählt nur Anlagen mit Jahres-Soll{j.hochrechnung ? '; die Hochrechnung rechnet mit diesem Soll' : ''}.</p>
       {satz === null && s ? <Quellenzeile quelle={a.quelle} abgeleitet="Prozent" /> : null}
     </Flaeche>
   )

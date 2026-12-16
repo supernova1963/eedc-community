@@ -2,7 +2,7 @@
 // (frontend/src/dz/beispiele/gestellt-*.json: erfundene Zahlen einer Testwelt, Stand 2030 — keine Antwort des Bestands,
 // Bau-Konzept §2 Regel 18). Dass die gestellten Dateien die Form der echten Antwort haben, prüft der Server
 // (backend/tests/test_dz_lage.py::test_gestellte_beispiele_haben_die_form_der_antwort).
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -73,14 +73,22 @@ describe('Seite «Speicher»', () => {
     expect(abrufe).toEqual(['/api/dz/speicher'])
   })
 
-  it('Klasse über «12 Monate»: markierte Klasse in Tabelle und Säulen, «mit jedem Monat des Zeitraums»', async () => {
+  it('Klasse über «12 Monate»: markierte Klasse in Tabelle und Säulen, Vollzyklen je Monat, Netzladung', async () => {
     oeffnen('/speicher?z=12m&k=alle&w=luft_wasser', () => spKlasse)
     expect(await screen.findByText('Anlagen mit Speicher')).toBeInTheDocument()
     expect(abrufe).toEqual(['/api/dz/speicher?z=12m&k=alle'])
     // Die Klasse «alle» der Filterzeile deckt jede Rohklasse: alle Zeilen und alle Säulen markiert.
     expect(flaeche('Wirkungsgrad und Zyklen nach Größe').querySelectorAll('tr.hervor')).toHaveLength(4)
     expect(document.querySelectorAll('[data-markiert="ja"]')).toHaveLength(6)
-    expect(text()).toContain('Median der Anlagen mit jedem Monat des Zeitraums')
+    // Regel 20: jede Anlage mit ihren Monaten — der Hinweis «mit jedem Monat» entfällt, Mengen heißen «… je Monat».
+    expect(text()).not.toContain('mit jedem Monat')
+    expect(text()).toContain('Vollzyklen je Monat, Median8,7 · 14 Anlagen')
+    expect(flaeche('Wirkungsgrad und Zyklen nach Größe').querySelector('thead')?.textContent).toContain('Vollzyklen je Monat')
+    // Regel 22: «Anlagen mit Netzladung» und der Median des Anteils an der Ladung mit der Unterzeile, kein Durchschnitt.
+    const netz = Array.from(document.querySelectorAll('.k')).find((k) => k.querySelector('.kl')?.textContent === 'Anteil der Netzladung an der Ladung')
+    expect((netz?.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ')).toBe(
+      'Anteil der Netzladung an der Ladung11,8% Medianin Monaten mit Netzladung · 5 Anlagenmittlere Hälfte 7,9 % bis 18,2 %')
+    expect(text()).toContain('Anlagen mit Netzladung35,7%5 von 14 Anlagen')
     expect(text()).toContain('Speicher · Kapazität alle')
   })
 
@@ -118,17 +126,23 @@ describe('Seite «Wärmepumpe»', () => {
     expect(abrufe).toEqual(['/api/dz/waermepumpe?z=12m&w=luft_wasser'])
     expect(flaeche('Arbeitszahl nach Bauart').querySelector('tr.hervor td')?.textContent).toBe('Luft-Wasser')
     expect(text()).toContain('Wärmepumpe · Luft-Wasser')
-    expect(text()).toContain('mit jedem Monat des Zeitraums')
+    expect(text()).not.toContain('mit jedem Monat')
+    expect(text()).toContain('Strom je Anlage je Monat in 12 Monaten')
+    expect(text()).toContain('Wärme je Monat, Median')
   })
 
-  it('«Gesamt»: der Satz statt eines Werts je Anlage, der Weg zu «12 Monate»; Summen bleiben', async () => {
-    oeffnen('/waermepumpe?z=gesamt', (url) => (url.includes('12m') ? wpBauart : wpGesamt))
+  it('«Gesamt»: Werte je Anlage (Regel 20), ohne Vorjahr; Summen bleiben', async () => {
+    oeffnen('/waermepumpe?z=gesamt', () => wpGesamt)
     expect(await screen.findByText('Anlagen mit Wärmepumpe')).toBeInTheDocument()
-    expect(screen.getAllByText('Über die ganze Zeit zeigt die Seite keinen Wert je Anlage.').length).toBeGreaterThan(0)
-    expect(text()).toContain('über die ganze Zeit kein Wert je Anlage')
+    expect(text()).not.toContain('keinen Wert je Anlage')
+    expect(screen.queryAllByRole('button', { name: /etwa «12 Monate»/ })).toHaveLength(0)
+    expect(text()).toContain('Arbeitszahl über die ganze Zeit, Median')
+    expect(text()).toContain('Strom je Anlage je Monat über die ganze Zeit')
+    // Das Vorjahr gibt es bei «Gesamt» nicht: die Kachel nennt den Grund statt «weniger als …».
+    const vorjahr = Array.from(document.querySelectorAll('.k')).find((k) => k.querySelector('.kl')?.textContent === 'Arbeitszahl im Vorjahr')
+    expect(vorjahr?.textContent).toContain('über die ganze Zeit gibt es kein Vorjahr')
     expect(text()).toContain('Wärme zusammen, gezeigte Monate')
-    await act(async () => fireEvent.click(screen.getAllByRole('button', { name: /etwa «12 Monate»/ })[0]))
-    expect(abrufe).toEqual(['/api/dz/waermepumpe?z=gesamt', '/api/dz/waermepumpe?z=12m'])
+    expect(abrufe).toEqual(['/api/dz/waermepumpe?z=gesamt'])
   })
 })
 
@@ -156,7 +170,10 @@ describe('Seite «E-Mobilität»', () => {
   it('«12 Monate» und verborgene Vorjahreswerte', async () => {
     oeffnen('/e-mobilitaet?z=12m', () => emZwoelf)
     expect(await screen.findByText('Anlagen mit E-Auto')).toBeInTheDocument()
-    expect(text()).toContain('mit jedem Monat des Zeitraums')
+    expect(text()).not.toContain('mit jedem Monat')
+    expect(text()).toContain('Fahrleistung je Anlage je Monat in 12 Monaten')
+    expect(text()).toContain('Ladung des E-Autos je Monat, Median')
+    expect(text()).toContain('Ladevorgänge je Monat, Median')
     expect(text()).toContain('Elektrisch gefahren, gezeigte Monate')
     expect(abrufe).toEqual(['/api/dz/emobilitaet?z=12m'])
   })
@@ -193,12 +210,14 @@ describe('Kurzkarten auf «Lage»', () => {
     expect(t).toContain('Verbrauch je 100 km, Median19,8 kWh · 6 Anlagen')
   })
 
-  it('«Gesamt»: die Lagen im Zeitraum tragen keinen Wert', async () => {
+  it('«Gesamt»: die Lagen im Zeitraum tragen Werte je Anlage (Regel 20), Mengen je Monat', async () => {
     oeffnen('/?z=gesamt', () => lageGesamt)
     expect(await screen.findByText('Installierte Leistung')).toBeInTheDocument()
     const t = ((document.querySelector('.kurzkarten') as HTMLElement).textContent ?? '').replace(/[\u00a0\u202f]/g, ' ')
     expect(t).toContain('Kapazität, Median9,5 kWh')
-    expect(t.match(/kein Wert je Anlage/g)).toHaveLength(6)
-    expect(t).toContain('Wirkungsgradkein Wert je Anlage')
+    expect(t).not.toContain('kein Wert je Anlage')
+    expect(t).toContain('Wirkungsgrad, Median88,6 %')
+    expect(t).toContain('Strom je Monat, Median310 kWh')
+    expect(t).toContain('Ladung an der Wallbox je Monat, Median160 kWh')
   })
 })

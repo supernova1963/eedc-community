@@ -65,10 +65,11 @@ export interface Zeitraum {
   ohne_vorlaeufigen_monat: string | null
 }
 
-/** Median, Durchschnitt, Quartile ab `kopf.quartile_ab` und Anlagenzahl. */
+/** Median, Durchschnitt, Quartile ab `kopf.quartile_ab` und Anlagenzahl; `vorjahr` ist bei «Gesamt» `null` (es gibt
+ *  keines). Über mehrere Monate zählt jede Anlage mit ihren Monaten (Bau-Konzept §2 Regel 20). */
 export interface Groesse {
   zeitraum: Wert
-  vorjahr: Wert
+  vorjahr: Wert | null
 }
 
 export interface Monatszahl {
@@ -248,6 +249,9 @@ export interface SpeicherAntwort {
     zyklen: Groesse | null
     geladen_kwh: Wert
     entladen_kwh: Wert
+    /** Regel 22: `anteil` — Anlagen der Gruppe mit mindestens einem Monat Netzladung (Form der Ausstattung);
+     *  `anteil_an_ladung` — je Anlage Netzladung geteilt durch Ladung über die Monate mit Netzladung. Ohne Monate `null`. */
+    netzladung: { anteil: Wert; anteil_an_ladung: Groesse | null } | null
   }
   /** Zeilen-Liste der festen Reihe: nur Klassen mit Anlage; `markiert`: die Rohklassen der gewählten Klasse `k`. */
   nach_kapazitaet: {
@@ -357,7 +361,7 @@ export interface RechnerAntwort {
     weggelassen: { merkmal: RechnerMerkmal; name: string }[]
     groessenklasse: { g: string; name: string; status: string; verbreitert: boolean }
     anlagen: Wert
-    /** Davon mit Ertrag im Zeitraum (über mehrere Monate in jedem Monat); bei «Gesamt» `null`. */
+    /** Davon mit Ertrag im Zeitraum (in mindestens einem Monat, Regel 20); ohne Monate `null`. */
     mit_daten: Wert | null
   }
   /** «Was diese Anlagen leisten»: dieselben Werte wie «Photovoltaik», «Lage» und die Kurzkarten; ein Block, den die
@@ -447,12 +451,17 @@ export interface WetterJahr {
   jahr: number
   von: string
   bis: string
-  /** Anlagen der Gruppe mit Ertrag und Soll in jedem Monat von Januar bis zum Ende (Regel 11). */
+  /** Anlagen der Gruppe mit kWp über null und mindestens einem Monat mit Ertrag und Soll, Januar bis zum Ende
+   *  (Gernot 16.12.2026: jede Anlage zählt in den Monaten, die sie gesendet hat). */
   anlagen: Wert
+  /** Je Monat: laufende Summe der Monats-Mediane (Ertrag bzw. Soll je kWp der Anlagen, die den Monat tragen), einmal
+   *  gerundet; `n` = Anlagen dieses Monats; ohne Durchschnitt und Quartile. Ab einem Monat unter der Mindestgruppe
+   *  `unter_mindestgruppe`, auch alle späteren. */
   aufgelaufen: { monat: string; ertrag_je_kwp: Wert; soll_je_kwp: Wert }[]
   ertrag_gegen_soll: Wert
   soll_jahr_je_kwp: Wert
-  /** Nur im laufenden Jahr: Ertrag bis zum Ende plus Soll der fehlenden Monate, je kWp (abgeleitet). */
+  /** Nur im laufenden Jahr: letzter Punkt Ertrag plus (Median Jahres-Soll − letzter Punkt Soll), je kWp, abgeleitet;
+   *  `n` = Anlagen mit Jahres-Soll; `unter_mindestgruppe` ohne letzten Punkt, ohne Jahres-Soll oder bei negativem Rest. */
   hochrechnung: { abgeleitet: true; lage: Wert } | null
   sonnenschein: SonneUeber | null
 }

@@ -4,7 +4,8 @@
 **Eigener Weg:** geladen wird direkt in SQL, nicht über ``dz/bestand.py``; Regel W und V über die **SQL-Form** aus
 ``core/mengen_plausibel`` (die Route nutzt die Zeilen-Form), die Arbeitszahl je Anlage über ``core/wp_jaz.anlagen_jaz``
 (die Route nutzt die Zeilen-Form, Punkt 5). Wann ein Monat eine Kennzahl trägt und der Wert je Anlage im Zeitraum
-(Auftrag A4 Punkt 4b/4c) sind hier unabhängig von ``dz/komponenten.py`` geschrieben; welche Klassen zusammengelegt
+(Bau-Konzept §2 Regel 20: über die Monate, die tragen, mindestens einen; ein Anteil als Summe ÷ Summe, eine Menge als
+Mittel je Monat; auch bei «Gesamt») sind hier unabhängig von ``dz/komponenten.py`` geschrieben; welche Klassen zusammengelegt
 werden, folgt aus ``dz/gruppen`` — angewandt auf die eigenen Zählungen. Median und Durchschnitt rechnet ``statistics``.
 
 **Raster** (Schritt A5b ausgedünnt, damit das Gate unter vier Minuten bleibt): Speicher alle Zeiträume ohne ``k``, jede
@@ -27,7 +28,7 @@ from tools.dz_nachmessung_seiten import ohne_zusammenlegung, rohklasse
 
 #: Stellen der Antwort je Kennzahl (Toleranz der Rundung).
 STELLEN = {"wg": 1, "zyklen": 1, "kap": 1, "sjk": 2, "az": 2, "strom": 0, "waerme": 0, "km": 0, "le": 0, "lw": 0,
-           "pve": 1, "pvw": 1, "vb": 1, "lv": 0, "ej": 1, "autarkie": 1}
+           "pve": 1, "pvw": 1, "vb": 1, "lv": 0, "ej": 1, "autarkie": 1, "nl": 1}
 
 
 @dataclass(frozen=True)
@@ -54,7 +55,7 @@ class Daten:
     z: dict[tuple[int, tuple[int, int]], dict]
     #: Arbeitszahl je Anlage und Monat aus ``anlagen_jaz`` (Nachmessung Punkt 5)
     jaz_monat: dict
-    #: Arbeitszahl je Anlage über ein Fenster aus ``anlagen_jaz`` — nur für vollständige Anlagen gefüllt
+    #: Arbeitszahl je Anlage über ein Fenster aus ``anlagen_jaz`` — für Anlagen mit mindestens einem tragenden Monat
     jaz_fenster: dict = field(default_factory=dict)
     je_monat: dict = field(default_factory=dict)
 
@@ -83,8 +84,10 @@ async def laden(engine, jetzt_index: int, jaz_monat: dict) -> Daten:
                nur_wenn(eauto_ladung_zaehlt_sql(), eauto_ladung_pv_sql()),
                nur_wenn(wallbox_zaehlt_sql(), M.wallbox_ladung_kwh), nur_wenn(wallbox_zaehlt_sql(), M.wallbox_ladung_pv_kwh),
                M.wallbox_ladevorgaenge, M.autarkie_prozent,
-               eauto_verbrauch_kwh_sql(), eauto_verbrauch_km_sql()).where(mi < jetzt_index)
-    namen = ("ladung", "entladung", "strom", "waerme", "km", "le", "pve", "lw", "pvw", "lv", "autarkie", "vbl", "vbk")
+               eauto_verbrauch_kwh_sql(), eauto_verbrauch_km_sql(),
+               M.speicher_ladung_netz_kwh).where(mi < jetzt_index)   # Regel 22: Netzladung wie gesendet
+    namen = ("ladung", "entladung", "strom", "waerme", "km", "le", "pve", "lw", "pvw", "lv", "autarkie", "vbl", "vbk",
+             "netz")
     async with engine.connect() as conn:
         anlagen = {r[0]: A(r[0], r[1], r[2], r[3], bool(r[4]), bool(r[5]), bool(r[6]), r[7], r[8]) for r in (await conn.execute(
             select(Anlage.id, Anlage.region, Anlage.kwp, Anlage.speicher_kwh, Anlage.hat_waermepumpe, Anlage.hat_eauto,
@@ -93,7 +96,7 @@ async def laden(engine, jetzt_index: int, jaz_monat: dict) -> Daten:
     return Daten(anlagen=anlagen, z=z, jaz_monat=jaz_monat)
 
 
-# ── Eigene Regeln: wann ein Monat trägt, Wert je Anlage im Zeitraum (Auftrag A4 Punkt 4b/4c) ─────────────────
+# ── Eigene Regeln: wann ein Monat trägt, Wert je Anlage im Zeitraum (Bau-Konzept §2 Regel 20) ─────────────────
 
 
 def _pos(x) -> bool:
@@ -119,21 +122,28 @@ def _traegt(k: str, f: dict, a: A, d: Daten, aid: int, m) -> bool:
         return _pos(f["vbl"]) and _pos(f["vbk"])
     if k == "ej":
         return _pos(f["lw"]) and _pos(f["lv"])
+    if k == "nl":   # Regel 22: Monate mit Netzladung über null, ohne Ausschluss
+        return _pos(f["netz"])
     raise KeyError(k)
 
 
+#: Mengen (Regel 20: Mittel je Monat über die tragenden Monate); alle übrigen Kennzahlen sind Anteile (Summe ÷ Summe).
+MENGEN = ("zyklen", "strom", "waerme", "km", "le", "lw", "lv")
+
+
 def _wert(k: str, fs: list[dict], a: A, d: Daten, aid: int, monate) -> float | None:
+    """Wert je Anlage über die tragenden Monate ``monate`` (Zeilen ``fs``): ein Anteil als Summe ÷ Summe, eine Menge
+    als Mittel je Monat (eigene Rechnung, Bau-Konzept §2 Regel 20)."""
     s = lambda feld: sum(f[feld] for f in fs)  # noqa: E731
+    if k in MENGEN:
+        einzeln = [(f["entladung"] / a.speicher_kwh) if k == "zyklen" else f[k] for f in fs]
+        return sum(einzeln) / len(einzeln)
     if k == "wg":
         return 100.0 * s("entladung") / s("ladung")
-    if k == "zyklen":
-        return s("entladung") / a.speicher_kwh
     if k == "az":
         if len(monate) == 1:
             return d.jaz_monat[(aid, monate[0])]
         return d.jaz_fenster.get((aid, monate[0], monate[-1]))
-    if k in ("strom", "waerme", "km", "le", "lw", "lv"):
-        return s(k)
     if k == "pve":
         return 100.0 * s("pve") / s("le")
     if k == "pvw":
@@ -142,6 +152,9 @@ def _wert(k: str, fs: list[dict], a: A, d: Daten, aid: int, monate) -> float | N
         return 100.0 * s("vbl") / s("vbk")
     if k == "ej":
         return s("lw") / s("lv")
+    if k == "nl":   # Σ Netzladung ÷ Σ Ladung; ohne Ladung oder mit Summe 0 kein Wert
+        ladung = [f["ladung"] for f in fs if f["ladung"] is not None]
+        return 100.0 * s("netz") / sum(ladung) if ladung and sum(ladung) > 0 else None
     raise KeyError(k)
 
 
@@ -152,15 +165,20 @@ def _band(k: str, w: float) -> bool:
 
 
 def werte(d: Daten, k: str, ids, monate, roh: bool = False) -> dict[int, float]:
+    """Wert je Anlage über die Monate ``monate``, die tragen (mindestens einer, Regel 20); für die Arbeitszahl über
+    mehrere Monate das Fenster ``monate[0]``–``monate[-1]`` aus ``anlagen_jaz`` (nur die tragenden Zeilen zählen dort)."""
     aus = {}
     for aid in ids:
         if not monate:
             continue
         a = d.anlagen[aid]
-        fs = [d.z.get((aid, m)) for m in monate]
-        if any(f is None or not _traegt(k, f, a, d, aid, m) for f, m in zip(fs, monate)):
+        tragend = [m for m in monate if (aid, m) in d.z and _traegt(k, d.z[(aid, m)], a, d, aid, m)]
+        if not tragend:
             continue
-        w = _wert(k, fs, a, d, aid, list(monate))
+        if k == "az" and len(monate) > 1:
+            w = d.jaz_fenster.get((aid, monate[0], monate[-1]))
+        else:
+            w = _wert(k, [d.z[(aid, m)] for m in tragend], a, d, aid, tragend)
         if w is not None and (roh or _band(k, w)):
             aus[aid] = w
     return aus
@@ -268,16 +286,18 @@ def band_pruefen(lage_: dict | None, pfad: str, fehler: list[str], c: Zaehler) -
 
 
 def zeitlage(ist: dict | None, d: Daten, k: str, ids, zr: dict, pfad: str, fehler: list[str], c: Zaehler) -> None:
-    """``{"zeitraum", "vorjahr"}`` — bei ``gesamt`` ``None``."""
-    if zr["art"] == "gesamt":
-        if ist is not None:
-            fehler.append(f"{pfad}: bei gesamt ein Wert je Anlage")
-        return
+    """``{"zeitraum", "vorjahr"}`` — bei ``gesamt`` mit Wert (Regel 20) und ohne Vorjahr (``None``)."""
     if ist is None:
         fehler.append(f"{pfad}: fehlt")
         return
     monate = _monate(zr)
-    for teil, ms in (("zeitraum", monate), ("vorjahr", _vorjahr(monate))):
+    teile = [("zeitraum", monate)]
+    if zr["art"] == "gesamt":
+        if ist.get("vorjahr") is not None:
+            fehler.append(f"{pfad}.vorjahr: bei gesamt ein Vorjahr")
+    else:
+        teile.append(("vorjahr", _vorjahr(monate)))
+    for teil, ms in teile:
         lage(ist[teil], list(werte(d, k, ids, ms).values()), STELLEN[k], f"{pfad}.{teil}", fehler, c)
         if k == "wg":
             band_pruefen(ist[teil], f"{pfad}.{teil}", fehler, c)
@@ -330,6 +350,14 @@ def speicher(antwort: dict, d: Daten, k_param, fehler: list[str], c: Zaehler) ->
         anzahl(kz["wirkungsgrad"]["ausserhalb"], raus, "wirkungsgrad.ausserhalb", fehler, c)
     zeitlage(kz["zyklen"], d, "zyklen", ids, zr, "zyklen", fehler, c)
     summe(kz["geladen_kwh"], d, "ladung", ids, monate, "geladen_kwh", fehler, c)
+    # Regel 22: «Anlagen mit Netzladung» und «Anteil der Netzladung an der Ladung» gegen die eigene Zählung.
+    if not monate:
+        if kz["netzladung"] is not None:
+            fehler.append("netzladung ohne Monate")
+    else:
+        mit_netz = sum(1 for i in ids if any((i, m) in d.z and _pos(d.z[(i, m)]["netz"]) for m in monate))
+        anzahl(kz["netzladung"]["anteil"], mit_netz, "netzladung.anteil", fehler, c, von=len(ids))
+        zeitlage(kz["netzladung"]["anteil_an_ladung"], d, "nl", ids, zr, "netzladung.anteil_an_ladung", fehler, c)
     summe(kz["entladen_kwh"], d, "entladung", ids, monate, "entladen_kwh", fehler, c)
     # Feste Reihe (Schritt A6): Säulen je Rohklasse, die Zeilen-Liste nur Rohklassen mit Anlage; eigene Einordnung.
     roh = [reihe.spanne(i, i) for i in range(reihe.anzahl)]
@@ -346,10 +374,6 @@ def speicher(antwort: dict, d: Daten, k_param, fehler: list[str], c: Zaehler) ->
         for zeile, kl in zip(nk["klassen"], mit_anlage):
             kids = je_roh[kl.von]
             anzahl(zeile["anlagen"], len(kids), f"nach_kapazitaet.{kl.schluessel}", fehler, c)
-            if zr["art"] == "gesamt":
-                if zeile["wirkungsgrad"] is not None or zeile["zyklen"] is not None:
-                    fehler.append("nach_kapazitaet: Lage bei gesamt")
-                continue
             lage(zeile["wirkungsgrad"], list(werte(d, "wg", kids, monate).values()), 1, f"nach_kapazitaet.{kl.schluessel}.wg", fehler, c)
             band_pruefen(zeile["wirkungsgrad"], f"nach_kapazitaet.{kl.schluessel}.wg", fehler, c)
             lage(zeile["zyklen"], list(werte(d, "zyklen", kids, monate).values()), 1, f"nach_kapazitaet.{kl.schluessel}.zyklen", fehler, c)
@@ -405,15 +429,13 @@ def waermepumpe(antwort: dict, d: Daten, w_param, fehler: list[str], c: Zaehler)
     for zeile in nb["bauarten"]:
         bids = [a.id for a in mit if _bauart(a) == zeile["w"]]
         anzahl(zeile["anlagen"], len(bids), f"nach_bauart.{zeile['w']}", fehler, c)
-        if zr["art"] != "gesamt":
-            lage(zeile["arbeitszahl"], list(werte(d, "az", bids, monate).values()), 2, f"nach_bauart.{zeile['w']}.az", fehler, c)
+        lage(zeile["arbeitszahl"], list(werte(d, "az", bids, monate).values()), 2, f"nach_bauart.{zeile['w']}.az", fehler, c)
     # Zeilen genau die Bauarten mit Mindestgruppe (eigene Zählung); keine Bauart darunter, auch nicht null.
     if sorted(z_["w"] for z_ in nb["bauarten"]) != waehlbar:
         fehler.append("nach_bauart: Zeilen gegen die Bauarten mit Mindestgruppe")
     nr = antwort["nach_region"]
-    if zr["art"] == "gesamt":
-        if nr is not None:
-            fehler.append("nach_region bei gesamt")
+    if nr is None:
+        fehler.append("nach_region: fehlt")
     else:
         mitwert = werte(d, "az", ids, monate)
         je: dict[str, list[float]] = {}
@@ -472,8 +494,6 @@ def emobilitaet(antwort: dict, d: Daten, fehler: list[str], c: Zaehler, alle_mon
         for zeile, kl in zip(nf, klassen):
             kids = [aid for aid, w in merkmal.items() if rohklasse(reihe, w) == kl.von]
             anzahl(zeile["anlagen"], len(kids), f"nach_fahrleistung.{kl.schluessel}", fehler, c)
-            if zr["art"] == "gesamt":
-                continue
             lage(zeile["pv_anteil_eauto"], list(werte(d, "pve", kids, monate).values()), 1, f"fahrleistung.{kl.schluessel}.pv", fehler, c)
             lage(zeile["verbrauch_je_100km"], list(werte(d, "vb", kids, monate).values()), 1, f"fahrleistung.{kl.schluessel}.vb", fehler, c)
     jahresgang(antwort["pv_anteil_wallbox_je_monat"], d, "pvw", wallbox, "pv_anteil_wallbox_je_monat", fehler, c)
@@ -507,10 +527,6 @@ def kurzkarten(antwort: dict, d: Daten, r, regionen_reihe, fehler: list[str], c:
                                (k["emobilitaet"]["ladung_wallbox_kwh"], "lw", wb, "kurz.ladung_wallbox"),
                                (k["emobilitaet"]["pv_anteil_wallbox"], "pvw", wb, "kurz.pv_anteil_wallbox"),
                                (k["emobilitaet"]["verbrauch_je_100km"], "vb", ea, "kurz.verbrauch")):
-        if zr["art"] == "gesamt":
-            if ist is not None:
-                fehler.append(f"{pfad}: bei gesamt ein Wert")
-            continue
         lage(ist, list(werte(d, kk, ids, monate).values()), STELLEN[kk], pfad, fehler, c)
         if kk == "wg":
             band_pruefen(ist, pfad, fehler, c)
@@ -560,7 +576,8 @@ def summen_ueber_monate(route: str, antworten: dict, fehler: list[str]) -> int:
 
 
 async def _jaz_fenster(engine, d: Daten, fenster: set) -> None:
-    """Arbeitszahl über mehrere Monate aus ``anlagen_jaz`` — nur für Anlagen, bei denen jeder Monat eine trägt."""
+    """Arbeitszahl über mehrere Monate aus ``anlagen_jaz`` — für Anlagen, bei denen mindestens ein Monat eine trägt
+    (Regel 20; ``anlagen_jaz`` zählt im Fenster nur die tragenden Zeilen)."""
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from core.wp_jaz import anlagen_jaz
@@ -569,7 +586,7 @@ async def _jaz_fenster(engine, d: Daten, fenster: set) -> None:
         for von, bis in fenster:
             monate = _monate({"von": _text(von), "bis": _text(bis)})
             for a in d.anlagen.values():
-                if a.wp and a.kuehlung_art != "passiv" and all(d.jaz_monat.get((a.id, m)) is not None for m in monate):
+                if a.wp and a.kuehlung_art != "passiv" and any(d.jaz_monat.get((a.id, m)) is not None for m in monate):
                     d.jaz_fenster[(a.id, von, bis)] = await anlagen_jaz(
                         db, a.id, von_jahr=von[0], von_monat=von[1], bis_jahr=bis[0], bis_monat=bis[1])
 
@@ -626,16 +643,18 @@ async def pruefen(client, engine, zaehlung, erwartung, routen: str, jaz_monat: d
                     fehler.append(f"{route} {params}: Status {a.status_code} oder Kopfzeile")
                     continue
                 antworten[route][(z, f)] = a.json()
-    # Arbeitszahl über mehrere Monate: Fenster aus den Antworten (Zeitraum und Vorjahr), vollständige Anlagen
+    # Arbeitszahl über mehrere Monate: Fenster aus den Antworten (Zeitraum, Vorjahr außer bei «Gesamt»), Regel 20
     fenster = set()
     for dd in antworten["waermepumpe"].values():
         zr = dd["filter"]["zeitraum"]
-        if zr["art"] in ("12m", "jahr"):
+        if zr["art"] in ("12m", "jahr", "gesamt") and zr["von"]:
             ms = _monate(zr)
-            fenster |= {(ms[0], ms[-1]), (_vorjahr(ms)[0], _vorjahr(ms)[-1])}
+            fenster.add((ms[0], ms[-1]))
+            if zr["art"] != "gesamt":
+                fenster.add((_vorjahr(ms)[0], _vorjahr(ms)[-1]))
     for dd in antworten["speicher"].values():   # Kurzkarten (gleiche Zeiträume wie «Lage»)
         zr = dd["filter"]["zeitraum"]
-        if zr["art"] in ("12m", "jahr"):
+        if zr["art"] in ("12m", "jahr", "gesamt") and zr["von"]:
             ms = _monate(zr)
             fenster.add((ms[0], ms[-1]))
     await _jaz_fenster(engine, d, fenster)
@@ -778,6 +797,22 @@ def _gegenproben(antworten: dict, d: Daten, e, lage0: dict, regionen_reihe) -> l
     x = copy.deepcopy(sj)
     x["kennzahlen"]["geladen_kwh"]["wert"] += 1.0
     probe("Summe über mehrere Monate", lambda f: summen_ueber_monate("speicher", {**antworten["speicher"], kj: x}, f))
+    kg, sg = erste("speicher", lambda k, v: k[1] is None and v["filter"]["zeitraum"]["art"] == "gesamt"
+                   and "wert" in v["kennzahlen"]["zyklen"]["zeitraum"])
+    x = copy.deepcopy(sg)
+    x["kennzahlen"]["zyklen"]["zeitraum"]["wert"] += 1.0
+    probe("Regel 20: Vollzyklen bei Gesamt als Mittel je Monat", lambda f: speicher(x, d, None, f, Zaehler()))
+    x = copy.deepcopy(sg)
+    x["kennzahlen"]["zyklen"]["vorjahr"] = {"status": "unter_mindestgruppe"}
+    probe("Regel 20: kein Vorjahr bei Gesamt", lambda f: speicher(x, d, None, f, Zaehler()))
+    kn, sn = erste("speicher", lambda k, v: k[1] is None and v["kennzahlen"]["netzladung"] is not None
+                   and "wert" in v["kennzahlen"]["netzladung"]["anteil_an_ladung"]["zeitraum"])
+    x = copy.deepcopy(sn)
+    x["kennzahlen"]["netzladung"]["anteil_an_ladung"]["zeitraum"]["wert"] += 1.0
+    probe("Regel 22: Anteil der Netzladung gegen eigene Rechnung", lambda f: speicher(x, d, None, f, Zaehler()))
+    x = copy.deepcopy(sn)
+    x["kennzahlen"]["netzladung"]["anteil"]["n"] += 1
+    probe("Regel 22: Anlagen mit Netzladung", lambda f: speicher(x, d, None, f, Zaehler()))
     kw, wp = erste("waermepumpe", lambda k, v: k[1] is None and v["kennzahlen"]["arbeitszahl"] is not None
                    and "wert" in v["kennzahlen"]["arbeitszahl"]["zeitraum"])
     x = copy.deepcopy(wp)

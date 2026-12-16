@@ -132,9 +132,39 @@
   "status": "ok"
  },
  "monatszahl": {
-  "ertrag_je_kwp": null,
-  "autarkie_prozent": null,
-  "eigenverbrauch_prozent": null
+  "ertrag_je_kwp": {
+   "zeitraum": {
+    "wert": 82,
+    "mittelwert": 80,
+    "n": 96,
+    "status": "ok",
+    "q1": 64,
+    "q3": 97
+   },
+   "vorjahr": null
+  },
+  "autarkie_prozent": {
+   "zeitraum": {
+    "wert": 71.5,
+    "mittelwert": 69.8,
+    "n": 96,
+    "status": "ok",
+    "q1": 60.3,
+    "q3": 79.4
+   },
+   "vorjahr": null
+  },
+  "eigenverbrauch_prozent": {
+   "zeitraum": {
+    "wert": 36.2,
+    "mittelwert": 39.7,
+    "n": 96,
+    "status": "ok",
+    "q1": 28.4,
+    "q3": 48.9
+   },
+   "vorjahr": null
+  }
  },
  "summen": {
   "anlagen": {
@@ -706,7 +736,14 @@
     "q1": 6.5,
     "q3": 14.5
    },
-   "wirkungsgrad": null
+   "wirkungsgrad": {
+    "wert": 88.6,
+    "mittelwert": 86.9,
+    "n": 75,
+    "status": "ok",
+    "q1": 83.4,
+    "q3": 92.1
+   }
   },
   "waermepumpe": {
    "anteil": {
@@ -715,8 +752,22 @@
     "status": "ok",
     "von": 100
    },
-   "arbeitszahl": null,
-   "strom_kwh": null
+   "arbeitszahl": {
+    "wert": 3.52,
+    "mittelwert": 3.41,
+    "n": 18,
+    "status": "ok",
+    "q1": 3.05,
+    "q3": 3.88
+   },
+   "strom_kwh": {
+    "wert": 310,
+    "mittelwert": 345,
+    "n": 19,
+    "status": "ok",
+    "q1": 210,
+    "q3": 460
+   }
   },
   "emobilitaet": {
    "anteil_eauto": {
@@ -731,9 +782,30 @@
     "status": "ok",
     "von": 100
    },
-   "ladung_wallbox_kwh": null,
-   "pv_anteil_wallbox": null,
-   "verbrauch_je_100km": null
+   "ladung_wallbox_kwh": {
+    "wert": 160,
+    "mittelwert": 175,
+    "n": 28,
+    "status": "ok",
+    "q1": 95,
+    "q3": 240
+   },
+   "pv_anteil_wallbox": {
+    "wert": 41.5,
+    "mittelwert": 43.2,
+    "n": 26,
+    "status": "ok",
+    "q1": 27.5,
+    "q3": 58.0
+   },
+   "verbrauch_je_100km": {
+    "wert": 19.4,
+    "mittelwert": 20.1,
+    "n": 9,
+    "status": "ok",
+    "q1": 17.6,
+    "q3": 22.3
+   }
   }
  },
  "sonnenschein": {

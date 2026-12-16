@@ -484,13 +484,11 @@
     "monat": "2030-01",
     "ertrag_je_kwp": {
      "wert": 22,
-     "mittelwert": 22,
      "n": 1,
      "status": "ok"
     },
     "soll_je_kwp": {
      "wert": 20,
-     "mittelwert": 20,
      "n": 1,
      "status": "ok"
     }
@@ -499,13 +497,11 @@
     "monat": "2030-02",
     "ertrag_je_kwp": {
      "wert": 63,
-     "mittelwert": 62,
      "n": 1,
      "status": "ok"
     },
     "soll_je_kwp": {
      "wert": 59,
-     "mittelwert": 57,
      "n": 1,
      "status": "ok"
     }
@@ -527,7 +523,6 @@
    "abgeleitet": true,
    "lage": {
     "wert": 964,
-    "mittelwert": 945,
     "n": 1,
     "status": "ok"
    }
