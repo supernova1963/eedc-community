@@ -297,6 +297,9 @@ class Monatswert(Base):
     eauto_ladung_pv_kwh: float | None
     eauto_km: float | None
     eauto_v2h_kwh: float | None
+    eauto_verbrauch_basis_kwh: float | None   # Feldpaar «Ladung je 100 km» (eedc-Fachregel E-20): Ladung zu Hause
+    eauto_verbrauch_basis_km: float | None    # und unterwegs der privaten E-Autos mit km und Ladung, und deren km;
+                                              # beide NULL = Zeile ohne Paar (alte Regel), 0/0 = «kein Wert»
     # Wallbox-KPIs
     wallbox_ladung_kwh: float | None
     wallbox_ladung_pv_kwh: float | None

@@ -99,7 +99,7 @@ function WasEedcSendet() {
             <tr><td>Erzeugung und Haus</td><td>Erzeugung, Einspeisung, Netzbezug, Eigenverbrauch (kWh), Autarkie und Eigenverbrauch in Prozent, Soll des Monats aus PVGIS, vermiedenes CO₂</td></tr>
             <tr><td>Speicher</td><td>Ladung, Entladung, Ladung aus dem Netz</td></tr>
             <tr><td>Wärmepumpe</td><td>Strom, Heizwärme, Warmwasser, Strom fürs Kühlen, der Strom für Kühlen, Lüften und Entfeuchten, den eedc von der Arbeitszahl abzieht, und ob die Arbeitszahl des Monats belastbar ist</td></tr>
-            <tr><td>E-Auto</td><td>Ladung gesamt, aus eigener Erzeugung und unterwegs, Kilometer, Rückspeisung ins Haus</td></tr>
+            <tr><td>E-Auto</td><td>Ladung gesamt, aus eigener Erzeugung und unterwegs, Kilometer, Rückspeisung ins Haus, Ladung und Kilometer für «Verbrauch je 100 km»</td></tr>
             <tr><td>Wallbox</td><td>Ladung, davon aus eigener Erzeugung, Zahl der Ladevorgänge</td></tr>
             <tr><td>Balkonkraftwerk</td><td>Erzeugung, Eigenverbrauch, Ladung und Entladung seines Speichers</td></tr>
             <tr><td>Sonstiges</td><td>Verbrauch der sonstigen Geräte</td></tr>
@@ -130,7 +130,7 @@ const BEGRIFFE: [string, string][] = [
   ['Wirkungsgrad des Speichers', 'Entladung geteilt durch Ladung. Werte unter 50 und über 100 Prozent zählen nicht.'],
   ['Vollzyklen', 'Entladung geteilt durch die Kapazität — eine Näherung.'],
   ['Netzladung des Speichers', 'Strom, den der Speicher aus dem Netz geladen hat; gezeigt für die Monate, in denen eedc eine Netzladung sendet.'],
-  ['Verbrauch je 100 km', 'Ladung des E-Autos geteilt durch die gefahrenen Kilometer, mit Ladeverlusten. Als Ladung zu Hause zählt der Wert der Wallbox, dazu kommt, was unterwegs geladen wurde. Monate einer Anlage mit Wallbox, für die keine Ladung zu Hause gesendet wurde, zählen nicht. Für Anlagen, die zuletzt vor dem 27. September 2026 gesendet haben, gelten die Werte, wie sie gesendet wurden.'],
+  ['Verbrauch je 100 km', 'Ladung des E-Autos geteilt durch die gefahrenen Kilometer, mit Ladeverlusten. Neuere Fassungen von eedc senden dafür je Monat ein eigenes Wertepaar: die Ladung zu Hause und unterwegs der privaten E-Autos, für die Kilometer und Ladung vorliegen, und die Kilometer dieser Autos. Für Monate ohne dieses Paar zählt als Ladung zu Hause der Wert der Wallbox, dazu kommt, was unterwegs geladen wurde; Monate einer Anlage mit Wallbox, für die keine Ladung zu Hause gesendet wurde, zählen nicht. Für Anlagen, die zuletzt vor dem 27. September 2026 gesendet haben, gelten die Werte, wie sie gesendet wurden.'],
   ['Median', 'Der mittlere Wert: die Hälfte der Anlagen liegt darüber, die Hälfte darunter.'],
   ['Mittlere Hälfte', 'Der Bereich vom unteren bis zum oberen Viertel der Anlagen.'],
 ]
