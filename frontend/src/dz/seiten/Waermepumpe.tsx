@@ -12,7 +12,7 @@ import { anlagen, energie, mitEinheit, zahl } from '../format'
 import { regionsname } from '../regionen'
 import { Filterzeile } from '../teile/Filterzeile'
 import { Flaeche } from '../teile/Flaeche'
-import { LageKachel, MedianZeile, OhneWertJeAnlage, jahresgangPunkte, jahresgangReihen, jeAnlage } from '../teile/Lagezeilen'
+import { LageKachel, MedianZeile, OhneWertJeAnlage, jahresgangPunkte, jahresgangReihen, jeAnlage, jeMonat } from '../teile/Lagezeilen'
 import { Seitenrahmen } from '../teile/Seitenrahmen'
 import { zeitraumText } from '../teile/Zeitraum'
 import type { WaermepumpeAntwort, Wert } from '../typen'
@@ -35,8 +35,8 @@ function Kennzahlen({ a }: { a: WaermepumpeAntwort }) {
       </Zahlkachel>
       <LageKachel titel={`Arbeitszahl ${zeitraumText(zr)}, Median`} g={k.arbeitszahl} format={az} />
       <LageKachel titel="Arbeitszahl im Vorjahr" g={k.arbeitszahl} vorjahr format={az} />
-      <LageKachel titel={`Strom je Anlage ${zeitraumText(zr)}`} g={k.strom_kwh.lage} format={kwh} einheit="kWh" />
-      <LageKachel titel={`Wärme je Anlage ${zeitraumText(zr)}`} g={k.waerme_kwh.lage} format={kwh} einheit="kWh" />
+      <LageKachel titel={`${jeMonat(zr, 'Strom je Anlage')} ${zeitraumText(zr)}`} g={k.strom_kwh.lage} format={kwh} einheit="kWh" />
+      <LageKachel titel={`${jeMonat(zr, 'Wärme je Anlage')} ${zeitraumText(zr)}`} g={k.waerme_kwh.lage} format={kwh} einheit="kWh" />
       <Zahlkachel titel={gm && zr.art !== 'monat' ? 'Wärme zusammen, gezeigte Monate' : `Wärme zusammen ${zeitraumText(zr)}`}
         fuss={<><WertAnzahl w={k.waerme_kwh.summe} />
           {gm && gm.monate !== zr.monate ? <> · {zahl(gm.monate)} von {zahl(zr.monate)} Monaten</> : null}
@@ -117,8 +117,8 @@ function Zeitraumtafel({ a, zu12 }: { a: WaermepumpeAntwort; zu12: () => void })
       {k.arbeitszahl === null ? <OhneWertJeAnlage zu12={zu12} /> : (
         <div>
           <MedianZeile name="Arbeitszahl" w={k.arbeitszahl.zeitraum} format={az} />
-          <MedianZeile name="Strom" w={k.strom_kwh.lage?.zeitraum ?? null} format={(x) => mitEinheit(x, 'kWh')} />
-          <MedianZeile name="Wärme" w={k.waerme_kwh.lage?.zeitraum ?? null} format={(x) => mitEinheit(x, 'kWh')} />
+          <MedianZeile name={jeMonat(zr, 'Strom')} w={k.strom_kwh.lage?.zeitraum ?? null} format={(x) => mitEinheit(x, 'kWh')} />
+          <MedianZeile name={jeMonat(zr, 'Wärme')} w={k.waerme_kwh.lage?.zeitraum ?? null} format={(x) => mitEinheit(x, 'kWh')} />
         </div>
       )}
     </Flaeche>

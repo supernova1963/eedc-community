@@ -97,6 +97,38 @@ nicht (so geschehen 11.12.2026).
 └── docs/archive/             # Archivierte Planungsdokumente
 ```
 
+## Regeln der Seite
+
+Die Fachregeln der Seite (`/api/dz/…`, `frontend/src/dz/`) stehen in `eedc-homeassistant/docs/FACHREGELN.md`, Bereich
+«Community» (C-1 bis C-7); das ganze Konzept im Bau-Konzept «Community-Site: Neu» §2. Vor einem Bau an der Seite lesen:
+
+- **Mehrere Monate (Bau-Konzept §2 Regel 20, C-1):** Für «12 Monate», ein Jahr und «Gesamt» zählt jede Anlage mit den
+  Monaten, die sie im Zeitraum hat und die die Kennzahl tragen. Quote = Summe Zähler ÷ Summe Nenner dieser Monate; Menge =
+  Mittel je Monat (Beschriftung «… je Monat»). Kein Wert verlangt jeden Monat, nichts wird hochgerechnet, Monatsprozente
+  werden nicht gemittelt, keine Sonderregel je Wert. Bei «Gesamt» gibt es kein Vorjahr. Ort: `dz/komponenten.py::wert_je_anlage`
+  (`QUOTE`/`MENGE`), `dz/seite.py::ertrag_je_kwp_im_zeitraum` und `::quote_je_anlage`. Unverändert: der einzelne Monat,
+  die Monatsreihen, der Jahresertrag je kWp, die Summen der Gruppe. Die Rechenregel steht für Leser einmal auf «Daten &
+  Methode» (C-2), die Ausnahmen darunter.
+- **«Prognose & Wetter», Fläche «Jahr» (C-7):** jede Anlage zählt in den Monaten, für die sie Ertrag und Soll gesendet hat;
+  ein fehlender Monat wirkt neutral. Ertrag und Soll seit Januar = laufende Summe der Monatswerte (Median der Anlagen des
+  Monats, je kWp; ungerundet summiert, einmal gerundet). Hochrechnung = aufgelaufener Ertrag + (Soll des Jahres −
+  aufgelaufenes Soll) aus den Werten der Fläche; «Ertrag gegen Soll» nach C-1. Kein Soll für fehlende Monate schätzen,
+  kein neues Feld dafür vom Add-on verlangen. Ort: `api/dz_wetter.py::_jahr`, Formel in `dz/kennzahlen.py`.
+- **Autarkie und Eigenverbrauch (Regel 21, C-3):** über mehrere Monate je Anlage Autarkie = Σ Eigenverbrauch ÷
+  Σ (Eigenverbrauch + Netzbezug), Eigenverbrauch = Σ Eigenverbrauch ÷ Σ Ertrag, höchstens 100 % — aus den gesendeten kWh.
+  Ein Monat trägt, wenn die kWh da sind und der Nenner über null liegt; der gesendete Prozentwert ist keine Bedingung und
+  wird nicht geprüft. Der einzelne Monat zeigt den gesendeten Prozentwert. Ort: `dz/kennzahlen.py::autarkie`,
+  `::eigenverbrauchsquote`, `dz/komponenten.py::AUTARKIE`, `::EIGENVERBRAUCH`.
+- **Netzladung des Speichers (Regel 22, C-4):** «Anlagen mit Netzladung» = Anteil der Anlagen mit Speicher mit mindestens
+  einem Monat Netzladung über null; «Anteil der Netzladung an der Ladung» = je Anlage Σ Netzladung ÷ Σ Ladung über die
+  Monate mit Netzladung über null, gezeigt als Median mit Quartilen, ohne Durchschnitt. Kein Band, kein Ausschluss: eine
+  Netzladung über der Ladung zählt wie gesendet, die Quote darf über 100 % liegen. Wortwahl «Netzladung des Speichers»,
+  nie «Arbitrage». Ort: `dz/komponenten.py::NETZLADUNG_ANTEIL`, `::anlagen_mit_netzladung`, `api/dz_speicher.py`.
+- **Datenqualität (C-5):** die Seite prüft und berichtigt gesendete Werte nicht; eine neue Kennzahl bekommt keine eigene
+  Plausibilitätsprüfung. Fehler zeigt und löst eedc (Daten-Checker).
+- **Senden (C-6, entschieden, im Add-on noch nicht gebaut):** eedc sendet den ganzen Datensatz beim Monatsabschluss und
+  einmal nach jedem Update, wenn das Teilen eingeschaltet ist; kein nächtlicher Versand. Der Server verlangt nichts nach.
+
 ## Datenmodell
 
 ### Anlage

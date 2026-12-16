@@ -146,11 +146,12 @@ def _monate(zr: dict) -> list[tuple[int, int]]:
 
 
 def zaehlende(d: Daten, zr: dict) -> set | None:
-    """Eigene Menge der zählenden Anlagen: kWp über null und Ertrag in jedem Monat; bei «Gesamt» ``None``."""
-    if zr["art"] == "gesamt" or not zr["von"]:
+    """Eigene Menge der zählenden Anlagen: kWp über null und Ertrag in mindestens einem Monat des Zeitraums, auch bei
+    «Gesamt» (Bau-Konzept §2 Regel 20); ohne Monat ``None``."""
+    if not zr["von"]:
         return None
     monate = set(_monate(zr))
-    return {aid for aid, a in d.anlagen.items() if a.kwp and a.kwp > 0 and monate <= d.ertrag_monate.get(aid, set())}
+    return {aid for aid, a in d.anlagen.items() if a.kwp and a.kwp > 0 and monate & d.ertrag_monate.get(aid, set())}
 
 
 # ── Eigene Nachbildung der Gruppe ─────────────────────────────────────────────────────────────────────────────
@@ -232,7 +233,7 @@ def gruppe_pruefen(antwort: dict, auswahl: dict, d: Daten, e: Eigen, zaehlt: set
     c.anlagenzahlen += vergleich(len(ids), g["anlagen"], "gruppe.anlagen", fehler)
     if zaehlt is None:
         if g["mit_daten"] is not None:
-            fehler.append("gruppe.mit_daten bei «Gesamt»")
+            fehler.append("gruppe.mit_daten ohne Monat im Zeitraum")
     else:
         c.anlagenzahlen += vergleich(len(ids & zaehlt), g["mit_daten"], "gruppe.mit_daten", fehler)
     return ids
@@ -309,7 +310,8 @@ async def waehlbar_aufrufen(client, basis: str, z: str | None, antwort: dict, au
 
 
 async def ertrag_sql(engine, ids: set, zr: dict) -> tuple[float | None, float | None, int]:
-    """Median, Durchschnitt und Zahl des Ertrags je kWp im Zeitraum in SQL — nur Anlagen mit jedem Monat."""
+    """Median, Durchschnitt und Zahl des Ertrags je kWp im Zeitraum in SQL — je Anlage das Mittel je Monat über die
+    Monate mit Ertrag (Bau-Konzept §2 Regel 20)."""
     from sqlalchemy import func, select
 
     from models import Anlage, Monatswert
@@ -319,10 +321,10 @@ async def ertrag_sql(engine, ids: set, zr: dict) -> tuple[float | None, float | 
         return None, None, 0
     mi = Monatswert.jahr * 12 + Monatswert.monat - 1
     von, bis = monate[0][0] * 12 + monate[0][1] - 1, monate[-1][0] * 12 + monate[-1][1] - 1
-    je = (select((func.sum(Monatswert.ertrag_kwh) / Anlage.kwp).label("w")).select_from(Monatswert)
+    je = (select((func.avg(Monatswert.ertrag_kwh) / Anlage.kwp).label("w")).select_from(Monatswert)
           .join(Anlage, Anlage.id == Monatswert.anlage_id)
           .where(Anlage.id.in_(sorted(ids)), Anlage.kwp > 0, Monatswert.ertrag_kwh.isnot(None), mi.between(von, bis))
-          .group_by(Monatswert.anlage_id, Anlage.kwp).having(func.count() == len(monate)).subquery())
+          .group_by(Monatswert.anlage_id, Anlage.kwp).subquery())
     q = select(func.percentile_cont(0.5).within_group(je.c.w), func.avg(je.c.w), func.count())
     async with engine.connect() as conn:
         median, mittel, n = (await conn.execute(q)).one()
@@ -342,10 +344,6 @@ async def stichprobe(antwort: dict, ids: set, d: Daten, engine, fehler: list[str
                                                   statistics.fmean([w for w, _ in werte]), 0, "jahresertrag", fehler)
     ist = antwort["leistung"]["ertrag_je_kwp"]
     zr = antwort["filter"]["zeitraum"]
-    if zr["art"] == "gesamt":
-        if ist is not None:
-            fehler.append("ertrag_je_kwp bei «Gesamt»")
-        return
     median, mittel, n = await ertrag_sql(engine, ids, zr)
     vergleich(n, ist, "ertrag_je_kwp", fehler)
     if n >= MINDESTGRUPPE:

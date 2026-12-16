@@ -79,6 +79,18 @@ describe('Seite «Daten und Methode»', () => {
       .toEqual(['Quelle: Deutscher Wetterdienst, Gebietsmittel · CC BY 4.0 · Stand 02.04.2030'])
     expect(screen.getByRole('link', { name: 'eedc ansehen' }).getAttribute('href')).toBe(GITHUB)
     expect(text()).not.toMatch(/Vorschau|vorschau/)
+    // «Wie die Zahlen entstehen» (Gernot 16.12.2026): eine Regel für mehrere Monate, drei Ausnahmen als Liste.
+    const zahlen = document.getElementById('zahlen')!
+    const absaetze = Array.from(zahlen.querySelectorAll('p.fn > b, ul.cl b')).map((b) => b.textContent)
+    expect(absaetze).toEqual(['Mehrere Monate.', 'Autarkie und Eigenverbrauch.', 'Ausnahmen.', 'Jahr auf «Prognose & Wetter».',
+      'Hochrechnung.', 'Jahresertrag.', 'Vorläufig.', 'Unmögliche Mengen.', 'Rundung.'])
+    const z = (zahlen.textContent ?? '').replace(/\s+/g, ' ')
+    expect(z).toContain('Fehlende Monate werden nicht aufgefüllt. Summen zählen jede Anlage mit den Monaten, die sie gesendet hat.')
+    expect(z).toContain('Für einen einzelnen Monat steht der Prozentwert, den eedc gesendet hat.')
+    expect(z).toContain('Ausnahmen. Drei Zahlen entstehen anders:')
+    expect(z).toContain('Ertrag und Soll seit Januar sind die laufende Summe der Monatswerte. Der Monatswert ist der Median der Anlagen, die diesen Monat gesendet haben.')
+    expect(z).toContain('Für das laufende Jahr: der Ertrag bis zum letzten Monat plus das Soll der restlichen Monate. Sie ist als abgeleitet gekennzeichnet und keine Vorhersage.')
+    expect(z).not.toMatch(/mit jedem Monat|Abgeleitet\.|Hat eine Anlage nur einen Teil/)
   })
 
   it('andere Schwelle (3 / 5): kein Satz über eine einzelne Anlage', async () => {

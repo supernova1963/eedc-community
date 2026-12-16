@@ -144,7 +144,7 @@ function Sonnenjahr({ a }: { a: PhotovoltaikAntwort }) {
   const monat = (w: MonatsWert | null) => (w ? <>{monatAllein(w.monat)}, <WertZahl w={w} format={prozent} /></> : <WertZahl w={null} format={prozent} />)
   return (
     <Flaeche klasse="p w1" titel={`Sonnenjahr ${s.jahr ?? ''}`}
-      unter={jahr ? <>Januar bis {monatAllein(jahr.bis)} gegen das Soll, Median der Anlagen mit jedem Monat</> : 'gegen das Soll'}>
+      unter={jahr ? <>Januar bis {monatAllein(jahr.bis)} gegen das Soll, Median der Anlagen</> : 'gegen das Soll'}>
       <div className="hero"><WertZahl w={jahr} format={(x) => <>{zahl(x)}<small>% des Solls</small></>} /></div>
       <div>
         {jahr && zahlOderLuecke(jahr) !== null ? <Kennzeile name="Anlagen"><WertAnzahl w={jahr} /></Kennzeile> : null}

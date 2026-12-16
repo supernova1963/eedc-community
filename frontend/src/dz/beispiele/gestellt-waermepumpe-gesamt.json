@@ -75,9 +75,29 @@
    "status": "ok",
    "von": 14
   },
-  "arbeitszahl": null,
+  "arbeitszahl": {
+   "zeitraum": {
+    "wert": 3.58,
+    "mittelwert": 3.52,
+    "n": 11,
+    "status": "ok",
+    "q1": 3.21,
+    "q3": 3.86
+   },
+   "vorjahr": null
+  },
   "strom_kwh": {
-   "lage": null,
+   "lage": {
+    "zeitraum": {
+     "wert": 118,
+     "mittelwert": 124,
+     "n": 13,
+     "status": "ok",
+     "q1": 92,
+     "q3": 150
+    },
+    "vorjahr": null
+   },
    "summe": {
     "wert": 1739.4,
     "n": 13,
@@ -87,7 +107,17 @@
    }
   },
   "waerme_kwh": {
-   "lage": null,
+   "lage": {
+    "zeitraum": {
+     "wert": 420,
+     "mittelwert": 446,
+     "n": 13,
+     "status": "ok",
+     "q1": 310,
+     "q3": 560
+    },
+    "vorjahr": null
+   },
    "summe": {
     "wert": 7267.2,
     "n": 13,
@@ -107,7 +137,14 @@
      "n": 10,
      "status": "ok"
     },
-    "arbeitszahl": null
+    "arbeitszahl": {
+     "wert": 3.55,
+     "mittelwert": 3.49,
+     "n": 9,
+     "status": "ok",
+     "q1": 3.2,
+     "q3": 3.84
+    }
    },
    {
     "w": "sole_wasser",
@@ -117,12 +154,41 @@
      "n": 3,
      "status": "ok"
     },
-    "arbeitszahl": null
+    "arbeitszahl": {
+     "wert": 4.1,
+     "mittelwert": 4.05,
+     "n": 2,
+     "status": "ok",
+     "q1": 3.9,
+     "q3": 4.2
+    }
    }
   ],
   "markiert": null
  },
- "nach_region": null,
+ "nach_region": {
+  "regionen": [
+   {
+    "region": "NW",
+    "wert": 3.55,
+    "mittelwert": 3.49,
+    "n": 9,
+    "status": "ok",
+    "q1": 3.2,
+    "q3": 3.84
+   },
+   {
+    "region": "HE",
+    "wert": 4.1,
+    "mittelwert": 4.05,
+    "n": 2,
+    "status": "ok",
+    "q1": 3.9,
+    "q3": 4.2
+   }
+  ],
+  "uebrige": null
+ },
  "arbeitszahl_je_monat": {
   "jahr": 2030,
   "monate": [

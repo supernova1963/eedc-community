@@ -1,6 +1,7 @@
 // Lagen der Seiten «Speicher», «Wärmepumpe», «E-Mobilität» und der Kurzkarten auf «Lage» (Schritt A4): Kachel mit
-// Median und Durchschnitt, Kennzeile mit dem Durchschnitt als kleiner Zeile darunter, der Satz zu «Gesamt». Nur
-// Zusammensetzungen der vorhandenen Bausteine (Zahlkachel, Kennzeile, wert.tsx) — gerechnet wird nichts.
+// Median und Durchschnitt, Kennzeile mit dem Durchschnitt als kleiner Zeile darunter, der Satz für einen Zeitraum ohne
+// Monate. Über mehrere Monate zählt jede Anlage mit ihren Monaten, eine Menge heißt «… je Monat» (Bau-Konzept §2
+// Regel 20). Nur Zusammensetzungen der vorhandenen Bausteine (Zahlkachel, Kennzeile, wert.tsx) — gerechnet wird nichts.
 import type { ReactNode } from 'react'
 
 import { Kennzeile, Zahlkachel } from '../diagramme/Kachel'
@@ -9,16 +10,21 @@ import { monatsKuerzel } from '../format'
 import type { Groesse, Jahresgang, Wert, Zeitraum } from '../typen'
 import { WertAnzahl, WertText, WertZahl, durchschnitt, zahlOderLuecke } from '../wert'
 
-/** Unterzeile einer Lage: über mehrere Monate zählen nur Anlagen mit jedem Monat des Zeitraums. */
-export function jeAnlage(zr: Zeitraum, was: string): string {
-  return zr.art === 'monat' ? `${was}, Median der Anlagen` : `${was}, Median der Anlagen mit jedem Monat des Zeitraums`
+/** Unterzeile einer Lage (der Hinweis «mit jedem Monat des Zeitraums» entfällt mit Regel 20). */
+export function jeAnlage(_zr: Zeitraum, was: string): string {
+  return `${was}, Median der Anlagen`
 }
 
-/** «Gesamt»: kein Wert je Anlage — der Satz und der Weg zu «12 Monate». */
+/** Name einer Menge: über mehrere Monate das Mittel je Monat (Regel 20), «… je Monat»; im einzelnen Monat wie bisher. */
+export function jeMonat(zr: Zeitraum, name: string): string {
+  return zr.art === 'monat' ? name : `${name} je Monat`
+}
+
+/** Ein Zeitraum ohne Monate (die Seite hat noch keine Monatswerte): der Satz und der Weg zu «12 Monate». */
 export function OhneWertJeAnlage({ zu12 }: { zu12: () => void }) {
   return (
     <div>
-      <p className="big">Über die ganze Zeit zeigt die Seite keinen Wert je Anlage.</p>
+      <p className="big">Für diesen Zeitraum gibt es noch keine Monatswerte.</p>
       <button type="button" className="more linkknopf" onClick={zu12}>
         Einen Monat, «12 Monate» oder ein Jahr wählen — etwa «12 Monate» →
       </button>
@@ -28,19 +34,24 @@ export function OhneWertJeAnlage({ zu12 }: { zu12: () => void }) {
 
 interface KachelProps {
   titel: ReactNode
-  /** Lage im Zeitraum (`null` bei «Gesamt»). */
+  /** Lage im Zeitraum (`null` ohne Monate; `vorjahr` ist bei «Gesamt» `null`). */
   g: Groesse | null
   vorjahr?: boolean
   format: (x: number) => string
   einheit?: string
 }
 
-/** Kachel einer Lage: Median groß, im Fuß der Durchschnitt und die Anlagenzahl; bei «Gesamt» kein Wert. */
+/** Kachel einer Lage: Median groß, im Fuß der Durchschnitt und die Anlagenzahl; ohne Monate bzw. ohne Vorjahr
+ *  («Gesamt») ein Strich mit dem Grund. */
 export function LageKachel({ titel, g, vorjahr = false, format, einheit }: KachelProps) {
   if (g === null) {
-    return <Zahlkachel titel={titel} fuss="über die ganze Zeit kein Wert je Anlage"><span className="unter">—</span></Zahlkachel>
+    return <Zahlkachel titel={titel} fuss="keine Monatswerte im Zeitraum"><span className="unter">—</span></Zahlkachel>
   }
-  return <WertKachel titel={titel} w={vorjahr ? g.vorjahr : g.zeitraum} format={format} einheit={einheit} />
+  const w = vorjahr ? g.vorjahr : g.zeitraum
+  if (w === null) {
+    return <Zahlkachel titel={titel} fuss="über die ganze Zeit gibt es kein Vorjahr"><span className="unter">—</span></Zahlkachel>
+  }
+  return <WertKachel titel={titel} w={w} format={format} einheit={einheit} />
 }
 
 /** Kachel eines Lagewerts (ohne Zeitachse, etwa die Kapazität). */

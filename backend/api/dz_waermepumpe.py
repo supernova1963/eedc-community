@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_db
 from dz import antwort, gruppen, komponenten as kp
 from dz.bestand import AnlageZeile, Bestand, lade_bestand
-from dz.filter import ART_GESAMT, Zeitraum, pruefe_zeitraum
+from dz.filter import Zeitraum, pruefe_zeitraum
 from dz.seite import kopf, zeit_optionen
 
 #: Bauarten (Werte von ``wp_art`` aus ``schemas.py``) und ihre Namen — die eine Stelle; ohne Angabe: ``OHNE``.
@@ -60,7 +60,7 @@ def _nach_bauart(bestand: Bestand, zr: Zeitraum, reihe, gewaehlt: str | None) ->
     """Je Bauart mit Anlagenzahl (ab der Mindestgruppe, ``gruppen.erreicht_mindestgruppe``; unabhängig von ``w``) die
     Anlagenzahl und die Lage der Arbeitszahl. Eine Bauart unter der Mindestgruppe (auch ohne Anlage) ist keine Zeile;
     eine Bauart mit Anlagenzahl, aber ohne Wert der Arbeitszahl bleibt eine."""
-    ohne = zr.art == ART_GESAMT or not zr.monate
+    ohne = not zr.monate
     return {
         "bauarten": [{"w": s, "name": name, "anlagen": antwort.anzahl(len(ids)),
                       "arbeitszahl": None if ohne else kp.verteilung(bestand, kp.ARBEITSZAHL, ids, zr.monate)}
@@ -82,7 +82,7 @@ async def get_waermepumpe(
     if w is not None and w not in {s for s, _ in waehlbar}:
         raise HTTPException(status_code=422, detail=f"Unbekannte oder nicht wählbare Bauart «{w}».")
     gruppe_ids = [a.id for a in bestand.anlagen.values() if a.hat_waermepumpe and (w is None or bauart(a) == w)]
-    ohne = zr.art == ART_GESAMT or not zr.monate
+    ohne = not zr.monate
     return {
         "kopf": kopf(bestand, opt),
         "filter": {

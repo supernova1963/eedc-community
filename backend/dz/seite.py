@@ -19,8 +19,8 @@ from typing import Iterable
 
 from dz import antwort, gruppen
 from dz.bestand import Bestand, Monat
-from dz.filter import ART_GESAMT, ART_MONAT, Filter, Optionen, Zeitraum, waehlbare_werte
-from dz.kennzahlen import je_kwp, quote_gegen_soll
+from dz.filter import ART_MONAT, Filter, Optionen, Zeitraum, waehlbare_werte
+from dz.kennzahlen import je_kwp, mittel_je_monat, quote_gegen_soll
 from schemas import AnlageSubmitInput
 
 #: Werteliste der Ausrichtung in der Reihenfolge aus ``schemas.py`` (Gleichstand der häufigsten: die erste).
@@ -30,7 +30,7 @@ AUSRICHTUNGEN: tuple[str, ...] = typing.get_args(AnlageSubmitInput.model_fields[
 VOLLES_JAHR = 12
 
 #: Stellen, die die Seite zeigt (Schritt A7: der Server rundet einmal auf sie, ``antwort._runden``): Ertrag je kWp in einem
-#: Monat eine Stelle, über mehrere Monate keine; «Ertrag gegen Soll» in ganzen Prozent.
+#: Monat eine Stelle, über mehrere Monate (Mittel je Monat, Regel 20) keine; «Ertrag gegen Soll» in ganzen Prozent.
 STELLEN_ERTRAG_JE_KWP_MONAT = 1
 STELLEN_ERTRAG_JE_KWP_ZEITRAUM = 0
 STELLEN_ERTRAG_GEGEN_SOLL = 0
@@ -67,7 +67,7 @@ def kopf(bestand: Bestand, opt: Optionen) -> dict:
 
 
 def zeit_optionen(opt: Optionen) -> dict:
-    """Wählbare Monate und Jahre (§2 Regel 19, Regel 11)."""
+    """Wählbare Monate und Jahre (§2 Regel 19; Ende von «12 Monate» und laufendem Jahr: ``filter._zeitraum``)."""
     return {"monate": [monat_str(m) for m in opt.monate], "jahre": [str(j) for j in opt.jahre]}
 
 
@@ -89,15 +89,18 @@ def filter_ausgabe(bestand: Bestand, filt: Filter, opt: Optionen, gruppe_ids: li
 
 
 def ertrag_je_kwp_im_zeitraum(bestand: Bestand, ids: Iterable[int], monate: tuple[Monat, ...]) -> dict[int, float]:
-    """Ertrag je kWp im Zeitraum — nur Anlagen mit jedem Monat des Zeitraums, nichts hochgerechnet (§2 Regel 11)."""
+    """Ertrag je kWp im Zeitraum als Mittel je Monat (Bau-Konzept §2 Regel 20): jede Anlage mit kWp über null und Ertrag in
+    mindestens einem Monat des Zeitraums, über ihre Monate mit Ertrag (``kennzahlen.mittel_je_monat``); nichts
+    hochgerechnet. Bei einem Monat der Ertrag je kWp dieses Monats."""
     aus = {}
     for aid in ids:
         anlage = bestand.anlagen[aid]
-        zeilen = bestand.je_anlage.get(aid, {})
         if not monate or not anlage.kwp or anlage.kwp <= 0:
             continue
-        if all(m in zeilen and zeilen[m].ertrag_kwh is not None for m in monate):
-            aus[aid] = je_kwp(sum(zeilen[m].ertrag_kwh for m in monate), anlage.kwp)
+        zeilen = bestand.je_anlage.get(aid, {})
+        ertraege = [zeilen[m].ertrag_kwh for m in monate if m in zeilen and zeilen[m].ertrag_kwh is not None]
+        if ertraege:
+            aus[aid] = je_kwp(mittel_je_monat(ertraege), anlage.kwp)
     return aus
 
 
@@ -125,25 +128,36 @@ def _feld_im_monat(bestand: Bestand, ids: Iterable[int], monat: Monat, feld: str
 
 
 def monatszahl(bestand: Bestand, zr: Zeitraum, gruppe_ids: list[int]) -> dict:
-    """Ertrag je kWp; bei einem Monat dazu Autarkie und Eigenverbrauch (§2 Regel 11, 13) — «Lage» und Rechner.
+    """Ertrag je kWp, Autarkie und Eigenverbrauch — «Lage» und Rechner (Bau-Konzept §2 Regel 13, 20, 21).
 
     Jede Größe hat dieselbe Form: ``zeitraum`` und ``vorjahr`` (Median, Durchschnitt, Quartile ab ``QUARTILE_AB``,
-    Anlagenzahl). Größen, die der Zeitraum nicht trägt, stehen als ``null``.
+    Anlagenzahl); ``vorjahr`` ist bei ``gesamt`` ``None``. Ertrag je kWp über mehrere Monate als Mittel je Monat (Regel
+    20). Autarkie und Eigenverbrauch: bei einem Monat die gesendeten Prozentwerte (Regel 13), über mehrere Monate (auch
+    ``gesamt``) die Werte je Anlage aus den gesendeten kWh als Quote über die Monate, die sie tragen (Regel 21 und 20,
+    ``komponenten.AUTARKIE`` und ``komponenten.EIGENVERBRAUCH``); der gesendete Prozentwert spielt dafür keine Rolle.
+    Ohne Monate stehen alle drei als ``null``.
     """
     aus: dict = {"ertrag_je_kwp": None, "autarkie_prozent": None, "eigenverbrauch_prozent": None}
-    if zr.art != ART_GESAMT and zr.monate:
-        stellen = STELLEN_ERTRAG_JE_KWP_MONAT if zr.art == ART_MONAT else STELLEN_ERTRAG_JE_KWP_ZEITRAUM
-        aus["ertrag_je_kwp"] = {
-            schluessel: antwort.verteilung(list(ertrag_je_kwp_im_zeitraum(bestand, gruppe_ids, monate).values()),
-                                           stellen=stellen)
-            for schluessel, monate in (("zeitraum", zr.monate), ("vorjahr", zr.vorjahr or ()))
-        }
+    if not zr.monate:
+        return aus
+    stellen = STELLEN_ERTRAG_JE_KWP_MONAT if zr.art == ART_MONAT else STELLEN_ERTRAG_JE_KWP_ZEITRAUM
+    aus["ertrag_je_kwp"] = {
+        schluessel: None if monate is None else antwort.verteilung(
+            list(ertrag_je_kwp_im_zeitraum(bestand, gruppe_ids, monate).values()), stellen=stellen)
+        for schluessel, monate in (("zeitraum", zr.monate), ("vorjahr", zr.vorjahr))
+    }
     if zr.art == ART_MONAT:
         for feld in ("autarkie_prozent", "eigenverbrauch_prozent"):
             aus[feld] = {
                 schluessel: antwort.verteilung(_feld_im_monat(bestand, gruppe_ids, monat, feld), stellen=1)
                 for schluessel, monat in (("zeitraum", zr.monate[0]), ("vorjahr", zr.vorjahr[0]))
             }
+    else:
+        # Lokal importiert: ``komponenten`` liest ``monat_str`` aus diesem Modul.
+        from dz import komponenten
+
+        aus["autarkie_prozent"] = komponenten.lage_im_zeitraum(bestand, komponenten.AUTARKIE, gruppe_ids, zr)
+        aus["eigenverbrauch_prozent"] = komponenten.lage_im_zeitraum(bestand, komponenten.EIGENVERBRAUCH, gruppe_ids, zr)
     return aus
 
 
@@ -178,17 +192,29 @@ def lage_mit_hochrechnung(werte: list[tuple[float, bool]], status: str = gruppen
 
 
 def monate_bis(jahr: int | None, ende: Monat | None) -> list[Monat]:
-    """Die Monate des Jahres bis zum Ende (§2 Regel 11)."""
+    """Die Monate des Jahres bis zum Ende (``ende``: «12 Monate» und das laufende Jahr enden am jüngsten Monat, der
+    nicht «vorläufig» ist)."""
     if jahr is None or ende is None:
         return []
     return [(jahr, m) for m in range(1, 13) if (jahr, m) <= ende]
 
 
+def _traegt_quote(z) -> bool:
+    """Ein Monat trägt «Ertrag gegen Soll»: Ertrag vorhanden (auch 0) und Soll über null."""
+    return z is not None and z.ertrag_kwh is not None and z.soll_ertrag_kwh is not None and z.soll_ertrag_kwh > 0
+
+
 def quote_je_anlage(bestand: Bestand, aid: int, monate: list[Monat]) -> float | None:
-    """Quote über die Monate: Σ Ertrag ÷ Σ Soll — nur mit Ertrag und Soll über null in jedem Monat (§2 Regel 11)."""
+    """«Ertrag gegen Soll» über die Monate (Bau-Konzept §2 Regel 20): Σ Ertrag ÷ Σ Soll über die Monate der Anlage, die
+    die Quote tragen (``_traegt_quote``), mindestens einen; ``None`` ohne einen solchen Monat."""
     zeilen = bestand.je_anlage.get(aid, {})
-    teile = [zeilen.get(m) for m in monate]
-    if not monate or any(z is None or z.ertrag_kwh is None or not z.soll_ertrag_kwh or z.soll_ertrag_kwh <= 0
-                         for z in teile):
+    teile = [z for m in monate if _traegt_quote(z := zeilen.get(m))]
+    if not teile:
         return None
     return quote_gegen_soll(sum(z.ertrag_kwh for z in teile), sum(z.soll_ertrag_kwh for z in teile))
+
+
+def ertrag_und_soll_im_monat(bestand: Bestand, aid: int, monat: Monat) -> bool:
+    """Die Anlage zählt im Monat für «Prognose & Wetter», Teil «Jahr» (``api/dz_wetter.py::_jahr``): ihre Zeile trägt Ertrag
+    und Soll — dasselbe Prädikat wie «Ertrag gegen Soll» (``_traegt_quote``), je Monat (Gernot 16.12.2026)."""
+    return _traegt_quote(bestand.je_anlage.get(aid, {}).get(monat))

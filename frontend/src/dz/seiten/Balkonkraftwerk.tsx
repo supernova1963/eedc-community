@@ -13,6 +13,7 @@ import { anlagen, energie, mitEinheit, monatsKuerzel, monatsname, zahl } from '.
 import { regionsname } from '../regionen'
 import { Filterzeile } from '../teile/Filterzeile'
 import { Flaeche } from '../teile/Flaeche'
+import { jeMonat } from '../teile/Lagezeilen'
 import { Seitenrahmen } from '../teile/Seitenrahmen'
 import { zeitraumText } from '../teile/Zeitraum'
 import type { BalkonkraftwerkAntwort, Groesse, Wert } from '../typen'
@@ -26,12 +27,16 @@ function monatsNr(monat: string): number {
   return Number(monat.slice(5, 7))
 }
 
-/** Kachel einer Lage über den Zeitraum: Median groß, im Fuß Durchschnitt und Anlagenzahl; «Gesamt» trägt keinen Wert. */
+/** Kachel einer Lage über den Zeitraum: Median groß, im Fuß Durchschnitt und Anlagenzahl; ohne Monate bzw. ohne Vorjahr
+ *  («Gesamt») ein Strich mit dem Grund. Über mehrere Monate das Mittel je Monat (Bau-Konzept §2 Regel 20). */
 function LageKachel({ titel, g, einheit, vorjahr }: { titel: string; g: Groesse | null; einheit: string; vorjahr?: boolean }) {
   if (g === null) {
-    return <Zahlkachel titel={titel} fuss="über die ganze Zeit kein Wert je Gerät"><span className="unter">—</span></Zahlkachel>
+    return <Zahlkachel titel={titel} fuss="keine Monatswerte im Zeitraum"><span className="unter">—</span></Zahlkachel>
   }
   const w = vorjahr ? g.vorjahr : g.zeitraum
+  if (w === null) {
+    return <Zahlkachel titel={titel} fuss="über die ganze Zeit gibt es kein Vorjahr"><span className="unter">—</span></Zahlkachel>
+  }
   const d = durchschnitt(w)
   return (
     <Zahlkachel titel={titel}
@@ -55,9 +60,9 @@ function Kennzahlen({ a }: { a: BalkonkraftwerkAntwort }) {
         fuss={<><WertAnzahl w={k.erzeugt_kwh} />{gm && gm.monate !== zr.monate ? <> · {zahl(gm.monate)} von {zahl(zr.monate)} Monaten</> : null}</>}>
         <WertZahl w={k.erzeugt_kwh} format={energie} />
       </Zahlkachel>
-      <LageKachel titel="Erzeugung je Gerät, Median" g={k.erzeugung_je_geraet} einheit="kWh" />
+      <LageKachel titel={`${jeMonat(zr, 'Erzeugung je Gerät')}, Median`} g={k.erzeugung_je_geraet} einheit="kWh" />
       <LageKachel titel="Dasselbe im Vorjahr" g={k.erzeugung_je_geraet} einheit="kWh" vorjahr />
-      <LageKachel titel="Je kWp Modulleistung, Median" g={k.ertrag_je_kwp} einheit="kWh/kWp" />
+      <LageKachel titel={`${jeMonat(zr, 'Je kWp Modulleistung')}, Median`} g={k.ertrag_je_kwp} einheit="kWh/kWp" />
       <LageKachel titel="Je kWp im Vorjahr" g={k.ertrag_je_kwp} einheit="kWh/kWp" vorjahr />
     </div>
   )

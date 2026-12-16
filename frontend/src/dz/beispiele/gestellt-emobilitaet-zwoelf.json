@@ -88,12 +88,12 @@
   },
   "km_je_anlage": {
    "zeitraum": {
-    "wert": 1200,
-    "mittelwert": 1200,
+    "wert": 100,
+    "mittelwert": 100,
     "n": 5,
     "status": "ok",
-    "q1": 1200,
-    "q3": 1200
+    "q1": 100,
+    "q3": 100
    },
    "vorjahr": {
     "status": "unter_mindestgruppe"
@@ -101,12 +101,12 @@
   },
   "ladung_eauto_kwh_je_anlage": {
    "zeitraum": {
-    "wert": 288,
-    "mittelwert": 288,
+    "wert": 24,
+    "mittelwert": 24,
     "n": 5,
     "status": "ok",
-    "q1": 264,
-    "q3": 312
+    "q1": 22,
+    "q3": 26
    },
    "vorjahr": {
     "status": "unter_mindestgruppe"
@@ -127,12 +127,12 @@
   },
   "ladung_wallbox_kwh_je_anlage": {
    "zeitraum": {
-    "wert": 336,
-    "mittelwert": 336,
+    "wert": 28,
+    "mittelwert": 28,
     "n": 5,
     "status": "ok",
-    "q1": 288,
-    "q3": 384
+    "q1": 24,
+    "q3": 32
    },
    "vorjahr": {
     "status": "unter_mindestgruppe"
@@ -166,12 +166,12 @@
   },
   "ladevorgaenge": {
    "zeitraum": {
-    "wert": 72,
-    "mittelwert": 72,
+    "wert": 6,
+    "mittelwert": 6,
     "n": 5,
     "status": "ok",
-    "q1": 60,
-    "q3": 84
+    "q1": 5,
+    "q3": 7
    },
    "vorjahr": {
     "status": "unter_mindestgruppe"

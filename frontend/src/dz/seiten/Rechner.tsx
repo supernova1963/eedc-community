@@ -12,10 +12,11 @@ import { Link, useLocation } from 'react-router-dom'
 import { useRoute } from '../api'
 import { Linie, type LinienPunkt, type LinienReihe } from '../diagramme/Linie'
 import { Skala } from '../diagramme/Skala'
-import { achse, anlagen, anlagenWort, mitEinheit, monatsKuerzel, monatsname, prozent, zahl } from '../format'
+import { achse, anlagen, anlagenWort, mitEinheit, monatsKuerzel, prozent, zahl } from '../format'
 import { regionsname } from '../regionen'
 import { Filterzeile } from '../teile/Filterzeile'
 import { Flaeche } from '../teile/Flaeche'
+import { jeMonat } from '../teile/Lagezeilen'
 import { Seitenrahmen } from '../teile/Seitenrahmen'
 import { zeitraumText } from '../teile/Zeitraum'
 import type { MonatsWert, RechnerAntwort, RechnerMerkmal, Wert, Zeitraum } from '../typen'
@@ -25,36 +26,34 @@ import {
   restfallZahl, useMindestgruppe, wenigerAls, zahlOderLuecke,
 } from '../wert'
 
-/** Feste, runde Grenzen der Skalen je Kennzahl (Mockup); kein Wert der Antwort dient als Rand. Mengen im Zeitraum haben
- *  eine Spanne für einen Monat und eine für mehrere Monate. Der Ertrag je kWp eines Monats hat drei Stufen nach der
- *  Jahreszeit (Gernot 11.12.2026). */
+/** Feste, runde Grenzen der Skalen je Kennzahl (Mockup); kein Wert der Antwort dient als Rand. Mengen im Zeitraum sind
+ *  über mehrere Monate das Mittel je Monat (Bau-Konzept §2 Regel 20) und haben deshalb eine Spanne für jeden Zeitraum.
+ *  Der Ertrag je kWp eines Monats hat drei Stufen nach der Jahreszeit (Gernot 11.12.2026). */
 export const SKALA = {
   jahresertrag: [500, 1300],
   ertrag_winter: [0, 75],
   ertrag_uebergang: [0, 150],
   ertrag_sommer: [0, 200],
-  ertrag_mehrere: [0, 1300],
+  ertrag_mehrere: [0, 150],
   prozent: [0, 100],
   wirkungsgrad: [50, 100],
   kapazitaet: [0, 30],
   arbeitszahl: [1, 6],
   wp_strom_monat: [0, 1500],
-  wp_strom_mehrere: [0, 8000],
   wallbox_monat: [0, 600],
-  wallbox_mehrere: [0, 6000],
   verbrauch: [10, 30],
 } as const satisfies Record<string, readonly [number, number]>
 
 /** Skala der Zeile «Ertrag je kWp …» nach dem Zeitraum (Gernot 11.12.2026): ein Monat nach seinem Kalendermonat —
- *  November bis Februar 0 bis 75, März, September und Oktober 0 bis 150, April bis August 0 bis 200 kWh/kWp; zwölf Monate
- *  («12 Monate» oder ein volles Jahr) die Skala des Jahresertrags; weniger Monate 0 bis 1 300. */
+ *  November bis Februar 0 bis 75, März, September und Oktober 0 bis 150, April bis August 0 bis 200 kWh/kWp; mehrere
+ *  Monate (das Mittel je Monat, Regel 20) 0 bis 150. */
 export function ertragSkala(zr: Zeitraum): readonly [number, number] {
   if (zr.art === 'monat' && zr.von) {
     const monat = Number(zr.von.slice(5, 7))
     if (monat >= 11 || monat <= 2) return SKALA.ertrag_winter
     return monat >= 4 && monat <= 8 ? SKALA.ertrag_sommer : SKALA.ertrag_uebergang
   }
-  return zr.monate === 12 ? SKALA.jahresertrag : SKALA.ertrag_mehrere
+  return SKALA.ertrag_mehrere
 }
 
 /** Die gemerkte Gruppe aus der Adresse (`m`) als Filter mit dem aktuellen Zeitraum. */
@@ -86,10 +85,9 @@ function istRestfall(a: RechnerAntwort): boolean {
   return a.gruppe.weggelassen.length > 0 || a.gruppe.groessenklasse.verbreitert
 }
 
-/** Wann eine Anlage «mit Daten» zählt: im Monat bzw. in jedem Monat des Zeitraums. */
+/** Wann eine Anlage «mit Daten» zählt: im Monat bzw. in mindestens einem Monat des Zeitraums (Regel 20). */
 function wannMitDaten(zr: Zeitraum): string {
-  return zr.art === 'monat' || !zr.von || !zr.bis
-    ? zeitraumText(zr) : `in jedem Monat, ${monatsname(zr.von)} bis ${monatsname(zr.bis)}`
+  return zr.art === 'monat' ? zeitraumText(zr) : 'im Zeitraum'
 }
 
 /** Hinweis zur Gruppe: eine einzelne Anlage mit Daten (Schritt A5b; die Zahl kommt aus der Antwort, `gruppe.mit_daten`
@@ -108,7 +106,7 @@ function Hinweis({ a }: { a: RechnerAntwort }) {
       Die Werte unten gelten für: <b>{satzDerGruppe(g)}</b>
       {weg.length ? <> (ohne {weg.join(', ')})</> : null}
       {' — '}<WertZahl w={g.anlagen} format={(x) => anlagen(x)} />
-      {g.mit_daten !== null
+      {g.mit_daten !== null && !gleicheZahl(g.mit_daten, g.anlagen)
         ? <>, davon <WertZahl w={g.mit_daten} format={(x) => zahl(x)} /> mit Daten {wannMitDaten(a.filter.zeitraum)}</>
         : null}
       .
@@ -116,9 +114,14 @@ function Hinweis({ a }: { a: RechnerAntwort }) {
   )
 }
 
+/** Zwei Anlagenzahlen der Antwort zeigen dieselbe Zahl (beide mit Wert) — dann entfällt «davon x mit Daten». */
+function gleicheZahl(a: Wert, b: Wert): boolean {
+  return zahlOderLuecke(a) !== null && zahlOderLuecke(a) === zahlOderLuecke(b)
+}
+
 function MitDaten({ a }: { a: RechnerAntwort }) {
   const w = a.gruppe.mit_daten
-  if (w === null) return <p className="fn">Über die ganze Zeit zählt jede Anlage der Gruppe.</p>
+  if (w === null || gleicheZahl(w, a.gruppe.anlagen)) return null
   return <p className="fn mit-daten">davon <WertZahl w={w} format={(x) => zahl(x)} /> mit Daten {wannMitDaten(a.filter.zeitraum)}</p>
 }
 
@@ -183,7 +186,7 @@ function Vergleichsgruppe({ a, gemerkt, merken, loesen }: {
           <div className="restfall">
             <div className="hero"><span className="zahl">{restfallZahl(a.kopf.mindestgruppe)}</span></div>
             <p className="fn">
-              Anlagen mit genau diesen Merkmalen{zr.art === 'gesamt' ? '' : ` und Daten ${wannMitDaten(zr)}`}
+              Anlagen mit genau diesen Merkmalen und Daten {wannMitDaten(zr)}
             </p>
           </div>
         ) : (
@@ -273,21 +276,21 @@ function zeilen(a: RechnerAntwort, b: RechnerAntwort | null): Zeile[] {
   const l = a.leistung
   const lb = b?.leistung
   const monat = zr.art === 'monat'
-  const ohneMehr = zr.art === 'gesamt' ? 'über die ganze Zeit kein Wert je Anlage' : 'nur für einen einzelnen Monat'
+  const ohne = 'keine Monatswerte im Zeitraum'
   const gm = <T,>(f: (x: NonNullable<typeof lb>) => T): T | undefined => (lb === undefined ? undefined : f(lb))
   const immer: Zeile[] = [
     { schluessel: 'jahresertrag', name: 'Jahresertrag je kWp',
       unter: <>kWh je kWp und Jahr; davon hochgerechnet: <WertZahl w={l.jahresertrag.davon_hochgerechnet} format={(x) => anlagen(x)} /></>,
       w: l.jahresertrag.lage, gemerkt: gm((x) => x.jahresertrag.lage), skala: SKALA.jahresertrag, stellen: 0, einheit: 'kWh/kWp' },
-    { schluessel: 'ertrag', name: `Ertrag je kWp ${zeitraumText(zr)}`,
-      unter: monat ? 'kWh je kWp im Monat' : 'kWh je kWp, Anlagen mit jedem Monat des Zeitraums',
+    { schluessel: 'ertrag', name: `${jeMonat(zr, 'Ertrag je kWp')} ${zeitraumText(zr)}`,
+      unter: monat ? 'kWh je kWp im Monat' : 'kWh je kWp und Monat',
       w: l.ertrag_je_kwp, gemerkt: gm((x) => x.ertrag_je_kwp), skala: ertragSkala(zr),
-      stellen: monat ? 1 : 0, einheit: 'kWh/kWp', ohne: 'über die ganze Zeit kein Wert je Anlage' },
+      stellen: monat ? 1 : 0, einheit: 'kWh/kWp', ohne },
     { schluessel: 'autarkie', name: 'Autarkie', unter: 'Anteil des Verbrauchs aus eigener Erzeugung',
-      w: l.autarkie_prozent, gemerkt: gm((x) => x.autarkie_prozent), skala: SKALA.prozent, stellen: 1, einheit: '%', ohne: ohneMehr },
+      w: l.autarkie_prozent, gemerkt: gm((x) => x.autarkie_prozent), skala: SKALA.prozent, stellen: 1, einheit: '%', ohne },
     { schluessel: 'eigenverbrauch', name: 'Eigenverbrauch', unter: 'Anteil der Erzeugung, der im Haus bleibt',
       w: l.eigenverbrauch_prozent, gemerkt: gm((x) => x.eigenverbrauch_prozent), skala: SKALA.prozent, stellen: 1,
-      einheit: '%', ohne: ohneMehr },
+      einheit: '%', ohne },
   ]
   const bauteile: Zeile[] = []
   if (l.speicher) {
@@ -315,8 +318,8 @@ function zeilen(a: RechnerAntwort, b: RechnerAntwort | null): Zeile[] {
     bauteile.push(
       { schluessel: 'wp-arbeitszahl', name: 'Arbeitszahl der Wärmepumpe', unter: 'Wärme je kWh Strom, je Anlage', w: w.arbeitszahl,
         gemerkt: gm((x) => x.waermepumpe?.arbeitszahl ?? null), skala: SKALA.arbeitszahl, stellen: 2, einheit: '', seite: '/waermepumpe' },
-      { schluessel: 'wp-strom', name: 'Strom der Wärmepumpe', unter: `kWh ${zeitraumText(zr)}`, w: w.strom_kwh,
-        gemerkt: gm((x) => x.waermepumpe?.strom_kwh ?? null), skala: monat ? SKALA.wp_strom_monat : SKALA.wp_strom_mehrere,
+      { schluessel: 'wp-strom', name: jeMonat(zr, 'Strom der Wärmepumpe'), unter: `kWh ${zeitraumText(zr)}`, w: w.strom_kwh,
+        gemerkt: gm((x) => x.waermepumpe?.strom_kwh ?? null), skala: SKALA.wp_strom_monat,
         stellen: 0, einheit: 'kWh', seite: '/waermepumpe' },
     )
   }
@@ -329,8 +332,8 @@ function zeilen(a: RechnerAntwort, b: RechnerAntwort | null): Zeile[] {
     bauteile.push(
       { schluessel: 'wallbox-anteil', name: 'Anlagen mit Wallbox', unter: 'Anteil der Gruppe', w: e.anteil_wallbox,
         gemerkt: gm((x) => x.emobilitaet?.anteil_wallbox ?? null), skala: SKALA.prozent, stellen: 1, einheit: '%', seite: '/e-mobilitaet', anteil: true },
-      { schluessel: 'wallbox-ladung', name: 'Ladung an der Wallbox', unter: `kWh ${zeitraumText(zr)}`, w: e.ladung_wallbox_kwh,
-        gemerkt: gm((x) => x.emobilitaet?.ladung_wallbox_kwh ?? null), skala: monat ? SKALA.wallbox_monat : SKALA.wallbox_mehrere,
+      { schluessel: 'wallbox-ladung', name: jeMonat(zr, 'Ladung an der Wallbox'), unter: `kWh ${zeitraumText(zr)}`, w: e.ladung_wallbox_kwh,
+        gemerkt: gm((x) => x.emobilitaet?.ladung_wallbox_kwh ?? null), skala: SKALA.wallbox_monat,
         stellen: 0, einheit: 'kWh', seite: '/e-mobilitaet' },
       { schluessel: 'wallbox-sonne', name: 'Sonnenanteil beim Laden', unter: 'Anteil der Wallbox-Ladung aus PV', w: e.pv_anteil_wallbox,
         gemerkt: gm((x) => x.emobilitaet?.pv_anteil_wallbox ?? null), skala: SKALA.prozent, stellen: 1, einheit: '%', seite: '/e-mobilitaet' },

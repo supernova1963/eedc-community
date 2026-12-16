@@ -136,17 +136,22 @@ describe('Seite «Anlage wie meine»', () => {
     expect(zeilen()).toContain('wp-anteil')
   })
 
-  it('«12 Monate»: Autarkie und Eigenverbrauch ohne Wert mit dem Satz zu einem Monat; «mit Daten in jedem Monat»', async () => {
+  it('«12 Monate»: Autarkie und Eigenverbrauch mit Wert (Regel 21); Ertrag je kWp je Monat; «davon» nur bei anderer Zahl', async () => {
     oeffnen('/anlage-wie-meine?z=12m', () => zwoelf)
     expect(await screen.findByText('Vergleichsgruppe')).toBeInTheDocument()
-    expect(rein(zeile('autarkie').textContent)).toContain('nur für einen einzelnen Monat')
-    expect(zeile('autarkie').querySelector('.rng')).toBeNull()
+    expect(rein(zeile('autarkie').textContent)).toContain('64,5')
+    expect(rein(zeile('eigenverbrauch').textContent)).toContain('42,0')
+    expect(text()).not.toContain('nur für einen einzelnen Monat')
     // Schritt A5b: eine Gruppe aus einer Anlage mit Daten (Berlin) bleibt stehen; die Seite sagt es, die Zahl aus der Antwort.
-    expect(text()).toContain('davon 1 mit Daten in jedem Monat, November 2029 bis Oktober 2030')
+    // Regel 20: «davon x mit Daten im Zeitraum» entfällt, wenn die Zahl der Gruppe gleich ist (hier 1 von 1).
+    expect(text()).not.toContain('mit Daten in jedem Monat')
+    expect(text()).not.toContain('davon 1 mit Daten')
     expect(text()).toContain('Die Vergleichsgruppe ist eine einzelne Anlage.')
     expect(text()).not.toContain('Genug Anlagen für alle gewählten Merkmale.')
-    expect(rein(zeile('ertrag').textContent)).toContain('Anlagen mit jedem Monat des Zeitraums')
-    expect(rein(zeile('ertrag').textContent)).toContain('Durchschnitt 120 · 1 Anlage')
+    expect(rein(zeile('ertrag').textContent)).toContain('Ertrag je kWp je Monat in 12 Monaten')
+    expect(rein(zeile('ertrag').textContent)).toContain('kWh je kWp und Monat')
+    expect(rein(zeile('ertrag').textContent)).not.toContain('mit jedem Monat')
+    expect(rein(zeile('ertrag').textContent)).toContain('Durchschnitt 10 · 1 Anlage')
     expect(zeile('ertrag').querySelectorAll('[data-teil="band"]')).toHaveLength(0)   // bei einer Anlage kein Band
     // Einzahl neben der großen Zahl der Gruppe (über `anlagenWort`), keine «1 Anlagen».
     const gruppe = screen.getByRole('heading', { name: 'Vergleichsgruppe' }).closest('section')!
@@ -226,39 +231,43 @@ describe('Seite «Anlage wie meine»', () => {
     const legenden = Array.from(document.querySelectorAll('.leg')).map((l) => l.textContent)
     expect(legenden.filter((l) => l?.includes('gemerkte Gruppe'))).toHaveLength(3)
   })
-  it('«Gesamt»: der Satz am grauen Knopf ohne «und Daten im Zeitraum», der Restfall ohne Daten-Teil', async () => {
+  it('«Gesamt»: Werte je Anlage wie jeder Zeitraum mit mehreren Monaten (Regel 20); «davon x mit Daten im Zeitraum»', async () => {
     const gesamt = JSON.parse(JSON.stringify(erweitert))
     gesamt.filter.z = 'gesamt'
-    gesamt.filter.zeitraum = { ...gesamt.filter.zeitraum, wert: 'gesamt', art: 'gesamt', von: null, bis: null, monate: 0 }
-    gesamt.gruppe.mit_daten = null
-    gesamt.leistung.ertrag_je_kwp = null   // über die ganze Zeit trägt die Antwort keinen Ertrag je kWp
+    gesamt.filter.zeitraum = { ...gesamt.filter.zeitraum, wert: 'gesamt', art: 'gesamt', von: '2027-01', bis: '2030-11', monate: 47 }
+    gesamt.gruppe.mit_daten = { wert: 7, n: 7, status: 'ok' }
+    // Über mehrere Monate trägt die Antwort den Ertrag je kWp als Mittel je Monat ohne Nachkommastelle (Form wie «12 Monate»).
+    gesamt.leistung.ertrag_je_kwp = JSON.parse(JSON.stringify(zwoelf.leistung.ertrag_je_kwp))
     oeffnen('/anlage-wie-meine?g=bis-10&r=HE&wp=nein&z=gesamt', () => gesamt)
     expect(await screen.findByText('Vergleichsgruppe')).toBeInTheDocument()
     expect(within(merkmal('r')).getByRole('button', { name: /^Bayern/ }))
       .toHaveAttribute('title', 'Keine Anlage mit dieser Auswahl')
     expect(text()).toContain('Grau ist, wozu es mit der übrigen Auswahl keine Anlage gibt.')
-    expect(text()).toContain('0Anlagen mit genau diesen MerkmalenDie Werte unten gelten für: bis 10 kWp (ohne Region, Wärmepumpe) — 9 Anlagen.')
+    expect(text()).toContain('0Anlagen mit genau diesen Merkmalen und Daten im ZeitraumDie Werte unten gelten für: bis 10 kWp (ohne Region, Wärmepumpe) — 9 Anlagen, davon 7 mit Daten im Zeitraum.')
+    expect(rein(zeile('ertrag').textContent)).toContain('Ertrag je kWp je Monat über die ganze Zeit')
   })
 
-  it('Skala «Ertrag je kWp»: ein Monat in drei Stufen nach der Jahreszeit, zwölf Monate wie der Jahresertrag', async () => {
+  it('Skala «Ertrag je kWp»: ein Monat in drei Stufen nach der Jahreszeit, mehrere Monate 0 bis 150 (Mittel je Monat)', async () => {
     const zr = (art: Zeitraum['art'], von: string | null, monate: number): Zeitraum =>
       ({ wert: von ?? art, art, von, bis: von, monate, ohne_vorlaeufigen_monat: null })
     const stufe = (monat: string) => ertragSkala(zr('monat', `2030-${monat}`, 1))
     expect(['11', '12', '01', '02'].map(stufe)).toEqual(Array(4).fill([0, 75]))
     expect(['03', '09', '10'].map(stufe)).toEqual(Array(3).fill([0, 150]))
     expect(['04', '05', '06', '07', '08'].map(stufe)).toEqual(Array(5).fill([0, 200]))
-    expect(ertragSkala(zr('12m', '2029-12', 12))).toEqual([500, 1300])
-    expect(ertragSkala(zr('jahr', '2029-01', 12))).toEqual([500, 1300])
-    expect(ertragSkala(zr('jahr', '2030-01', 10))).toEqual([0, 1300])   // laufendes Jahr: weniger als zwölf Monate
+    // Regel 20: über mehrere Monate das Mittel je Monat — dieselbe Spanne für «12 Monate», ein Jahr und «Gesamt».
+    expect(ertragSkala(zr('12m', '2029-12', 12))).toEqual([0, 150])
+    expect(ertragSkala(zr('jahr', '2029-01', 12))).toEqual([0, 150])
+    expect(ertragSkala(zr('jahr', '2030-01', 10))).toEqual([0, 150])
+    expect(ertragSkala(zr('gesamt', '2027-01', 47))).toEqual([0, 150])
     oeffnen('/anlage-wie-meine', () => vorgabe)   // November
     expect(await screen.findByText('Vergleichsgruppe')).toBeInTheDocument()
     expect(rein(zeile('ertrag').querySelector('.xax')?.textContent)).toBe('0 kWh/kWp75 kWh/kWp')
   })
 
-  it('Skala bei «12 Monate»: 500 bis 1 300 wie der Jahresertrag', async () => {
+  it('Skala bei «12 Monate»: 0 bis 150 für den Ertrag je Monat, der Jahresertrag 500 bis 1 300', async () => {
     oeffnen('/anlage-wie-meine?z=12m', () => zwoelf)
     expect(await screen.findByText('Vergleichsgruppe')).toBeInTheDocument()
-    expect(rein(zeile('ertrag').querySelector('.xax')?.textContent)).toBe('500 kWh/kWp1 300 kWh/kWp')
+    expect(rein(zeile('ertrag').querySelector('.xax')?.textContent)).toBe('0 kWh/kWp150 kWh/kWp')
     expect(rein(zeile('jahresertrag').querySelector('.xax')?.textContent)).toBe('500 kWh/kWp1 300 kWh/kWp')
   })
 

@@ -15,6 +15,7 @@ import { regionsname } from '../regionen'
 import { Filterzeile } from '../teile/Filterzeile'
 import { Flaeche } from '../teile/Flaeche'
 import { Quellenzeile, ReiheHinweis } from '../teile/Reihe'
+import { jeMonat } from '../teile/Lagezeilen'
 import { Seitenrahmen } from '../teile/Seitenrahmen'
 import { zeitraumText } from '../teile/Zeitraum'
 import type { Groesse, LageAntwort, Summen, Wert, Zeitraum } from '../typen'
@@ -31,11 +32,13 @@ function vorjahrText(zr: Zeitraum, vorjahr: number | null): string {
 }
 
 /** Autarkie und Eigenverbrauch: der Wert des Zeitraums vor der Vorjahreszeile, auch wenn die Zeile umbricht; darunter
- *  der Durchschnitt als kleine Zeile, ebenso mit Vorjahr. */
+ *  der Durchschnitt als kleine Zeile, ebenso mit Vorjahr (bei «Gesamt» ohne). Über mehrere Monate bildet der Server
+ *  beide aus den gesendeten kWh (Bau-Konzept §2 Regel 21). */
 function Prozentzeile({ name, g, vorjahr }: { name: string; g: Groesse; vorjahr: string }) {
   return (
     <>
-      <Kennzeile name={`${name}, Median`} danach={<>{vorjahr}: <WertText w={g.vorjahr} format={(x) => prozent(x)} /></>}>
+      <Kennzeile name={`${name}, Median`}
+        danach={g.vorjahr !== null ? <>{vorjahr}: <WertText w={g.vorjahr} format={(x) => prozent(x)} /></> : null}>
         <WertText w={g.zeitraum} format={(x) => prozent(x)} />
       </Kennzeile>
       <Durchschnittzeile name={name} g={g} vorjahr={vorjahr} format={(x) => prozent(x)} />
@@ -49,7 +52,9 @@ function Durchschnittzeile({ name, g, vorjahr, format }: { name: string; g: Groe
     <div className="stat klein">
       <span>{name}, Durchschnitt</span>
       <b><WertText w={durchschnitt(g.zeitraum)} format={format} mitAnzahl={false} /></b>
-      <small className="stat-zus stat-danach">{vorjahr}: <WertText w={durchschnitt(g.vorjahr)} format={format} mitAnzahl={false} /></small>
+      {g.vorjahr !== null
+        ? <small className="stat-zus stat-danach">{vorjahr}: <WertText w={durchschnitt(g.vorjahr)} format={format} mitAnzahl={false} /></small>
+        : null}
     </div>
   )
 }
@@ -68,22 +73,19 @@ function Ertrag({ a }: { a: LageAntwort }) {
   return (
     <Flaeche
       klasse="p w1"
-      titel={`Ertrag je kWp ${zeitraumText(zr)}`}
-      unter={zr.art === 'monat' ? 'Median der Anlagen, kWh je kWp installierter Leistung' : 'Median der Anlagen mit jedem Monat des Zeitraums, kWh je kWp'}
+      titel={`${jeMonat(zr, 'Ertrag je kWp')} ${zeitraumText(zr)}`}
+      unter={zr.art === 'monat' ? 'Median der Anlagen, kWh je kWp installierter Leistung' : 'Median der Anlagen, kWh je kWp und Monat'}
     >
       {g === null ? (
         <div>
-          <p className="big">Über die ganze Zeit zeigt die Seite keinen Ertrag je kWp und Monat.</p>
-          <button type="button" className="more linkknopf" onClick={() => document.getElementById('jahresertrag')?.scrollIntoView()}>
-            Den Ertrag je kWp und Jahr zeigt «Jahresertrag nach Region» →
-          </button>
+          <p className="big">Für diesen Zeitraum gibt es noch keine Monatswerte.</p>
         </div>
       ) : (
         <>
           <div className="hero"><WertZahl w={g.zeitraum} format={gross} /></div>
           <Spanne w={g.zeitraum} format={lang} beschreibung="Ertrag je kWp" quartileAb={a.kopf.quartile_ab} />
           <div>
-            <Kennzeile name={`${vj}, Median`}><WertText w={g.vorjahr} format={kurz} /></Kennzeile>
+            {g.vorjahr !== null ? <Kennzeile name={`${vj}, Median`}><WertText w={g.vorjahr} format={kurz} /></Kennzeile> : null}
             <Durchschnittzeile name="Ertrag je kWp" g={g} vorjahr={vj} format={kurz} />
             {a.monatszahl.autarkie_prozent ? <Prozentzeile name="Autarkie" g={a.monatszahl.autarkie_prozent} vorjahr={vj} /> : null}
             {a.monatszahl.eigenverbrauch_prozent ? (
@@ -284,9 +286,9 @@ function Ausstattung({ a }: { a: LageAntwort }) {
   )
 }
 
-/** Eine Lage im Zeitraum der Kurzkarte: Median mit Anlagenzahl, Durchschnitt als kleiner Zusatz; bei «Gesamt» `null`. */
+/** Eine Lage im Zeitraum der Kurzkarte: Median mit Anlagenzahl, Durchschnitt als kleiner Zusatz; ohne Monate `null`. */
 function KurzZeile({ name, w, format }: { name: string; w: Wert | null; format: (x: number) => string }) {
-  if (w === null) return <Kennzeile name={name}><span className="unter">kein Wert je Anlage</span></Kennzeile>
+  if (w === null) return <Kennzeile name={name}><span className="unter">keine Monatswerte</span></Kennzeile>
   const d = durchschnitt(w)
   return (
     <Kennzeile name={`${name}, Median`} danach={zahlOderLuecke(d) !== null ? <>Durchschnitt <WertText w={d} format={format} mitAnzahl={false} /></> : undefined}>
@@ -321,14 +323,14 @@ function Kurzkarten({ a }: { a: LageAntwort }) {
       <Flaeche klasse="p kurz" titel="Wärmepumpe" unter={<>Anlagen mit Wärmepumpe: {vonSatz(k.waermepumpe.anteil, m)}<br />{im}</>}>
         <div>
           <KurzZeile name="Arbeitszahl" w={k.waermepumpe.arbeitszahl} format={(x) => zahl(x, 2)} />
-          <KurzZeile name="Strom" w={k.waermepumpe.strom_kwh} format={(x) => mitEinheit(x, 'kWh')} />
+          <KurzZeile name={jeMonat(zr, 'Strom')} w={k.waermepumpe.strom_kwh} format={(x) => mitEinheit(x, 'kWh')} />
         </div>
         <Link className="more" to={{ pathname: '/waermepumpe', search }}>Zum Thema Wärmepumpe →</Link>
       </Flaeche>
       <Flaeche klasse="p kurz" titel="E-Mobilität"
         unter={<>Anlagen mit E-Auto: {vonSatz(k.emobilitaet.anteil_eauto, m)} · mit Wallbox: {vonSatz(k.emobilitaet.anteil_wallbox, m)}<br />{im}</>}>
         <div>
-          <KurzZeile name="Ladung an der Wallbox" w={k.emobilitaet.ladung_wallbox_kwh} format={(x) => mitEinheit(x, 'kWh')} />
+          <KurzZeile name={jeMonat(zr, 'Ladung an der Wallbox')} w={k.emobilitaet.ladung_wallbox_kwh} format={(x) => mitEinheit(x, 'kWh')} />
           <KurzZeile name="Davon aus PV" w={k.emobilitaet.pv_anteil_wallbox} format={(x) => prozent(x)} />
           <KurzZeile name="Verbrauch je 100 km" w={k.emobilitaet.verbrauch_je_100km} format={(x) => mitEinheit(x, 'kWh', 1)} />
         </div>
@@ -339,7 +341,7 @@ function Kurzkarten({ a }: { a: LageAntwort }) {
 }
 
 /** Die Auswahl hat Anlagen (`filter.anlagen` trägt einen Wert), der Ertrag je kWp im Zeitraum aber keinen: ein Hinweis
- *  über den Flächen. Nur nach dem Status der zwei Werte der Antwort; bei «Gesamt» trägt die Antwort keine Monatszahl. */
+ *  über den Flächen. Nur nach dem Status der zwei Werte der Antwort; ohne Monate trägt die Antwort keine Monatszahl. */
 function OhneDaten({ a }: { a: LageAntwort }) {
   const ertrag = a.monatszahl.ertrag_je_kwp
   if (zahlOderLuecke(a.filter.anlagen) === null || ertrag === null || zahlOderLuecke(ertrag.zeitraum) !== null) return null

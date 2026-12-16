@@ -196,8 +196,9 @@ async def test_mittel_prozent_und_abweichung(db):
 
 
 async def _welt(db):
-    """2023 ganz und 2024 Januar bis Juni (Ende 2024-06, nicht vorläufig). Jahres-Soll und Lücken so gestellt, dass Regel 11
-    und die Hochrechnung je einen Ausschluss zeigen."""
+    """2023 ganz und 2024 Januar bis Juni (Ende 2024-06, nicht vorläufig). Lücken so gestellt, dass zwei Anlagen nur einen
+    Teil der Monate tragen (HE2 ohne März, BY ohne Soll im Februar); Jahres-Soll so, dass die Hochrechnung eine Anlage ohne
+    Jahres-Soll zeigt."""
     def monate(ertrag, soll, *, ohne=(), soll_none=()):
         return {m: {"ertrag_kwh": ertrag, "soll_ertrag_kwh": None if m in soll_none else soll}
                 for m in [*JAHR_ZUVOR, *LAUFEND] if m not in ohne}
@@ -219,18 +220,20 @@ def _sd(region_spalte: str, m) -> dict:
 
 
 @pytest.mark.asyncio
-async def test_route_wetter_quelle_fehlt_regionen_regel_11_hochrechnung_und_laender(db, rufe, monkeypatch):
+async def test_route_wetter_quelle_fehlt_regionen_jahr_hochrechnung_und_laender(db, rufe, monkeypatch):
     """Ohne gespeicherte Werte ``fehlt`` mit 200, alles aus Anlagen steht da · Liste der Regionen nur mit Reihe, eine
-    gewählte Region ohne Reihe zusätzlich (der gewählte Wert bleibt in seiner Liste) · Regel 11
-    im Teil «Jahr» · Hochrechnung im laufenden Jahr (negativer Rest und fehlendes Jahres-Soll zählen nicht), im
-    abgeschlossenen Jahr keine · Spalte «Ertrag gegen Soll» je Land · Region ohne Reihe (AT) und mit gemeinsamer (BE)."""
+    gewählte Region ohne Reihe zusätzlich (der gewählte Wert bleibt in seiner Liste) · Teil «Jahr» (Gernot 16.12.2026):
+    jede Anlage zählt in ihren Monaten, die Kurven sind die laufende Summe der Monats-Mediane, ein Monat unter der
+    Mindestgruppe macht seinen und jeden späteren Punkt ``unter_mindestgruppe`` · Hochrechnung im laufenden Jahr auf den
+    Werten der Fläche (negativer Rest: kein Wert), im abgeschlossenen Jahr keine · Spalte «Ertrag gegen Soll» je Land ·
+    Region ohne Reihe (AT) und mit gemeinsamer (BE)."""
     await _welt(db)
     fehlt = await rufe("", "wetter")
     assert fehlt.status_code == 200
     d = fehlt.json()
     assert d["quelle"]["status"] == "fehlt" and d["quelle"]["stand"] is None and d["quelle"]["name"] == wd.NAME
     assert all(z["sonnenschein"] is None and z["temperatur"] is None for z in d["monate"])
-    assert d["jahr"]["sonnenschein"] is None and d["jahr"]["ertrag_gegen_soll"]["n"] == 6
+    assert d["jahr"]["sonnenschein"] is None and d["jahr"]["ertrag_gegen_soll"]["n"] == 8
     assert all(z["sonnenschein"] is None for z in d["laender"]["zeilen"])
 
     await gs.speichern(db)
@@ -253,16 +256,53 @@ async def test_route_wetter_quelle_fehlt_regionen_regel_11_hochrechnung_und_laen
     assert su["monate"][1]["ertrag_gegen_soll"]["n"] == 7 and su["monate"][2]["ertrag_gegen_soll"]["n"] == 7
     assert d["monate"][5]["ertrag_je_kwp"]["n"] == 8 and d["monate"][2]["ertrag_je_kwp"]["n"] == 7
 
-    # Teil «Jahr»: Regel 11 — Januar bis Juni, nur Anlagen mit Ertrag und Soll in jedem Monat (ohne HE2 und BY).
+    # Teil «Jahr»: Januar bis Juni; jede Anlage zählt in den Monaten, deren Zeile Ertrag und Soll trägt — HE2 (ohne März) und
+    # BY (ohne Soll im Februar) zählen in ihren Monaten und in «anlagen».
     j = d["jahr"]
-    assert (j["von"], j["bis"], j["anlagen"]["n"]) == ("2024-01", "2024-06", 6)
-    assert j["aufgelaufen"][5]["ertrag_je_kwp"]["wert"] == 60 and j["aufgelaufen"][5]["soll_je_kwp"]["wert"] == 48
-    assert j["aufgelaufen"][0]["ertrag_je_kwp"]["wert"] == 10
-    assert (j["ertrag_gegen_soll"]["wert"], j["ertrag_gegen_soll"]["n"]) == (125.0, 6)
-    assert (j["soll_jahr_je_kwp"]["wert"], j["soll_jahr_je_kwp"]["n"]) == (120, 5)   # HE1 ohne Jahres-Soll
-    # Hochrechnung: NW1 132 · NW2 124 · BE 132 · AT 120; NW3 (Rest negativ) und HE1 (ohne Jahres-Soll) zählen nicht.
-    assert j["hochrechnung"]["abgeleitet"] is True
-    assert (j["hochrechnung"]["lage"]["wert"], j["hochrechnung"]["lage"]["n"]) == (128, 4)
+    assert (j["von"], j["bis"], j["anlagen"]["n"]) == ("2024-01", "2024-06", 8)
+    assert [p["ertrag_je_kwp"]["n"] for p in j["aufgelaufen"]] == [8, 7, 7, 8, 8, 8]
+    # Monats-Median Ertrag 10, Soll 8 kWh/kWp in jedem Monat — laufende Summe; ein Punkt ist ein Wert ohne Lage.
+    assert [p["ertrag_je_kwp"]["wert"] for p in j["aufgelaufen"]] == [10, 20, 30, 40, 50, 60]
+    assert [p["soll_je_kwp"]["wert"] for p in j["aufgelaufen"]] == [8, 16, 24, 32, 40, 48]
+    assert j["aufgelaufen"][5]["ertrag_je_kwp"] == {"wert": 60, "n": 8, "status": "ok"}
+    # Ertrag gegen Soll: je Anlage Σ ÷ Σ über ihre Monate (Regel 20) — 100 · 100 · 100 · 125 · 125 · 125 · 125 · 150.
+    assert (j["ertrag_gegen_soll"]["wert"], j["ertrag_gegen_soll"]["n"]) == (125.0, 8)
+    assert (j["soll_jahr_je_kwp"]["wert"], j["soll_jahr_je_kwp"]["n"]) == (120, 7)   # HE1 ohne Jahres-Soll
+    # Hochrechnung auf den Werten der Fläche: 60 + (Median Jahres-Soll 120 − 48) = 132, n = Anlagen mit Jahres-Soll.
+    assert j["hochrechnung"] == {"abgeleitet": True, "lage": {"wert": 132, "n": 7, "status": "ok"}}
+
+    # HE: HE1 (jeder Monat) und HE2 (ohne März). Kurve = Summe der Monats-Mediane 10 · 10 · 10 (nur HE1) · 10 · 10 · 10 = 60;
+    # der Median der Summen je Anlage wäre (60 + 50) / 2 = 55.
+    he = (await rufe("?r=HE", "wetter")).json()["jahr"]
+    assert he["anlagen"]["n"] == 2 and [p["ertrag_je_kwp"]["n"] for p in he["aufgelaufen"]] == [2, 2, 1, 2, 2, 2]
+    assert he["aufgelaufen"][5]["ertrag_je_kwp"]["wert"] == 60 and he["aufgelaufen"][5]["soll_je_kwp"]["wert"] == 60
+    assert he["hochrechnung"]["lage"] == {"wert": 120, "n": 1, "status": "ok"}   # 60 + (120 − 60), nur HE2 mit Jahres-Soll
+    from statistics import median
+
+    from dz import bestand as bestand_modul
+    bestand_modul.zuruecksetzen()
+    b = await bestand_modul.lade_bestand(db)
+    summen = [sum(z.ertrag_kwh for m, z in b.je_anlage[aid].items() if m in LAUFEND) / b.anlagen[aid].kwp
+              for aid in b.anlagen if b.anlagen[aid].region == "HE"]
+    assert sorted(summen) == [50.0, 60.0] and median(summen) == 55 != he["aufgelaufen"][5]["ertrag_je_kwp"]["wert"]
+
+    # Mindestgruppe zwei: der März (nur HE1) liegt darunter — sein Punkt und jeder spätere tragen keinen Wert, die
+    # Hochrechnung auch nicht; Januar und Februar bleiben.
+    from dz import gruppen
+    monkeypatch.setattr(gruppen, "MINDESTGRUPPE", 2)
+    he2 = (await rufe("?r=HE", "wetter")).json()["jahr"]
+    assert [p["ertrag_je_kwp"].get("wert") for p in he2["aufgelaufen"]] == [10, 20, None, None, None, None]
+    assert all(p["soll_je_kwp"] == {"status": "unter_mindestgruppe"} for p in he2["aufgelaufen"][2:])
+    assert he2["hochrechnung"]["lage"] == {"status": "unter_mindestgruppe"} and he2["anlagen"]["n"] == 2
+    monkeypatch.setattr(gruppen, "MINDESTGRUPPE", 1)
+
+    # Gegenprobe: mit der Auswahl «Ertrag und Soll in jedem Monat» fielen HE2 und BY heraus — der Test bemerkt es.
+    import api.dz_wetter as dw
+    from dz.seite import ertrag_und_soll_im_monat
+    monkeypatch.setattr(dw, "ertrag_und_soll_im_monat",
+                        lambda b, aid, m: all(ertrag_und_soll_im_monat(b, aid, x) for x in LAUFEND))
+    assert (await rufe("", "wetter")).json()["jahr"]["anlagen"]["n"] == 6
+    monkeypatch.setattr(dw, "ertrag_und_soll_im_monat", ertrag_und_soll_im_monat)
     summe = sum(_sd("Deutschland", m)["stunden"] for m in LAUFEND)
     mittel = sum(_sd("Deutschland", m)["mittel"] for m in LAUFEND)
     assert j["sonnenschein"] == {"stunden": summe, "mittel": mittel, "prozent": round(100 * summe / mittel),
@@ -301,7 +341,6 @@ async def test_route_wetter_quelle_fehlt_regionen_regel_11_hochrechnung_und_laen
     assert at["filter"]["optionen"]["regionen"] == ["AT", "BE", "BY", "HE", "NW"]
     assert "AT" not in (await rufe("?r=BE", "wetter")).json()["filter"]["optionen"]["regionen"]
     # Gegenprobe: ohne die Regel (gewählte Region ignoriert) fehlt AT — der Test bemerkt es.
-    import api.dz_wetter as dw
     alt = dw.regionen_mit_reihe
     monkeypatch.setattr(dw, "regionen_mit_reihe", lambda bestand, opt, gewaehlt=None: alt(bestand, opt))
     assert "AT" not in (await rufe("?r=AT", "wetter")).json()["filter"]["optionen"]["regionen"]
@@ -309,11 +348,24 @@ async def test_route_wetter_quelle_fehlt_regionen_regel_11_hochrechnung_und_laen
     assert (await rufe("?r=ZZ", "wetter")).status_code == 422
     assert (await rufe("?g=bis-10", "wetter")).json()["filter"]["optionen"]["regionen"] == ["BE", "BY", "HE", "NW"]
 
-    # Abgeschlossenes Jahr: keine Hochrechnung; Regel 11 über alle zwölf Monate; Länder-Monat ist der jüngste mit Wert.
+    # Abgeschlossenes Jahr: keine Hochrechnung; Januar bis Dezember; Länder-Monat ist der jüngste mit Wert.
     v = (await rufe("?z=2023", "wetter")).json()
     assert v["jahr"]["hochrechnung"] is None and v["jahr"]["bis"] == "2023-12" and v["jahr"]["anlagen"]["n"] == 8
     assert v["laender"]["monat"] == "2023-12" and len(v["monate"]) == 12
     assert (await rufe("?z=12m", "wetter")).json()["laender"]["monat"] == "2024-06"
+
+    # Negativer Rest: NW mit Jahres-Soll 400 kWh (40 je kWp) bei aufgelaufenem Soll 48 — keine Hochrechnung, nichts auf
+    # null gesetzt; vorher 60 + (100 − 48) = 112.
+    nw = (await rufe("?r=NW", "wetter")).json()["jahr"]
+    assert nw["hochrechnung"]["lage"] == {"wert": 112, "n": 3, "status": "ok"}
+    from sqlalchemy import update
+
+    from models import Anlage
+    await db.execute(update(Anlage).where(Anlage.region == "NW").values(soll_jahr_kwh=400.0))
+    await db.commit()
+    nw = (await rufe("?r=NW", "wetter")).json()["jahr"]
+    assert nw["aufgelaufen"][5]["soll_je_kwp"]["wert"] == 48 and nw["soll_jahr_je_kwp"]["wert"] == 40
+    assert nw["hochrechnung"] == {"abgeleitet": True, "lage": {"status": "unter_mindestgruppe"}}
 
 
 @pytest.mark.asyncio

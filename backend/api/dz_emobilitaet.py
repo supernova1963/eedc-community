@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_db
 from dz import antwort, gruppen, komponenten as kp
 from dz.bestand import Bestand, lade_bestand
-from dz.filter import ART_GESAMT, Zeitraum, pruefe_zeitraum
+from dz.filter import Zeitraum, pruefe_zeitraum
 from dz.seite import kopf, zeit_optionen
 
 
@@ -45,7 +45,7 @@ def _nach_fahrleistung(bestand: Bestand, zr: Zeitraum, eauto: list[int]) -> dict
     E-Auto und Monaten mit Kilometern); je Klasse die Anlagenzahl und im Zeitraum die Lage von PV-Anteil und Verbrauch
     je 100 km."""
     merkmal = {aid: w for aid in eauto if (w := kp.fahrleistung_je_monat(bestand, aid)) is not None}
-    ohne = zr.art == ART_GESAMT or not zr.monate
+    ohne = not zr.monate
     zeilen = []
     for k, ids in gruppen.feste_reihe(gruppen.FAHRLEISTUNG, merkmal, nur_mit_anlage=True):
         zeilen.append({

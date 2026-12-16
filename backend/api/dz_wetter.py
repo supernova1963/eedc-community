@@ -14,8 +14,9 @@ Werte der Reihe sind ``null``. Keine Route löst einen Abruf aus (``dz/wetterdie
 Flächen: ``sonne_und_ertrag`` (je Monat des Jahres bis zum jüngsten Monat der Seite: «Ertrag gegen Soll» der Gruppe,
 Sonnenschein und Temperatur der Reihe der gewählten Region, sonst «Deutschland») · ``laender`` (für einen Monat: die 13
 Länder mit eigener Reihe, jede Region des Bestands mit gemeinsamer Reihe und «Deutschland», je Zeile daneben «Ertrag gegen
-Soll» der Anlagen dieser Region; hängt nicht an ``r``) · ``jahr`` (Regel 11: nur Anlagen mit Ertrag und Soll in jedem
-Monat von Januar bis zum Ende; im laufenden Jahr dazu die Hochrechnung, als ``abgeleitet`` gekennzeichnet) · ``monate``
+Soll» der Anlagen dieser Region; hängt nicht an ``r``) · ``jahr`` (Januar bis zum Ende; jede Anlage zählt in den
+Monaten, deren Zeile Ertrag und Soll trägt — Gernot 16.12.2026; aufgelaufen ist die laufende Summe der Monats-Mediane; im
+laufenden Jahr dazu die Hochrechnung, als ``abgeleitet`` gekennzeichnet) · ``monate``
 (je Monat Ertrag je kWp, «Ertrag gegen Soll», Sonnenschein, Temperatur).
 """
 
@@ -28,13 +29,18 @@ from core.database import get_db
 from dz import antwort, gruppen, wetterdienst
 from dz.bestand import Bestand, Monat, lade_bestand
 from dz.filter import ART_MONAT, Filter, Optionen, Zeitraum, pruefen
-from dz.kennzahlen import hochrechnung_je_kwp, je_kwp
-from dz.seite import STELLEN_ERTRAG_GEGEN_SOLL, STELLEN_ERTRAG_JE_KWP_MONAT, ertrag_je_kwp_im_monat, kopf, monat_str, monate_bis, quote_je_anlage, zeit_optionen
+from dz.gruppen import erreicht_mindestgruppe
+from dz.kennzahlen import hochrechnung_je_kwp, je_kwp, lage
+from dz.seite import (
+    STELLEN_ERTRAG_GEGEN_SOLL, STELLEN_ERTRAG_JE_KWP_MONAT, ertrag_je_kwp_im_monat, ertrag_und_soll_im_monat, kopf,
+    monat_str, monate_bis, quote_je_anlage, zeit_optionen,
+)
 from dz.wetterdienst import Reihen
 
 
 def ende_des_jahres(jahr: int | None, opt: Optionen) -> Monat | None:
-    """Ende des Jahres der Seite (Regel 11): im Jahr des Endes ``opt.ende``, in einem früheren Jahr Dezember."""
+    """Ende des Jahres der Seite: im Jahr des Endes ``opt.ende`` (jüngster Monat, der nicht «vorläufig» ist), in einem
+    früheren Jahr Dezember."""
     if jahr is None or opt.ende is None or jahr > opt.ende[0]:
         return None
     return opt.ende if jahr == opt.ende[0] else (jahr, 12)
@@ -136,44 +142,60 @@ def _laender(bestand: Bestand, reihen: Reihen, filt: Filter) -> dict:
     return {"monat": monat_str(monat) if monat else None, "zeilen": zeilen}
 
 
-def _summen_je_anlage(bestand: Bestand, ids: list[int], monate: list[Monat]) -> dict[int, list[tuple[float, float]]]:
-    """Je Anlage die aufgelaufenen (Ertrag, Soll) nach jedem Monat."""
-    aus = {}
-    for aid in ids:
-        zeilen = bestand.je_anlage[aid]
-        e = s = 0.0
-        lauf = []
-        for m in monate:
-            e += zeilen[m].ertrag_kwh
-            s += zeilen[m].soll_ertrag_kwh
-            lauf.append((e, s))
-        aus[aid] = lauf
-    return aus
+def _aufgelaufen(bestand: Bestand, ids: list[int], monate: list[Monat]) -> tuple[list[dict], float | None, float | None]:
+    """Kurven «aufgelaufen» der Fläche «Jahr» (Gernot 16.12.2026): je Monat der Median über die Anlagen, die den Monat
+    tragen (``seite.ertrag_und_soll_im_monat``), je kWp, für Ertrag und Soll; der Punkt eines Monats ist die laufende Summe
+    der ungerundeten Monats-Mediane von Januar an, einmal gerundet, mit der Anlagenzahl dieses Monats. Eine Summe von
+    Medianen hat keinen Durchschnitt und keine Quartile. Liegt ein Monat unter der Mindestgruppe (auch ohne Anlage), ist sein
+    Punkt ``unter_mindestgruppe`` und jeder spätere auch — die Summe hätte eine Lücke.
+
+    Gibt die Punkte und die ungerundeten Summen des letzten Monats zurück (``None``, wenn er unter der Mindestgruppe liegt).
+    """
+    punkte = []
+    e = s = 0.0
+    luecke = False
+    for m in monate:
+        anlagen = [aid for aid in ids if ertrag_und_soll_im_monat(bestand, aid, m)]
+        luecke = luecke or not erreicht_mindestgruppe(len(anlagen))
+        if luecke:
+            punkte.append({"monat": monat_str(m), "ertrag_je_kwp": dict(antwort.UNTER), "soll_je_kwp": dict(antwort.UNTER)})
+            continue
+        zeilen = [(bestand.je_anlage[aid][m], bestand.anlagen[aid].kwp) for aid in anlagen]
+        e += lage([je_kwp(z.ertrag_kwh, kwp) for z, kwp in zeilen]).median
+        s += lage([je_kwp(z.soll_ertrag_kwh, kwp) for z, kwp in zeilen]).median
+        punkte.append({"monat": monat_str(m), "ertrag_je_kwp": antwort.wert(e, len(anlagen), stellen=0),
+                       "soll_je_kwp": antwort.wert(s, len(anlagen), stellen=0)})
+    return punkte, (None if luecke else e), (None if luecke else s)
 
 
 def _jahr(bestand: Bestand, reihen: Reihen, spalte: str | None, opt: Optionen, filt: Filter,
           gruppe_ids: list[int]) -> dict | None:
-    """Teil «Jahr» (Regel 11): die Anlagen der Gruppe mit Ertrag und Soll in jedem Monat von Januar bis zum Ende."""
+    """Teil «Jahr», Januar bis zum Ende (Gernot 16.12.2026: jede Anlage zählt in den Monaten, die sie gesendet hat).
+
+    ``anlagen``: Anlagen der Gruppe mit kWp über null und mindestens einem Monat mit Ertrag und Soll · ``aufgelaufen``:
+    laufende Summe der Monats-Mediane (``_aufgelaufen``) · ``ertrag_gegen_soll``: je Anlage Σ Ertrag ÷ Σ Soll über ihre
+    Monate (Bau-Konzept §2 Regel 20), Median · ``soll_jahr_je_kwp``: Jahres-Soll dieser Anlagen, soweit über null ·
+    ``hochrechnung`` (nur laufendes Jahr): letzter Punkt Ertrag + (Median Jahres-Soll − letzter Punkt Soll), alles
+    ungerundet (``kennzahlen.hochrechnung_je_kwp``), mit der Zahl der Anlagen mit Jahres-Soll; ``unter_mindestgruppe``, wenn
+    der letzte Punkt oder das Jahres-Soll keinen Wert hat oder der Rest negativ ist — kein Wert, nichts auf null gesetzt.
+    """
     jahr = filt.zeitraum.jahr
     ende = ende_des_jahres(jahr, opt)
     monate = monate_bis(jahr, ende)
     if not monate:
         return None
     ids = [aid for aid in gruppe_ids if bestand.anlagen[aid].kwp and bestand.anlagen[aid].kwp > 0
-           and quote_je_anlage(bestand, aid, monate) is not None]
-    lauf = _summen_je_anlage(bestand, ids, monate)
-    kwp = {aid: bestand.anlagen[aid].kwp for aid in ids}
-    aufgelaufen = [{"monat": monat_str(m),
-                    "ertrag_je_kwp": antwort.verteilung([je_kwp(lauf[aid][k][0], kwp[aid]) for aid in ids], stellen=0),
-                    "soll_je_kwp": antwort.verteilung([je_kwp(lauf[aid][k][1], kwp[aid]) for aid in ids], stellen=0)}
-                   for k, m in enumerate(monate)]
-    soll_jahr = [je_kwp(s, kwp[aid]) for aid in ids
+           and any(ertrag_und_soll_im_monat(bestand, aid, m) for m in monate)]
+    aufgelaufen, ertrag_auf, soll_auf = _aufgelaufen(bestand, ids, monate)
+    soll_jahr = [je_kwp(s, bestand.anlagen[aid].kwp) for aid in ids
                  if (s := bestand.anlagen[aid].soll_jahr_kwh) is not None and s > 0]
     hochrechnung = None
     if ist_laufendes_jahr(jahr, opt):
-        werte = [h for aid in ids if (h := hochrechnung_je_kwp(lauf[aid][-1][0], lauf[aid][-1][1],
-                                                              bestand.anlagen[aid].soll_jahr_kwh, kwp[aid])) is not None]
-        hochrechnung = {"abgeleitet": True, "lage": antwort.verteilung(werte, stellen=0)}
+        h = None
+        if ertrag_auf is not None and soll_auf is not None and erreicht_mindestgruppe(len(soll_jahr)):
+            h = hochrechnung_je_kwp(ertrag_auf, soll_auf, lage(soll_jahr).median)
+        hochrechnung = {"abgeleitet": True,
+                        "lage": dict(antwort.UNTER) if h is None else antwort.wert(h, len(soll_jahr), stellen=0)}
     return {
         "jahr": jahr, "von": monat_str(monate[0]), "bis": monat_str(monate[-1]),
         "anlagen": antwort.anzahl(len(ids)),

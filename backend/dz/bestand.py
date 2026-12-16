@@ -113,6 +113,11 @@ class MonatsZeile:
     wallbox_ladung_kwh: float | None = None
     wallbox_ladung_pv_kwh: float | None = None
     wallbox_ladevorgaenge: int | None = None
+    # ── Bau-Konzept §2 Regel 21 und 22 ──
+    #: Netzbezug des Hauses (Nenner der Autarkie über mehrere Monate, ``komponenten.AUTARKIE``).
+    netzbezug_kwh: float | None = None
+    #: Netzladung des Speichers, wie gesendet (der Client sendet sie nur über null; Regel 22, ohne Ausschluss).
+    speicher_ladung_netz_kwh: float | None = None
 
 
 @dataclass
@@ -182,6 +187,8 @@ async def _laden(db: AsyncSession) -> Bestand:
             wallbox_ladung_kwh=mw.wallbox_ladung_kwh if wallbox else None,
             wallbox_ladung_pv_kwh=mw.wallbox_ladung_pv_kwh if wallbox else None,
             wallbox_ladevorgaenge=mw.wallbox_ladevorgaenge,
+            netzbezug_kwh=mw.netzbezug_kwh,
+            speicher_ladung_netz_kwh=mw.speicher_ladung_netz_kwh,
         ))
     jahresertrag = await lade_spez_jahresertraege(db)
     return Bestand(anlagen=anlagen, monate=monate, jahresertrag=jahresertrag,

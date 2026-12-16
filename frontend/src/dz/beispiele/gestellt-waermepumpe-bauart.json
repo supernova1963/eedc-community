@@ -91,12 +91,12 @@
   "strom_kwh": {
    "lage": {
     "zeitraum": {
-     "wert": 120,
-     "mittelwert": 120,
+     "wert": 10,
+     "mittelwert": 10,
      "n": 10,
      "status": "ok",
-     "q1": 120,
-     "q3": 120
+     "q1": 10,
+     "q3": 10
     },
     "vorjahr": {
      "status": "unter_mindestgruppe"
@@ -113,12 +113,12 @@
   "waerme_kwh": {
    "lage": {
     "zeitraum": {
-     "wert": 468,
-     "mittelwert": 468,
+     "wert": 39,
+     "mittelwert": 39,
      "n": 10,
      "status": "ok",
-     "q1": 414,
-     "q3": 522
+     "q1": 35,
+     "q3": 44
     },
     "vorjahr": {
      "status": "unter_mindestgruppe"

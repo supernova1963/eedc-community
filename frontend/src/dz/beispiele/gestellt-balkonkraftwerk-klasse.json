@@ -118,12 +118,12 @@
   },
   "erzeugung_je_geraet": {
    "zeitraum": {
-    "wert": 299.1,
-    "mittelwert": 309.1,
+    "wert": 24.9,
+    "mittelwert": 25.8,
     "n": 6,
     "status": "ok",
-    "q1": 249.1,
-    "q3": 349.1
+    "q1": 20.8,
+    "q3": 29.1
    },
    "vorjahr": {
     "status": "unter_mindestgruppe"
@@ -131,12 +131,12 @@
   },
   "ertrag_je_kwp": {
    "zeitraum": {
-    "wert": 399.5,
-    "mittelwert": 409.5,
+    "wert": 33.3,
+    "mittelwert": 34.1,
     "n": 6,
     "status": "ok",
-    "q1": 349.5,
-    "q3": 449.5
+    "q1": 29.1,
+    "q3": 37.5
    },
    "vorjahr": {
     "status": "unter_mindestgruppe"

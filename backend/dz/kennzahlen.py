@@ -71,8 +71,25 @@ def energie_je_ladevorgang(ladung_kwh: float, ladevorgaenge: float) -> float:
 
 
 def mittel_je_monat(werte: Sequence[float]) -> float:
-    """Durchschnitt einer Monatsmenge über die Monate, die sie tragen (Fahrleistung je Monat einer Anlage)."""
+    """Durchschnitt einer Monatsmenge über die Monate, die sie tragen — die eine Formel «Mittel je Monat» (Bau-Konzept §2
+    Regel 20): jede Menge je Anlage über mehrere Monate (Ertrag je kWp, Erzeugung des Balkonkraftwerks, Strom und Wärme
+    der Wärmepumpe, Kilometer, Ladung, Ladevorgänge, Vollzyklen) und die Fahrleistung je Monat als Klassen-Merkmal."""
     return statistics.fmean(werte)
+
+
+# ── Bau-Konzept §2 Regel 21: Autarkie und Eigenverbrauch über mehrere Monate ─────────────────────────────────────
+
+
+def autarkie(eigenverbrauch_kwh: float, netzbezug_kwh: float) -> float:
+    """Autarkie aus kWh, in Prozent: Eigenverbrauch ÷ (Eigenverbrauch + Netzbezug) — über mehrere Monate mit den Summen
+    der tragenden Monate (Regel 21; Nenner über null, der Aufrufer wählt die Monate)."""
+    return 100.0 * eigenverbrauch_kwh / (eigenverbrauch_kwh + netzbezug_kwh)
+
+
+def eigenverbrauchsquote(eigenverbrauch_kwh: float, ertrag_kwh: float) -> float:
+    """Eigenverbrauch aus kWh, in Prozent: Eigenverbrauch ÷ Ertrag, höchstens 100 — über mehrere Monate mit den Summen
+    der tragenden Monate (Regel 21; Ertrag über null, der Aufrufer wählt die Monate)."""
+    return min(100.0, 100.0 * eigenverbrauch_kwh / ertrag_kwh)
 
 
 # ── Schritt A6: öffentliche Reihen (Deutscher Wetterdienst) und die Hochrechnung des laufenden Jahres ─────────────
@@ -89,18 +106,19 @@ def abweichung(wert: float, mittel: float) -> float:
     return wert - mittel
 
 
-def hochrechnung_je_kwp(ertrag_bisher_kwh: float, soll_bisher_kwh: float, soll_jahr_kwh: float | None,
-                        kwp: float) -> float | None:
+def hochrechnung_je_kwp(ertrag_aufgelaufen_je_kwp: float, soll_aufgelaufen_je_kwp: float,
+                        soll_jahr_je_kwp: float) -> float | None:
     """Hochrechnung des laufenden Jahres je kWp (Gernot 11.12.2026: «Ertrag plus Soll der fehlenden Monate»):
-    (Σ Ertrag + Jahres-Soll − Σ Soll bis zum Ende) ÷ kWp.
+    Ertrag aufgelaufen + (Soll des Jahres − Soll aufgelaufen).
 
-    ``None`` ohne Jahres-Soll (``None`` oder nicht über null) und bei negativem Rest (Jahres-Soll kleiner als das Soll bis
-    zum Ende) — eine solche Anlage zählt in der Hochrechnung nicht; nichts wird auf null gesetzt. kWp über null wählt der
-    Aufrufer.
+    Seit 16.12.2026 (Gernot: die Fläche «Jahr» zählt jede Anlage in den Monaten, die sie gesendet hat) auf den Werten der
+    Fläche statt je Anlage: der letzte Punkt der aufgelaufenen Kurven (laufende Summe der Monats-Mediane, ungerundet) und der
+    Median des Jahres-Solls (ungerundet). ``None`` bei negativem Rest (Soll des Jahres kleiner als das aufgelaufene Soll):
+    dann gibt es keine Hochrechnung — nichts wird auf null gesetzt, weil ein Rest unter null keine fehlenden Monate
+    beschreibt, sondern ein Jahres-Soll, das nicht zu den Monats-Sollen passt. Ob die Werte gezeigt werden (Mindestgruppe),
+    entscheidet der Aufrufer.
     """
-    if soll_jahr_kwh is None or soll_jahr_kwh <= 0:
-        return None
-    rest = soll_jahr_kwh - soll_bisher_kwh
+    rest = soll_jahr_je_kwp - soll_aufgelaufen_je_kwp
     if rest < 0:
         return None
-    return je_kwp(ertrag_bisher_kwh + rest, kwp)
+    return ertrag_aufgelaufen_je_kwp + rest
