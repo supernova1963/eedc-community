@@ -103,8 +103,13 @@ async def run_migrations(conn):
             # 2026-08-26 (eedc W-14): `wp_strom_kuehlen_kwh` ist die Teilmenge des
             # WP-Stroms, die ins Kühlen ging. Sie kommt vom Client — der Server
             # rechnet sie nicht aus, er hat die Betriebsart-Spur nie gesehen.
+            # 2026-12-16 (eedc Fachregel E-20, Fund N-874): das Feldpaar «Ladung
+            # je 100 km» vom Client. NULL = Altbestand oder aeltere Fassung, dann
+            # gilt die bisherige Regel (`core/mengen_plausibel.py`); heilt beim
+            # naechsten Voll-Submit, nicht durch die Migration.
             for spalte in ("soll_ertrag_kwh", "co2_vermieden_kg",
-                           "eigenverbrauch_kwh", "wp_strom_kuehlen_kwh"):
+                           "eigenverbrauch_kwh", "wp_strom_kuehlen_kwh",
+                           "eauto_verbrauch_basis_kwh", "eauto_verbrauch_basis_km"):
                 if spalte not in existing_mw:
                     connection.execute(text(
                         f"ALTER TABLE monatswerte ADD COLUMN {spalte} FLOAT"

@@ -140,3 +140,30 @@ async def test_ein_uebersprungener_monat_behaelt_seinen_frueheren_wert_auch_beim
     assert antwort2.hinweise == [f"{j2}-{m2:02d} übersprungen: unrealistischer Ertrag (208 kWh/kWp)"]
     zeilen = (await db.execute(select(Monatswert.jahr, Monatswert.monat, Monatswert.ertrag_kwh))).all()
     assert sorted(zeilen) == sorted([(j1, m1, 250.0), (j2, m2, 260.0)])
+
+
+@pytest.mark.asyncio
+async def test_das_feldpaar_ladung_je_100_km_wird_in_beiden_zweigen_gespeichert(db):
+    """Fachregel E-20: ``eauto_verbrauch_basis_kwh`` / ``_km`` kommen in neuen Monaten an (Zweig «neu») und werden bei
+    jeder Sendung neu gesetzt (Zweig «vorhanden»); eine Altsendung ohne das Paar setzt es auf ``NULL`` zurück —
+    dann gilt für den Monat die bisherige Regel. Gegenprobe: der erste Wert steht nach der zweiten Sendung nicht mehr."""
+    (j1, m1), (j2, m2) = _vormonate(2)
+    paar = {"eauto_verbrauch_basis_kwh": 120.0, "eauto_verbrauch_basis_km": 336.0}
+    erst = _payload([
+        {"jahr": j1, "monat": m1, "ertrag_kwh": 250.0, **paar},
+        {"jahr": j2, "monat": m2, "ertrag_kwh": 260.0, "eauto_verbrauch_basis_kwh": 0.0, "eauto_verbrauch_basis_km": 0.0},
+    ], monate_vollstaendig=True)
+    antwort1 = await submit_anlage(erst, SimpleNamespace(client=None), db)
+    assert antwort1.anzahl_monate == 2
+    spalten = (Monatswert.jahr, Monatswert.monat, Monatswert.eauto_verbrauch_basis_kwh, Monatswert.eauto_verbrauch_basis_km)
+    assert sorted((await db.execute(select(*spalten))).all()) == sorted([(j1, m1, 120.0, 336.0), (j2, m2, 0.0, 0.0)])
+
+    # Derselbe Hash: Monat 1 mit neuem Paar, Monat 2 als Altsendung ohne Paar.
+    zweit = _payload([
+        {"jahr": j1, "monat": m1, "ertrag_kwh": 250.0, "eauto_verbrauch_basis_kwh": 90.0, "eauto_verbrauch_basis_km": 300.0},
+        {"jahr": j2, "monat": m2, "ertrag_kwh": 260.0},
+    ], monate_vollstaendig=True, anlage_hash=antwort1.anlage_hash)
+    antwort2 = await submit_anlage(zweit, SimpleNamespace(client=None), db)
+    assert antwort2.anzahl_monate == 2
+    db.expire_all()
+    assert sorted((await db.execute(select(*spalten))).all()) == sorted([(j1, m1, 90.0, 300.0), (j2, m2, None, None)])

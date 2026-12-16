@@ -60,6 +60,18 @@ class MonatswertInput(BaseModel):
       Auswertungen ausgenommen und liefert deshalb weder km noch Ladung noch
       V2H. E-Auto und Wallbox bleiben getrennt gemeldet (sie messen denselben
       Fluss an zwei Punkten) — wer beide addiert, zählt doppelt.
+    - ``eauto_verbrauch_basis_kwh`` / ``eauto_verbrauch_basis_km`` — das **Feldpaar
+      «Ladung je 100 km»** (Fachregel E-20, Gernot 13.12. und 16.12.2026; Fund
+      N-874). Das Add-on bildet es je Monat: die Heimladung je privatem Auto mit
+      Kilometern und Energie (die Zahl je Auto oder sein Teil vom Rest der
+      Wallbox, nie eine Schätzung aus dem Fahrverbrauch) plus Extern, und die
+      Kilometer genau dieser Autos. Der Server rechnet es **nicht** nach. Die
+      Fassung, die das Paar kennt, sendet es in jedem Monat einer Anlage mit
+      E-Auto; **0/0 heißt «kein Wert»**. Trägt eine Zeile das Paar (beide Felder
+      nicht ``None``), zählt für «Verbrauch je 100 km» nur das Paar; fehlt es
+      (Altbestand, ältere Fassungen), gilt die bisherige Regel, bis die Anlage
+      neu sendet (``core/mengen_plausibel.py``). Die übrigen ``eauto_*``-Felder
+      bleiben, wie sie sind; das Paar ersetzt keines.
 
     **Neu ab eedc v4.0.22 — drei Felder, die der Server NICHT selbst bilden darf**
     (eedc #387 und F-47):
@@ -224,6 +236,9 @@ class MonatswertInput(BaseModel):
     eauto_ladung_extern_kwh: float | None = Field(None, ge=0)
     eauto_km: float | None = Field(None, ge=0)
     eauto_v2h_kwh: float | None = Field(None, ge=0)
+    # Feldpaar «Ladung je 100 km» (Fachregel E-20) — Vertrag im Docstring
+    eauto_verbrauch_basis_kwh: float | None = Field(None, ge=0)
+    eauto_verbrauch_basis_km: float | None = Field(None, ge=0)
 
     # Wallbox-KPIs
     wallbox_ladung_kwh: float | None = Field(None, ge=0)

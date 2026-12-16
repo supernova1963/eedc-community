@@ -330,6 +330,21 @@ async def test_emobilitaet_regel_v_pv_teil_verbrauch_und_fahrleistung(db, rufe):
     alt = (await rufe("", "emobilitaet")).json()["kennzahlen"]
     assert alt["pv_anteil_eauto"]["zeitraum"] == {"wert": 25.0, "mittelwert": 43.8, "n": 4, "status": "ok"}
 
+    # Feldpaar «Ladung je 100 km» (Fachregel E-20, ``core/mengen_plausibel``): trägt eine Zeile das Paar, zählt nur das
+    # Paar — «voll» 120 kWh / 400 km je Monat ⇒ 30,0 statt 25,0 aus der Ladung (Gegenprobe: der Wert oben); 0/0 bei
+    # «ueber» heißt «kein Wert» ⇒ die Anlage fällt aus dem Verbrauch, ihre Ladung und km bleiben.
+    from sqlalchemy import select
+    vorher = (await rufe("", "emobilitaet")).json()["kennzahlen"]["verbrauch_je_100km"]["zeitraum"]["n"]
+    for mw in (await db.execute(select(Monatswert).where(Monatswert.anlage_id.in_((voll.id, ueber.id))))).scalars():
+        mw.eauto_verbrauch_basis_kwh, mw.eauto_verbrauch_basis_km = (120.0, 400.0) if mw.anlage_id == voll.id else (0.0, 0.0)
+    await db.commit()
+    b = await _bestand(db)
+    assert kp.wert_je_anlage(b, kp.VERBRAUCH, voll.id, m) == 30.0
+    assert kp.wert_je_anlage(b, kp.VERBRAUCH, ueber.id, m) is None
+    assert kp.wert_je_anlage(b, kp.LADUNG_EAUTO, ueber.id, m) == 200.0 and kp.wert_je_anlage(b, kp.KM, ueber.id, m) == 800.0
+    paar = (await rufe("", "emobilitaet")).json()["kennzahlen"]["verbrauch_je_100km"]["zeitraum"]
+    assert paar["n"] == vorher - 1
+
 
 # ── Kurzkarten auf «Lage» (Teil 3) ───────────────────────────────────────────────────────────────────
 

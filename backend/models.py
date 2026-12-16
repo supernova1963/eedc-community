@@ -233,6 +233,11 @@ class Monatswert(Base):
     eauto_ladung_extern_kwh: Mapped[float | None] = mapped_column(Float, nullable=True)
     eauto_km: Mapped[float | None] = mapped_column(Float, nullable=True)
     eauto_v2h_kwh: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Feldpaar «Ladung je 100 km» (Fachregel E-20, 16.12.2026): Zähler und Kilometer von «Verbrauch je 100 km», vom
+    # Add-on gebildet (Vertrag in `schemas.py::MonatswertInput`). NULL = Altbestand oder ältere Add-on-Fassung — dann
+    # gilt die bisherige Regel (`core/mengen_plausibel.py`); 0/0 = gesendet, kein Wert.
+    eauto_verbrauch_basis_kwh: Mapped[float | None] = mapped_column(Float, nullable=True)
+    eauto_verbrauch_basis_km: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     # Wallbox-KPIs
     wallbox_ladung_kwh: Mapped[float | None] = mapped_column(Float, nullable=True)

@@ -357,6 +357,11 @@ async def submit_anlage(
             existing.eauto_ladung_extern_kwh = mw.eauto_ladung_extern_kwh
             existing.eauto_km = mw.eauto_km
             existing.eauto_v2h_kwh = mw.eauto_v2h_kwh
+            # Feldpaar «Ladung je 100 km» (E-20). Auch `None` wird gesetzt —
+            # Voll-Submit; eine ältere Fassung schaltet die Zeile damit auf die
+            # bisherige Regel zurück.
+            existing.eauto_verbrauch_basis_kwh = mw.eauto_verbrauch_basis_kwh
+            existing.eauto_verbrauch_basis_km = mw.eauto_verbrauch_basis_km
             # Wallbox
             existing.wallbox_ladung_kwh = mw.wallbox_ladung_kwh
             existing.wallbox_ladung_pv_kwh = mw.wallbox_ladung_pv_kwh
@@ -404,6 +409,8 @@ async def submit_anlage(
                 eauto_ladung_extern_kwh=mw.eauto_ladung_extern_kwh,
                 eauto_km=mw.eauto_km,
                 eauto_v2h_kwh=mw.eauto_v2h_kwh,
+                eauto_verbrauch_basis_kwh=mw.eauto_verbrauch_basis_kwh,
+                eauto_verbrauch_basis_km=mw.eauto_verbrauch_basis_km,
                 # Wallbox
                 wallbox_ladung_kwh=mw.wallbox_ladung_kwh,
                 wallbox_ladung_pv_kwh=mw.wallbox_ladung_pv_kwh,

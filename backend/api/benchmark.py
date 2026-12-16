@@ -280,6 +280,9 @@ async def berechne_eauto_kpis(
 
     Heimladung aus der Wallbox (13.12.2026): Ladung, PV-Teil sowie Zähler und
     Kilometer des Verbrauchs je 100 km bildet nur `core/mengen_plausibel.py`.
+
+    Feldpaar (E-20, 16.12.2026): ``None`` nur, wenn weder gezählte Ladung noch
+    ein Verbrauch da ist; ohne gezählte Ladung ist ``ladung_gesamt`` ``None``.
     """
     zaehlt = eauto_ladung_zaehlt_sql()
     result = await db.execute(
@@ -305,7 +308,7 @@ async def berechne_eauto_kpis(
         .where(nur_abgeschlossene_monate())
     )
     row = result.first()
-    if not row or not row[0]:
+    if not row:
         return None
 
     ladung, pv, km, v2h, km_mit_ladung, ladung_verbrauch = row
@@ -316,14 +319,17 @@ async def berechne_eauto_kpis(
     km_mit_ladung = km_mit_ladung or 0
     ladung_verbrauch = ladung_verbrauch or 0
 
-    if ladung == 0:
+    # Feldpaar «Ladung je 100 km» (Fachregel E-20): eine Zeile kann den Verbrauch über das Paar tragen, ohne eine
+    # E-Auto-Ladung zu senden (Wallbox mit Wert, Auto nur mit km). Leer bleibt die Kachel nur, wenn weder Ladung
+    # noch Verbrauch da ist.
+    if ladung == 0 and km_mit_ladung == 0:
         return None
 
     pv_anteil = (pv / ladung * 100) if ladung > 0 else None
     verbrauch_100km = (ladung_verbrauch / km_mit_ladung * 100) if km_mit_ladung > 0 else None
 
     return {
-        "ladung_gesamt": round(ladung, 1),
+        "ladung_gesamt": round(ladung, 1) if ladung > 0 else None,
         "pv_anteil": round(pv_anteil, 1) if pv_anteil else None,
         "km": round(km, 0) if km > 0 else None,
         "verbrauch_100km": round(verbrauch_100km, 1) if verbrauch_100km else None,

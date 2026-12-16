@@ -113,7 +113,25 @@ liegt (``Anlage.aktualisiert_am`` — gesetzt nur von einer angenommenen Sendung
 3. Sonst die Werte am E-Auto wie gesendet — auch jede Anlage ohne Wallbox und jede
    Zeile ohne E-Auto-Ladung (eine Zeile nur mit Wallbox bekommt keine E-Auto-Ladung).
 
-Regel V prüft danach die so gebildete Heimladung. Leser (erhoben 13.12.2026):
+Regel V prüft danach die so gebildete Heimladung.
+
+**Verbrauch je 100 km — das Feldpaar geht vor** (Fachregel E-20, Gernot 13.12. und 16.12.2026). Das Add-on sendet
+in der Fassung, die das Paar kennt, je Monat einer Anlage mit E-Auto ``eauto_verbrauch_basis_kwh`` (Heimladung je
+privatem Auto mit Kilometern und Energie plus Extern) und ``eauto_verbrauch_basis_km`` (die Kilometer dieser Autos);
+der Server rechnet es nicht nach.
+
+* **Zeile mit Paar** (beide Felder nicht ``NULL``): es zählt nur das Paar — Zähler ``eauto_verbrauch_basis_kwh``,
+  Kilometer ``eauto_verbrauch_basis_km``; die Zeile zählt, wenn beide über 0 liegen (**0/0 heißt «kein Wert»**) und
+  der Zähler Regel V hält (dieselbe Grenze wie an der Heimladung; Extern im Zähler macht sie nur strenger). Regel 1
+  und Regel 2 gelten für diese Zeile beim Verbrauch nicht.
+* **Zeile ohne Paar** (``NULL`` — Altbestand und ältere Add-on-Fassungen; «Alte Regel bis neu gesendet»): Regel V
+  an der Heimladung, Regel 1 bis 3 wie oben, und die Zeile zählt nur mit ``eauto_km`` über 0 — vorher trug eine
+  Zeile ohne Kilometer ihre Ladung in den Zähler der Abfragen, die über Monate summieren (``berechne_eauto_kpis``;
+  gemessen an der Kopie vom 10.12.2026: zwei Anlagen, 47,2 → 20,1 und 17,1 → 13,6 kWh/100 km).
+* Weitere Auswahlregeln am Paar gibt es nicht; abgewiesen wird keine Sendung. Ladung, PV-Teil, Kilometer als
+  Menge und Heimladung (``eauto_ladung_*``, ``eauto_km``) bleiben unberührt — das Paar trägt nur den Verbrauch.
+
+Leser (erhoben 13.12.2026):
 ``dz/bestand.py::_laden`` (Ladung, PV-Teil, Zähler und Kilometer des Verbrauchs) ·
 ``api/benchmark.py``: ``berechne_eauto_kpis`` (auch der Community-Ø PV-Anteil),
 ``get_monats_benchmark`` · ``api/statistics.py``: ``get_global_totals``,
@@ -293,25 +311,47 @@ def _verbrauch_regel_sql():
     )
 
 
-# ⭐ Die Stelle für das spätere Feldpaar «Ladung je 100 km» aus dem Add-on (Arbeitsname
-# `eauto_verbrauch_basis_kwh` / `eauto_verbrauch_basis_km`, noch nicht angelegt): sendet eine Zeile es, bekommt es in
-# den drei Funktionen «Verbrauch je 100 km» hier (SQL) und unten (Zeile) Vorrang — Zähler, Kilometer und «zählt».
-# Kein Leser bildet Zähler oder Nenner des Verbrauchs selbst.
+# ══ «Verbrauch je 100 km»: das Feldpaar geht vor (Fachregel E-20, Gernot 13.12. und 16.12.2026) ══════════
+#
+# Kein Leser bildet Zähler oder Nenner des Verbrauchs selbst; alle nehmen die drei Funktionen hier (SQL) bzw. unten
+# (Zeile). Regel im Docstring des Moduls, Abschnitt «Verbrauch je 100 km».
+
+
+def eauto_verbrauch_paar_sql():
+    """Die Zeile trägt das Feldpaar «Ladung je 100 km» (beide Felder nicht ``NULL``)."""
+    return and_(Monatswert.eauto_verbrauch_basis_kwh.isnot(None), Monatswert.eauto_verbrauch_basis_km.isnot(None))
+
+
+def _verbrauch_paar_zaehlt_sql():
+    """Zeile mit Paar: beide Werte über 0 (0/0 = kein Wert) und Regel V am Zähler des Paars."""
+    return and_(
+        _c(Monatswert.eauto_verbrauch_basis_kwh) > 0,
+        _c(Monatswert.eauto_verbrauch_basis_km) > 0,
+        verbraucher_zaehlt_sql(Monatswert.eauto_verbrauch_basis_kwh),
+    )
+
+
+def _verbrauch_rueckfall_zaehlt_sql():
+    """Zeile ohne Paar: Regel V an der Heimladung, Regel 2 und Kilometer über 0."""
+    return and_(eauto_ladung_zaehlt_sql(), _verbrauch_regel_sql(), _c(Monatswert.eauto_km) > 0)
 
 
 def eauto_verbrauch_zaehlt_sql():
-    """Die Zeile zählt für «Verbrauch je 100 km»: Regel V an der Heimladung und Regel 2."""
-    return and_(eauto_ladung_zaehlt_sql(), _verbrauch_regel_sql())
+    """Die Zeile zählt für «Verbrauch je 100 km»: mit Paar nach dem Paar, sonst nach der Rückfall-Regel (nie ``NULL``)."""
+    paar = eauto_verbrauch_paar_sql()
+    return or_(and_(paar, _verbrauch_paar_zaehlt_sql()), and_(~paar, _verbrauch_rueckfall_zaehlt_sql()))
 
 
 def eauto_verbrauch_kwh_sql():
     """Zähler von «Verbrauch je 100 km» (``NULL``, wo die Zeile nicht zählt) — für ``sum``."""
-    return nur_wenn(eauto_verbrauch_zaehlt_sql(), eauto_ladung_sql())
+    return nur_wenn(eauto_verbrauch_zaehlt_sql(),
+                    case((eauto_verbrauch_paar_sql(), Monatswert.eauto_verbrauch_basis_kwh), else_=eauto_ladung_sql()))
 
 
 def eauto_verbrauch_km_sql():
     """Kilometer von «Verbrauch je 100 km» (``NULL``, wo die Zeile nicht zählt) — für ``sum``."""
-    return nur_wenn(eauto_verbrauch_zaehlt_sql(), Monatswert.eauto_km)
+    return nur_wenn(eauto_verbrauch_zaehlt_sql(),
+                    case((eauto_verbrauch_paar_sql(), Monatswert.eauto_verbrauch_basis_km), else_=Monatswert.eauto_km))
 
 
 # ══ Zeilen-Form (bereits geladene ORM-Zeilen) ═════════════════════════════════
@@ -415,16 +455,34 @@ def _verbrauch_regel_zeile(mw, anlage) -> bool:
     )
 
 
-# ⭐ Stelle für das spätere Feldpaar (Kommentar an der SQL-Form oben).
+# ── «Verbrauch je 100 km», Zeilen-Form (wortgleich zur SQL-Form oben) ──
+
+
+def eauto_verbrauch_paar_zeile(mw) -> bool:
+    return mw.eauto_verbrauch_basis_kwh is not None and mw.eauto_verbrauch_basis_km is not None
 
 
 def eauto_verbrauch_zaehlt_zeile(mw, anlage) -> bool:
-    return eauto_ladung_zaehlt_zeile(mw, anlage) and _verbrauch_regel_zeile(mw, anlage)
+    if eauto_verbrauch_paar_zeile(mw):
+        return (
+            mw.eauto_verbrauch_basis_kwh > 0
+            and mw.eauto_verbrauch_basis_km > 0
+            and verbraucher_zaehlt_zeile(mw, anlage, mw.eauto_verbrauch_basis_kwh)
+        )
+    return (
+        eauto_ladung_zaehlt_zeile(mw, anlage)
+        and _verbrauch_regel_zeile(mw, anlage)
+        and _z(mw.eauto_km) > 0
+    )
 
 
 def eauto_verbrauch_kwh_zeile(mw, anlage):
-    return eauto_ladung_zeile(mw, anlage) if eauto_verbrauch_zaehlt_zeile(mw, anlage) else None
+    if not eauto_verbrauch_zaehlt_zeile(mw, anlage):
+        return None
+    return mw.eauto_verbrauch_basis_kwh if eauto_verbrauch_paar_zeile(mw) else eauto_ladung_zeile(mw, anlage)
 
 
 def eauto_verbrauch_km_zeile(mw, anlage):
-    return mw.eauto_km if eauto_verbrauch_zaehlt_zeile(mw, anlage) else None
+    if not eauto_verbrauch_zaehlt_zeile(mw, anlage):
+        return None
+    return mw.eauto_verbrauch_basis_km if eauto_verbrauch_paar_zeile(mw) else mw.eauto_km

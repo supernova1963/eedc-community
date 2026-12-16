@@ -293,3 +293,99 @@ async def test_heimladung_aus_der_wallbox_ab_stichtag_regel_2_und_beide_formen(d
         aus_sql = set((await db.execute(select(Monatswert.id).where(sql))).scalars())
         assert aus_sql == {mw.id for mw, a in zeilen if zeile(mw, a)}
     assert {mw.anlage_id for mw, a in zeilen if mp.wallbox_ist_heimladung_zeile(mw, a)} == {neu.id}
+
+
+# ══ Feldpaar «Ladung je 100 km» geht vor (Fachregel E-20, Gernot 13.12. und 16.12.2026) ══════════════
+
+
+@pytest.mark.asyncio
+async def test_feldpaar_geht_vor_null_null_kein_wert_rueckfall_mit_km_beide_formen(db):
+    """Regel im Docstring von ``core/mengen_plausibel.py`` (Abschnitt «Verbrauch je 100 km»).
+
+    Lage des Melders #453 (erfunden nachgebaut): Wallbox 126 kWh, am zweiten Auto «Heim: gesamt» 6, 336 km. Ohne Paar
+    stand «Verbrauch je 100 km» bei 126 ÷ 336 = 37,5 (Regel 1); mit dem Paar 120 / 336 bei 35,7. Gegenprobe im selben
+    Test: dieselbe Zeile ohne Paar bleibt bei 37,5; 0/0 nimmt die Zeile heraus, ein halbes Paar ist kein Paar.
+    Rückfall mit km-Bedingung: eine Zeile ohne km trug ihre Ladung bisher in den Zähler (250 ÷ 800 = 31,3), jetzt
+    150 ÷ 800 = 18,8. Regel V am Zähler des Paars: 15 000 = genau 10 × Grenze zählt, 15 001 nicht.
+    """
+    from api.benchmark import berechne_eauto_kpis
+    from api.components import get_eauto_by_usage
+    from core import mengen_plausibel as mp
+    from dz import bestand as bestand_modul
+    from dz import komponenten as kp
+
+    # Grenze 1 500: Ertrag 500 (= EV 400 + Einsp. 100), Netzbezug 1 000.
+    monat = dict(jahr=2025, monat=11, ertrag_kwh=500.0, eigenverbrauch_kwh=400.0,
+                 einspeisung_kwh=100.0, netzbezug_kwh=1000.0)
+    lage = dict(monat, wallbox_ladung_kwh=126.0, eauto_ladung_gesamt_kwh=6.0, eauto_km=336.0)
+    paar = await _anlage(db, **lage, eauto_verbrauch_basis_kwh=120.0, eauto_verbrauch_basis_km=336.0)
+    ohne_paar = await _anlage(db, **lage)                                                # Gegenprobe: wie bisher
+    null_null = await _anlage(db, **lage, eauto_verbrauch_basis_kwh=0.0, eauto_verbrauch_basis_km=0.0)
+    halb = await _anlage(db, **lage, eauto_verbrauch_basis_kwh=120.0)                    # kein Paar ⇒ Rückfall
+    # Nur Wallbox und Extern an der Wallbox-Zeile (Lage r2): ohne Paar kein Wert, mit Paar 150 / 336 = 44,6.
+    nur_wb = await _anlage(db, **monat, wallbox_ladung_kwh=120.0,
+                           eauto_verbrauch_basis_kwh=150.0, eauto_verbrauch_basis_km=336.0)
+    nur_wb_ohne_paar = await _anlage(db, **monat, wallbox_ladung_kwh=120.0)                # Gegenprobe zu r2
+    # Paar ohne Kilometer (Auto ohne km): kein Wert, auch wenn die bisherigen Felder einen ergäben.
+    paar_ohne_km = await _anlage(db, **lage, eauto_verbrauch_basis_kwh=120.0, eauto_verbrauch_basis_km=0.0)
+    v_grenze = await _anlage(db, **monat, eauto_verbrauch_basis_kwh=15000.0, eauto_verbrauch_basis_km=1000.0)
+    v_drueber = await _anlage(db, **monat, eauto_verbrauch_basis_kwh=15001.0, eauto_verbrauch_basis_km=1000.0)
+    # Rückfall mit km-Bedingung: zwei Monate, der zweite mit Ladung ohne km (Anlage ohne Wallbox, Regel 3).
+    ohne_km = await _anlage(db, hat_wallbox=False, **monat, eauto_ladung_gesamt_kwh=150.0, eauto_km=800.0)
+    db.add(Monatswert(anlage_id=ohne_km.id, **dict(monat, monat=12), eauto_ladung_gesamt_kwh=100.0))
+    await db.commit()
+
+    # ── Je Anlage (alte Route, SQL-Form) ──
+    fenster = (2025, 11, 2025, 12)
+    vb = {a.id: (await berechne_eauto_kpis(db, a.id, *fenster) or {}).get("verbrauch_100km")
+          for a in (paar, ohne_paar, null_null, halb, paar_ohne_km)}
+    assert vb[paar.id] == 35.7, "das Paar geht vor"
+    assert vb[ohne_paar.id] == vb[halb.id] == 37.5, "Gegenprobe: ohne (vollständiges) Paar die bisherige Regel"
+    assert vb[null_null.id] is None and vb[paar_ohne_km.id] is None, "0/0 und Paar ohne km: kein Wert"
+    # r2 (nur Wallbox-Feld und Paar): die Kachel bleibt nicht leer, ohne gezählte Ladung keine Ladung (E-20).
+    ea = await berechne_eauto_kpis(db, nur_wb.id, *fenster)
+    assert ea == {"ladung_gesamt": None, "pv_anteil": None, "km": None, "verbrauch_100km": 44.6, "v2h": None}
+    assert await berechne_eauto_kpis(db, nur_wb_ohne_paar.id, *fenster) is None, "Gegenprobe ohne Paar: wie bisher"
+    ea = await berechne_eauto_kpis(db, ohne_km.id, *fenster)
+    assert (ea["ladung_gesamt"], ea["km"], ea["verbrauch_100km"]) == (250.0, 800.0, 18.8), \
+        "km-Bedingung: die Ladung des Monats ohne km zählt als Menge, nicht im Verbrauch (vorher 31,3)"
+
+    # ── Nutzungsklassen: eine Zeile ohne `eauto_km`, die das Paar mit km > 0 trägt, zählt mit den km des Paars ──
+    # wenig: paar, ohne_paar, null_null, halb, paar_ohne_km (je 336 km) und nur_wb (336 km des Paars) — nicht
+    # nur_wb_ohne_paar (Gegenprobe); mittel: ohne_km (nur der Monat mit km); viel: v_grenze, v_drueber (1 000 km des Paars).
+    klassen = {k.klasse: k for k in (await get_eauto_by_usage(db=db)).klassen}
+    assert (klassen["wenig"].anzahl, klassen["mittel"].anzahl, klassen["viel"].anzahl) == (6, 1, 2)
+    assert klassen["wenig"].durchschnitt_verbrauch_100km == pytest.approx(
+        (12000 / 336 + 12600 / 336 + 12600 / 336 + 15000 / 336) / 4, abs=0.05)
+    assert klassen["viel"].durchschnitt_verbrauch_100km == 1500.0
+
+    # ── Seite (Zeilen-Form über den Bestand) ──
+    bestand_modul.zuruecksetzen()
+    b = await bestand_modul.lade_bestand(db)
+    m = [(2025, 11)]
+    seite = {a.id: kp.wert_je_anlage(b, kp.VERBRAUCH, a.id, m)
+             for a in (paar, ohne_paar, null_null, halb, nur_wb, nur_wb_ohne_paar, paar_ohne_km, v_grenze, v_drueber,
+                       ohne_km)}
+    assert seite[paar.id] == pytest.approx(12000 / 336) and seite[nur_wb.id] == pytest.approx(15000 / 336)
+    assert seite[ohne_paar.id] == seite[halb.id] == pytest.approx(12600 / 336)
+    assert seite[null_null.id] is None and seite[paar_ohne_km.id] is None and seite[nur_wb_ohne_paar.id] is None
+    assert seite[v_grenze.id] == 1500.0 and seite[v_drueber.id] is None, "Regel V am Zähler des Paars"
+    assert seite[ohne_km.id] == pytest.approx(15000 / 800)
+    assert kp.wert_je_anlage(b, kp.VERBRAUCH, ohne_km.id, [(2025, 12)]) is None
+    # Das Paar trägt nur den Verbrauch: Ladung und Kilometer als Menge bleiben die bisherigen.
+    assert kp.wert_je_anlage(b, kp.LADUNG_EAUTO, paar.id, m) == kp.wert_je_anlage(b, kp.LADUNG_EAUTO, ohne_paar.id, m) == 126.0
+    assert kp.wert_je_anlage(b, kp.KM, null_null.id, m) == 336.0
+    bestand_modul.zuruecksetzen()
+
+    # ── Zwei Formen, eine Regel: je Zeile derselbe Wert ──
+    zeilen = (await db.execute(select(Monatswert, Anlage).join(Anlage))).all()
+    for sql, zeile in ((mp.eauto_verbrauch_kwh_sql(), mp.eauto_verbrauch_kwh_zeile),
+                       (mp.eauto_verbrauch_km_sql(), mp.eauto_verbrauch_km_zeile)):
+        aus_sql = dict((await db.execute(select(Monatswert.id, sql))).all())
+        assert aus_sql == {mw.id: zeile(mw, a) for mw, a in zeilen}
+    for sql, zeile in ((mp.eauto_verbrauch_zaehlt_sql(), mp.eauto_verbrauch_zaehlt_zeile),
+                       (mp.eauto_verbrauch_paar_sql(), lambda mw, _a: mp.eauto_verbrauch_paar_zeile(mw))):
+        aus_sql = set((await db.execute(select(Monatswert.id).where(sql))).scalars())
+        assert aus_sql == {mw.id for mw, a in zeilen if zeile(mw, a)}
+    zaehlt = {mw.anlage_id for mw, a in zeilen if mp.eauto_verbrauch_zaehlt_zeile(mw, a)}
+    assert zaehlt == {paar.id, ohne_paar.id, halb.id, nur_wb.id, v_grenze.id, ohne_km.id}

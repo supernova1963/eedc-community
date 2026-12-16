@@ -442,9 +442,12 @@ async def get_eauto_by_usage(db: AsyncSession = Depends(get_db)):
         # Heimladung aus der Wallbox (13.12.2026): Ladung, PV-Teil sowie Zähler
         # und Kilometer des Verbrauchs bildet nur `core/mengen_plausibel.py`.
         zaehlt = eauto_ladung_zaehlt_sql()
+        # Feldpaar (E-20, 16.12.2026): eine Zeile ohne `eauto_km`, die das Paar mit km > 0 trägt, zählt mit; ihre
+        # Kilometer für die Nutzungsklasse sind die km des Paars.
+        km_klasse = func.coalesce(Monatswert.eauto_km, Monatswert.eauto_verbrauch_basis_km)
         result = await db.execute(
             select(
-                func.sum(Monatswert.eauto_km),
+                func.sum(km_klasse),
                 func.sum(nur_wenn(zaehlt, eauto_ladung_sql())),
                 func.sum(nur_wenn(zaehlt, eauto_ladung_pv_sql())),
                 func.count(Monatswert.id),
@@ -452,7 +455,7 @@ async def get_eauto_by_usage(db: AsyncSession = Depends(get_db)):
                 func.sum(eauto_verbrauch_kwh_sql()),
             )
             .where(Monatswert.anlage_id == anlage.id)
-            .where(Monatswert.eauto_km.isnot(None))
+            .where(or_(Monatswert.eauto_km.isnot(None), Monatswert.eauto_verbrauch_basis_km > 0))
         )
         row = result.one()
 
